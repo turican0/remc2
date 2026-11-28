@@ -557,10 +557,12 @@ static uint8_t fadeOut_12CCC0_12CCB0[32];
 static uint16_t fadeOutVolume_12CCE0_12CCD0[32];
 static uint16_t fadeSpeed_968D8_968D8;
 // the music of the danger (20D00): the volume of the channels 3-5, the mode 1 calm / 2 danger, the timer, the step
-static uint8_t dangerVolume_9008C_9008C;
-static uint8_t dangerMode_9008D_9008D;
-static uint8_t dangerTimer_9008E_9008E;
-static int8_t dangerStep_9008F_9008F;
+// as the data of CARPET.EXE / HIDDEN.EXE: calm (1) with the step -2 (FEh), so the first danger fades in at +2. At 0 the
+// step stayed 0 until a song ended once (20D00 resets it then), and with the ogg music the song never ends: no danger
+static uint8_t dangerVolume_9008C_9008C = 0;
+static uint8_t dangerMode_9008D_9008D = 1;
+static uint8_t dangerTimer_9008E_9008E = 0;
+static int8_t dangerStep_9008F_9008F = -2;
 static uint16_t dangerTimerHandle_80000_80000;
 
 static Type_Mc1Entity* SoundEntities()
