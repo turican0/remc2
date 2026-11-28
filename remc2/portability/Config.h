@@ -296,6 +296,9 @@ public:
 		Controls m_Controls;
 	};
 
+	static std::string DefaultSoundPath(const std::string& game, const std::string& key);
+	static void SetDefaultSoundPaths(Settings::Paths& paths);
+
 	Config(std::string fileName);
 	bool LoadFromFile();
 	bool LoadFromFile(std::string fileName);

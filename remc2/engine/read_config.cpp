@@ -223,13 +223,13 @@ bool SetConfig() {
 	autoShowObjectivesForForeignLanguages = settingsValue.m_Sound.m_AutoShowObjectivesForForeignLanguages;
 
 	musicType = settingsValue.m_Sound.m_MusicType;
-	strcpy(oggmusicFolder, soundPaths.Get(GameName::MagicCarpet2, PathKey::OggFolder).c_str());
-	if (CommandLineParams.GetGameType() != GameType::MC2)
-	{
-		// MC1 / HW (also -game select): the ogg music recorded by the AWE32 emulation (enhancedassets/MC1/music-ogg)
-		std::string folder = soundPaths.Get(CommandLineParams.GetGameType() == GameType::MC1HW ? GameName::HiddenWorlds : GameName::MagicCarpet, PathKey::OggFolder);
-		strcpy(oggmusicFolder, folder.empty() ? "MC1/music-ogg" : folder.c_str());
-	}
+	const char* soundGame = CommandLineParams.GetGameType() == GameType::MC2 ? GameName::MagicCarpet2
+		: CommandLineParams.GetGameType() == GameType::MC1HW ? GameName::HiddenWorlds : GameName::MagicCarpet;
+	auto soundPath = [&](const char* key) {
+		const std::string value = soundPaths.Get(soundGame, key);
+		return value.empty() ? Config::DefaultSoundPath(soundGame, key) : value;
+	};
+	strcpy(oggmusicFolder, soundPath(PathKey::OggFolder).c_str());
 
 	if (musicType.compare("ogg") == 0)
 	{
@@ -241,7 +241,7 @@ bool SetConfig() {
 	{
 		awe32Music = true;
 		hqsound = true;
-		awe32RomFolder = soundPaths.Get(GameName::MagicCarpet2, PathKey::Awe32RomFolder);
+		awe32RomFolder = soundPath(PathKey::Awe32RomFolder);
 		useMagicCarpet1Music = settingsValue.m_Sound.m_UseMagicCarpet1Music;
 		awe32GmIntroMusic = settingsValue.m_Sound.m_Awe32GmIntroMusic;
 		awe32BufferMs = settingsValue.m_Sound.m_Awe32BufferMs;

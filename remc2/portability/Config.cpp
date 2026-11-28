@@ -162,6 +162,8 @@ Config::Settings Config::GetSettings(json& document)
 			break;
 		}
 	}
+	// the sound folders each game has not set: after the old folders, which only fill what is not set
+	SetDefaultSoundPaths(settings.m_Sound.m_Paths);
 	return settings;
 }
 
@@ -479,6 +481,37 @@ Config::Settings::Sound Config::GetSound(const json& settings)
 		soundValues.m_Awe32BufferMs = ReadIntValue(sound, "awe32BufferMs");
 	}
 	return soundValues;
+}
+
+std::string Config::DefaultSoundPath(const std::string& game, const std::string& key)
+{
+	using GameName = Settings::GameName;
+	using PathKey = Settings::PathKey;
+	if (key == PathKey::Awe32RomFolder)
+		return "sound/awe32data";
+	if (game == GameName::MagicCarpet2)
+	{
+		if (key == PathKey::OggFolder)
+			return "MC2/music-ogg";
+		if (key == PathKey::SpeechFolder)
+			return "MC2/CD_Files/SPEECH";
+	}
+	else if ((game == GameName::MagicCarpet || game == GameName::HiddenWorlds) && key == PathKey::OggFolder)
+		return "MC1/music-ogg";
+	return "";
+}
+
+void Config::SetDefaultSoundPaths(Settings::Paths& paths)
+{
+	using GameName = Settings::GameName;
+	using PathKey = Settings::PathKey;
+	for (const char* game : { GameName::MagicCarpet, GameName::HiddenWorlds, GameName::MagicCarpet2 })
+		for (const char* key : { PathKey::SpeechFolder, PathKey::OggFolder, PathKey::Awe32RomFolder })
+		{
+			const std::string value = DefaultSoundPath(game, key);
+			if (!value.empty() && !paths.Has(game, key))
+				paths.Set(game, key, value);
+		}
 }
 
 std::string Config::Settings::Paths::Get(const std::string& name, const std::string& key) const

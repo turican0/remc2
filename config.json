@@ -67,13 +67,15 @@
 					{
 						"name": "MagicCarpet",
 						"path": [
-							{ "key": "oggFolder", "value": "MC1/music-ogg" }
+							{ "key": "oggFolder", "value": "MC1/music-ogg" },
+							{ "key": "awe32RomFolder", "value": "sound/awe32data" }
 						]
 					},
 					{
 						"name": "HiddenWorlds",
 						"path": [
-							{ "key": "oggFolder", "value": "MC1/music-ogg" }
+							{ "key": "oggFolder", "value": "MC1/music-ogg" },
+							{ "key": "awe32RomFolder", "value": "sound/awe32data" }
 						]
 					}
 				],
