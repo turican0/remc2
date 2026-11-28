@@ -17,7 +17,7 @@ const SoundDialog::GameInfo SoundDialog::s_games[] = {
 
 SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	: wxDialog(parent, wxID_ANY, "Sound Settings",
-		wxDefaultPosition, wxSize(450, 420),
+		wxDefaultPosition, wxSize(450, 450),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(s.m_Paths)
 {
 	// each game's folders, the defaults of those the config has not set

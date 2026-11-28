@@ -76,7 +76,7 @@ void SettingsDialog::OnSound(wxCommandEvent&)
 {
 	auto settings = m_ptrConfig->GetSettingsFromDoc();
 	SoundDialog dlg(this, settings.m_Sound);
-	SetDialogMinSize(dlg, wxSize(450, 420));
+	SetDialogMinSize(dlg, wxSize(450, 450));
 	if (dlg.ShowModal() == wxID_OK) {
 		m_ptrConfig->SaveSoundToDoc(dlg.GetSettings());
 		m_ptrConfig->SaveToFile();
