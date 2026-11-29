@@ -10,6 +10,7 @@
 #include "Mc1Install.h"
 #include "Mc1MenuSound.h"
 #include "Mc1Movie.h"
+#include "Mc1Terrain.h"
 #include "Mc1Network.h"
 #include "Mc1Shared.h"
 #include "Mc1Sound.h"
@@ -192,6 +193,11 @@ void RunMenu_4AB20_4AE60()
 		menuDone_96880_96880 = 1;
 		byte_939CC_939CC = 0;
 		byte_939CD_939CD = 0;
+		// the digital sound off as well, the globals before the terrain map as with the sound set up (the references
+		// of mkregression.py poke them at 407A0)
+		byte_939E4_939E4 = 0;
+		byte_939E5_939E5 = 0;
+		mc1BeforeMapWithSound = 1;
 		slotLanguage = true;
 		mc1ResultsAfterLevel = 1;
 	}
