@@ -14,6 +14,9 @@ void ProcessInput_17C20_17C20();
 void SetPlayerCommand_188A0_188A0(uint16_t command, uint8_t param);
 // the mouse to the move of the carpet (-127..127 from the centre of the screen)
 void MouseToMove_169E0_169E0();
+// port: the spell menu of the flight (Ctrl, mc1SpellMenu): shown, and closed (restore: the cursor back where it was)
+bool Mc1SpellMenuShown();
+void Mc1CloseSpellMenu(bool restore);
 // Alt: F1-F7, save / load; Shift: quit, restart, cheats; P the pause, F1-F10 the sound, the music, the speed and the
 // options of the view (a message to the player)
 void FunctionKeys_16B00_16B00();

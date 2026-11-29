@@ -5,7 +5,7 @@
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	: wxDialog(parent, wxID_ANY, "Speed Settings",
-		wxDefaultPosition, wxSize(330, 224), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
+		wxDefaultPosition, wxSize(330, 256), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 
@@ -34,6 +34,11 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_skipIntro->SetValue(g.m_SkipIntro);
 	m_skipIntro->SetToolTip("Skip the intro sequence on startup.");
 
+	// ── MC1 spell menu checkbox ──────────────────────────────────────────────
+	m_mc1SpellMenu = new wxCheckBox(panel, wxID_ANY, "Magic Carpet 1 Spell Menu (Ctrl)");
+	m_mc1SpellMenu->SetValue(g.m_Mc1SpellMenu);
+	m_mc1SpellMenu->SetToolTip("Magic Carpet 1 and Hidden Worlds: holding Ctrl in flight shows a spell menu, as in Magic Carpet 2. Click a spell with the left or the right mouse button to put it on that button.");
+
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
 	btnSizer->AddButton(new wxButton(panel, wxID_OK));
@@ -46,6 +51,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	mainSizer->Add(maxRow, rowFlags);
 	mainSizer->Add(entityRow, rowFlags);
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
+	mainSizer->Add(m_mc1SpellMenu, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
 	mainSizer->AddStretchSpacer(1);
 	mainSizer->Add(btnSizer, wxSizerFlags(0).Expand().Border(wxALL, 8));
 	panel->SetSizer(mainSizer);
@@ -62,5 +68,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_MaxGameFps = m_maxGameFps->GetValue();
 	g.m_SkipIntro = m_skipIntro->GetValue();
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
+	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
 	return g;
 }

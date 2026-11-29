@@ -41,6 +41,7 @@ int config_skip_screen;
 int texturepixels = 32;
 int maxGameFps = 30;
 int mc1EntityLimit = 32767;
+bool mc1SpellMenu = true;
 int menuFps = 30;
 int displayIndex = 0;
 int windowResWidth = 640;
@@ -202,6 +203,7 @@ bool SetConfig() {
 	//Game
 	maxGameFps = settingsValue.m_Game.m_MaxGameFps;
 	mc1EntityLimit = settingsValue.m_Game.m_Mc1EntityLimit;
+	mc1SpellMenu = settingsValue.m_Game.m_Mc1SpellMenu;
 	if (settingsValue.m_Game.m_SkipIntro)
 		config_skip_screen = 1;
 	else

@@ -356,7 +356,8 @@ void PlayerEvents_3C9D0_3CD10()
 				break;
 			WriteS16(playerData + (input->command_0x00_0 == 21 ? 0x3AC : 0x3B0), input->param_0x01_1);
 			QueueSound_55370_558A0(0, player->index_0x07_7, 0x0E);
-			SetPlayerMode_3DC90_3DFD0(player, 0);
+			if (player->mode_0x44A_1098 != 0)
+				SetPlayerMode_3DC90_3DFD0(player, 0);
 			break;
 		case 23: // a spell into a slot
 			if (input->param2_0x02_2 == -1)

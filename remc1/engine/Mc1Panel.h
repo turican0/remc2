@@ -47,3 +47,14 @@ void FrameRect320_24D20_24D20(int32_t x, int32_t y, int32_t width, int32_t heigh
 void FrameRect640_24DA0_24DA0(int32_t x, int32_t y, int32_t width, int32_t height, int32_t color);
 // the map: the table of the players with their kills of each other (the mouse at the bottom)
 void DrawPlayersTable_22880_22880();
+
+constexpr int MC1_SPELL_MENU_COLUMNS = 8;
+constexpr int MC1_SPELL_MENU_ROWS = 3;
+// the top left of the cell of the spell index (0 - 23, spellOrder_99B88) and the size of a cell
+void Mc1SpellMenuCell(int32_t index, uint8_t scale, int32_t* x, int32_t* y, int32_t* width, int32_t* height);
+// the spell index under x, y, -1 for none
+int32_t Mc1SpellMenuCellAt(int32_t x, int32_t y, uint8_t scale);
+// the spell of the index got and its mana within the castle's: it can be put on a button
+bool Mc1SpellMenuUsable(Type_Mc1Entity* wizard, int32_t index);
+// the menu: the cells as the spells table draws them, the one under the mouse larger
+void DrawMc1SpellMenu(Type_Mc1Entity* wizard, uint8_t scale);

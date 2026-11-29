@@ -8,6 +8,7 @@
 #include "Mc1Files.h"
 #include "Mc1Game.h"
 #include "Mc1Graphics.h"
+#include "Mc1Input.h"
 #include "Mc1Level.h"
 #include "Mc1Minimap.h"
 #include "Mc1Panel.h"
@@ -249,6 +250,9 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 			break;
 		}
 	}
+	// port: the spell menu (Ctrl, mc1SpellMenu) over the rest
+	if (Mc1SpellMenuShown())
+		DrawMc1SpellMenu(wizard, scale);
 	if (settings->flags_0x00_0 & 0x200)
 		SetFont_5A3C0_5A8D0(1);
 }
