@@ -125,7 +125,8 @@
 				"description": [
 					"maxGameFps: max frames per second in game. Locks the frame rate.  Delete or set to 0 to unlock"
 				],
-				"maxGameFps": 0
+				"maxGameFps": 0,
+				"mc1SpellMenu": false
 			},
 			"controls": {
 				"mouse": [
