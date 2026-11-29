@@ -8,7 +8,7 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Config* config)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 
-	auto* btnGame = new wxButton(panel, wxID_ANY, "Speed");
+	auto* btnGame = new wxButton(panel, wxID_ANY, "Game");
 	btnGame->SetMinSize(wxSize(-1, 40));
 	auto* btnControls = new wxButton(panel, wxID_ANY, "Controls");
 	btnControls->SetMinSize(wxSize(-1, 40));
@@ -54,7 +54,7 @@ void SettingsDialog::OnGame(wxCommandEvent&)
 {
 	auto settings = m_ptrConfig->GetSettingsFromDoc();
 	GameDialog dlg(this, settings.m_Game);
-	SetDialogMinSize(dlg, wxSize(286, 194));
+	SetDialogMinSize(dlg, wxSize(300, 250));
 	if (dlg.ShowModal() == wxID_OK) {
 		m_ptrConfig->SaveGameToDoc(dlg.GetSettings());
 		m_ptrConfig->SaveToFile();
