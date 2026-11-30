@@ -205,8 +205,10 @@ namespace remc2_installer
 									}),
 								new Dir(new Id("MUSICOGG_INSTALLDIR"), @"MC2\music-ogg",
                                     new Files(@"..\enhancedassets\MC2\music-ogg\*.*")),
-								new Dir(new Id("AWE32DATA_INSTALLDIR"), @"MC2\awe32data",
-                                    new Files(@"..\enhancedassets\MC2\awe32data\*.*")),
+								new Dir(new Id("MC1MUSICOGG_INSTALLDIR"), @"MC1\music-ogg",
+                                    new Files(@"..\enhancedassets\MC1\music-ogg\*.*")),
+								new Dir(new Id("AWE32DATA_INSTALLDIR"), @"sound\awe32data",
+                                    new Files(@"..\enhancedassets\sound\awe32data\*.*")),
                                 new Dir(new Id("EXTRACT_INSTALLDIR"), @"Extract",
 #if WIN64
 									new File(new Id("VC_Redist_EXE"), @"Extract\VC_redist.x64.exe"))),

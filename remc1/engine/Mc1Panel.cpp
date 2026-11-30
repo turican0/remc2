@@ -8,6 +8,7 @@
 #include "Mc1Files.h"
 #include "Mc1Game.h"
 #include "Mc1Graphics.h"
+#include "Mc1Level.h"
 #include "Mc1Minimap.h"
 #include "Mc1Screen.h"
 #include "Mc1Shared.h"
@@ -593,5 +594,73 @@ void DrawPlayersTable_22880_22880()
 			}
 		}
 		y += headHeight;
+	}
+}
+
+static void SpellMenuPosition(uint8_t scale, int32_t* x, int32_t* y)
+{
+	const int32_t width = MC1_SPELL_MENU_COLUMNS * 0x40 * scale;
+	const int32_t height = MC1_SPELL_MENU_ROWS * spritesIndex[3].height_5 * scale;
+	const int32_t marginY = LowRes() ? 2 * spellMenuLayout.marginY : spellMenuLayout.marginY;
+	*x = (std::max)(GetUiElementPosX(spellMenuLayout, width), 0);
+	*y = (std::max)(UiHeight() - (std::clamp)(marginY, 0, UiHeight()) - height, 0);
+}
+
+void Mc1SpellMenuCell(int32_t index, uint8_t scale, int32_t* x, int32_t* y, int32_t* width, int32_t* height)
+{
+	int32_t menuX, menuY;
+	SpellMenuPosition(scale, &menuX, &menuY);
+	*width = 0x40 * scale;
+	*height = spritesIndex[3].height_5 * scale;
+	*x = menuX + (index % MC1_SPELL_MENU_COLUMNS) * *width;
+	*y = menuY + (index / MC1_SPELL_MENU_COLUMNS) * *height;
+}
+
+int32_t Mc1SpellMenuCellAt(int32_t x, int32_t y, uint8_t scale)
+{
+	for (int32_t index = 0; index < MC1_SPELL_MENU_COLUMNS * MC1_SPELL_MENU_ROWS; index++)
+	{
+		int32_t cellX, cellY, width, height;
+		Mc1SpellMenuCell(index, scale, &cellX, &cellY, &width, &height);
+		if (x >= cellX && x < cellX + width && y >= cellY && y < cellY + height)
+			return index;
+	}
+	return -1;
+}
+
+bool Mc1SpellMenuUsable(Type_Mc1Entity* wizard, int32_t index)
+{
+	if (index < 0 || index >= 24)
+		return false;
+	const uint8_t* playerData = wizard->playerData_0xA0_160;
+	const int16_t entityIndex = ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[index] * 2);
+	if (entityIndex <= 0)
+		return false;
+	const Type_Mc1Entity* entity = &Entities()[entityIndex];
+	const uint16_t castle = (uint16_t)ReadS16(playerData + 0x32);
+	return !entity->dword_0x84_132 || (castle && entity->dword_0x84_132 <= Entities()[castle].mana_0x8C_140);
+}
+
+void DrawMc1SpellMenu(Type_Mc1Entity* wizard, uint8_t scale)
+{
+	const uint8_t* playerData = wizard->playerData_0xA0_160;
+	const int32_t hover = Mc1SpellMenuCellAt(mousePos_9AD90_9AD90->x, mousePos_9AD90_9AD90->y, scale);
+	for (int32_t index = 0; index < MC1_SPELL_MENU_COLUMNS * MC1_SPELL_MENU_ROWS; index++)
+	{
+		int32_t x, y, width, height;
+		Mc1SpellMenuCell(index, scale, &x, &y, &width, &height);
+		const uint8_t spell = spellOrder_99B88_99B88[index];
+		const int16_t entityIndex = ReadS16(playerData + 0x2A4 + spell * 2);
+		if (entityIndex <= 0)
+			DrawSpellAbsent_23CF0_23CF0(x, y, spell, scale);
+		else if (index != hover || !Mc1SpellMenuUsable(wizard, index))
+			DrawSpellCell_24230_24230(x, y, &Entities()[entityIndex], 0, scale);
+	}
+	// the usable spell under the mouse larger, over its neighbours (as the spells table)
+	if (Mc1SpellMenuUsable(wizard, hover))
+	{
+		int32_t x, y, width, height;
+		Mc1SpellMenuCell(hover, scale, &x, &y, &width, &height);
+		DrawSpellIcon_23D40_23D40(x, y, &Entities()[ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[hover] * 2)], 1, scale);
 	}
 }

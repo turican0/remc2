@@ -70,7 +70,8 @@
 			"game": {
 				"loggingLevel": "Info",
 				"maxGameFps": 0,
-				"skipIntro": true
+				"skipIntro": true,
+				"mc1SpellMenu": false
 			},
 			"controls": {
 				"mouse": [

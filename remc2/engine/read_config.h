@@ -65,6 +65,7 @@ extern int config_skip_screen;
 extern int texturepixels;
 extern int maxGameFps;
 extern int mc1EntityLimit; // MC1 / HW: the number of the entities, 1000 the original, up to 32767
+extern bool mc1SpellMenu;   // MC1 / HW: Ctrl in flight shows the spell menu (as MC2)
 extern int menuFps;
 extern int displayIndex;
 extern int windowResWidth;

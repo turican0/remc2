@@ -8,6 +8,7 @@
 #include "Mc1Files.h"
 #include "Mc1Game.h"
 #include "Mc1Graphics.h"
+#include "Mc1Input.h"
 #include "Mc1Level.h"
 #include "Mc1Minimap.h"
 #include "Mc1Panel.h"
@@ -16,6 +17,7 @@
 #include "Mc1Shared.h"
 #include "Mc1Sound.h"
 #include "Mc1System.h"
+#include "../../remc2/engine/Basic.h"
 
 uint8_t screenCleared_90094_90094 = 0x63; // 0 cleared for the game view, 2 for the map
 uint8_t clearedSetting_90096_90096 = 0x28; // the view port setting the screen was cleared for
@@ -248,6 +250,9 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 			break;
 		}
 	}
+	// port: the spell menu (Ctrl, mc1SpellMenu) over the rest
+	if (Mc1SpellMenuShown())
+		DrawMc1SpellMenu(wizard, scale);
 	if (settings->flags_0x00_0 & 0x200)
 		SetFont_5A3C0_5A8D0(1);
 }
@@ -300,7 +305,9 @@ static void DrawMap(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& playe
 		DrawMinimapTerrain_49300_49640(0, 0, camera.x_0x00_0, camera.y_0x02_2, mapWidth, mapHeight, camera.yaw_0x06_6, 0xAA / scale, width, 1);
 		DrawMinimapEntities_48710_48A50(0, 0, camera.x_0x00_0, camera.y_0x02_2, mapWidth, mapHeight, camera.yaw_0x06_6, 0xAA / scale, width, 1,
 			scale);
-		if (mousePos_9AD90_9AD90->y >= mapHeight - (0x19E - 0x17E) * scale)
+		const int32_t band = (0x19E - 0x17E) * scale;
+		const int32_t bottom = DefaultResolutions() ? mapHeight : UiScreenHeight();
+		if (mousePos_9AD90_9AD90->y >= bottom - band)
 			DrawPlayersTable_22880_22880();
 		return;
 	}

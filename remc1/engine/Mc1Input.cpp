@@ -6,6 +6,8 @@
 #include "Mc1Files.h"
 #include "Mc1Game.h"
 #include "Mc1Level.h"
+#include "Mc1Panel.h"
+#include "Mc1PlayerEvents.h"
 #include "Mc1Menu.h"
 #include "Mc1MenuSound.h"
 #include "Mc1Movie.h"
@@ -1060,6 +1062,116 @@ static void CastSpell(Type_Mc1Entity* wizard, uint16_t slotOffset, int16_t* pres
 	}
 }
 
+static bool spellMenuOpen = false;
+static bool spellMenuWaitRelease = false; // a spell was chosen with Ctrl still held
+static int16_t spellMenuMouseX = 0;       // the mouse as the menu opened: the flight steers by it, it goes back there
+static int16_t spellMenuMouseY = 0;
+
+bool Mc1SpellMenuShown()
+{
+	return spellMenuOpen;
+}
+
+static bool SpellMenuAllowed(Type_Mc1Entity* wizard)
+{
+	return mc1SpellMenu && !sdlInputLocked && wizard->life_0x0C_12 >= 0 && !(mc1Settings_AE408_AE3F8->flags_0x00_0 & 0x200);
+}
+
+// the index (spellOrder_99B88) of the spell of the left button (playerData + 3ACh, a slot of + 214h), -1 for none
+static int32_t LeftButtonSpell(Type_Mc1Entity* wizard)
+{
+	const uint8_t* playerData = wizard->playerData_0xA0_160;
+	const int16_t slot = ReadS16(playerData + 0x3AC);
+	if (slot < 0 || slot >= 24)
+		return -1;
+	const int32_t entity = ReadS32(playerData + 0x214 + slot * 4);
+	for (int32_t index = 0; index < 24; index++)
+		if (entity && ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[index] * 2) == entity)
+			return index;
+	return -1;
+}
+
+// the slot (playerData + 214h) of the spell of the index, -1 if the wizard has none
+static int8_t SpellSlot(Type_Mc1Entity* wizard, int32_t index)
+{
+	const uint8_t* playerData = wizard->playerData_0xA0_160;
+	const int16_t entity = ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[index] * 2);
+	for (int32_t slot = 0; slot < 24 && entity > 0; slot++)
+		if (ReadS32(playerData + 0x214 + slot * 4) == entity)
+			return (int8_t)slot;
+	return -1;
+}
+
+static void OpenSpellMenu(Type_Mc1Entity* wizard)
+{
+	spellMenuOpen = true;
+	spellMenuMouseX = mousePos_9AD90_9AD90->x;
+	spellMenuMouseY = mousePos_9AD90_9AD90->y;
+	// the pointer of the spells mode (SetPlayerMode_3DC90 mode 2): the flight's (the first of pointers.tab) is not drawn
+	SetCursor_5C05C_5C56C(pointersIndex[1]);
+	// the cursor to the middle of the spell of the left button, or of the first spell (as MC2 MoveCursorToSelectedSpell_6D200)
+	const int32_t spell = LeftButtonSpell(wizard);
+	int32_t x, y, width, height;
+	Mc1SpellMenuCell(spell >= 0 ? spell : 0, Mc1UiScale(), &x, &y, &width, &height);
+	SetMousePosition_59750_59C60((int16_t)(x + width / 2), (int16_t)(y + height / 2));
+}
+
+// closed, the cursor back where it was (restore false: left where it is, a mode of the game moves it)
+void Mc1CloseSpellMenu(bool restore)
+{
+	if (!spellMenuOpen)
+		return;
+	spellMenuOpen = false;
+	if (restore)
+	{
+		// back to the flight: its pointer (not drawn) and the mouse as it was (a mode of the game sets its own)
+		SetCursor_5C05C_5C56C(pointersIndex[0]);
+		SetMousePosition_59750_59C60(spellMenuMouseX, spellMenuMouseY);
+	}
+}
+
+// Ctrl held: the menu open, a click on a spell puts it on its button
+static void SpellMenuInput(Type_Mc1Entity* wizard)
+{
+	if (spellMenuWaitRelease)
+		return;
+	if (!spellMenuOpen)
+	{
+		OpenSpellMenu(wizard);
+		*mouseLeftPressed_12EFDE_12EFCE = 0;
+		*mouseRightPressed_12EFDC_12EFCC = 0;
+		return;
+	}
+	const bool left = *mouseLeftPressed_12EFDE_12EFCE != 0;
+	const bool right = *mouseRightPressed_12EFDC_12EFCC != 0;
+	*mouseLeftPressed_12EFDE_12EFCE = 0;
+	*mouseRightPressed_12EFDC_12EFCC = 0;
+	if (!left && !right)
+		return;
+	const int32_t spell = Mc1SpellMenuCellAt(mousePos_9AD90_9AD90->x, mousePos_9AD90_9AD90->y, Mc1UiScale());
+	if (!Mc1SpellMenuUsable(wizard, spell))
+		return;
+	const int8_t slot = SpellSlot(wizard, spell);
+	if (slot < 0)
+		return;
+	// the left button when both are pressed, as the spells mode (ProcessSpellsInput)
+	SetPlayerCommand_188A0_188A0(left ? 0x15 : 0x16, slot);
+	Mc1CloseSpellMenu(true);
+	spellMenuWaitRelease = true;
+}
+
+// the flight steers by the mouse as the menu opened, not by the cursor over the menu
+static void SpellMenuMouseToMove()
+{
+	const int16_t x = mousePos_9AD90_9AD90->x;
+	const int16_t y = mousePos_9AD90_9AD90->y;
+	mousePos_9AD90_9AD90->x = spellMenuMouseX;
+	mousePos_9AD90_9AD90->y = spellMenuMouseY;
+	MouseToMove_169E0_169E0();
+	mousePos_9AD90_9AD90->x = x;
+	mousePos_9AD90_9AD90->y = y;
+}
+
 // 17C79: the keys with Ctrl (1-0), Alt or Shift, then the plain keys, the arrows and the mouse
 static void ProcessGameInput(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& player)
 {
@@ -1083,9 +1195,20 @@ static void ProcessGameInput(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_34
 			SetPlayerCommand_188A0_188A0(0x19, key - 2);
 			key = 0;
 		}
-		MouseToMove_169E0_169E0();
+		// port: the spell menu (mc1SpellMenu), in the flight only (mode 4 is a menu over it)
+		if (player.mode_0x44A_1098 == 0 && SpellMenuAllowed(wizard))
+			SpellMenuInput(wizard);
+		else
+			Mc1CloseSpellMenu(true);
+		if (spellMenuOpen)
+			SpellMenuMouseToMove();
+		else
+			MouseToMove_169E0_169E0();
 		return;
 	}
+	// port: Ctrl let go, the spell menu closes and the cursor goes back
+	Mc1CloseSpellMenu(true);
+	spellMenuWaitRelease = false;
 	if (KeyDown(0x38))
 	{
 		// Alt
@@ -1328,6 +1451,9 @@ void ProcessInput_17C20_17C20()
 			SetPlayerCommand_188A0_188A0(2, 0);
 		return;
 	}
+	// port: the spell menu is of the flight only (the other modes place the cursor themselves)
+	if (player.mode_0x44A_1098 != 0 && player.mode_0x44A_1098 != 4)
+		Mc1CloseSpellMenu(false);
 	switch (player.mode_0x44A_1098)
 	{
 	case 0:

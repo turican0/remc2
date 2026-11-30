@@ -41,6 +41,7 @@ int config_skip_screen;
 int texturepixels = 32;
 int maxGameFps = 30;
 int mc1EntityLimit = 32767;
+bool mc1SpellMenu = true;
 int menuFps = 30;
 int displayIndex = 0;
 int windowResWidth = 640;
@@ -202,6 +203,7 @@ bool SetConfig() {
 	//Game
 	maxGameFps = settingsValue.m_Game.m_MaxGameFps;
 	mc1EntityLimit = settingsValue.m_Game.m_Mc1EntityLimit;
+	mc1SpellMenu = settingsValue.m_Game.m_Mc1SpellMenu;
 	if (settingsValue.m_Game.m_SkipIntro)
 		config_skip_screen = 1;
 	else
@@ -223,10 +225,13 @@ bool SetConfig() {
 	autoShowObjectivesForForeignLanguages = settingsValue.m_Sound.m_AutoShowObjectivesForForeignLanguages;
 
 	musicType = settingsValue.m_Sound.m_MusicType;
-	strcpy(oggmusicFolder, soundPaths.Get(GameName::MagicCarpet2, PathKey::OggFolder).c_str());
-	// MC1 has the AWE32 music only
-	if (CommandLineParams.GetGameType() != GameType::MC2)
-		musicType = "awe32";
+	const char* soundGame = CommandLineParams.GetGameType() == GameType::MC2 ? GameName::MagicCarpet2
+		: CommandLineParams.GetGameType() == GameType::MC1HW ? GameName::HiddenWorlds : GameName::MagicCarpet;
+	auto soundPath = [&](const char* key) {
+		const std::string value = soundPaths.Get(soundGame, key);
+		return value.empty() ? Config::DefaultSoundPath(soundGame, key) : value;
+	};
+	strcpy(oggmusicFolder, soundPath(PathKey::OggFolder).c_str());
 
 	if (musicType.compare("ogg") == 0)
 	{
@@ -238,7 +243,7 @@ bool SetConfig() {
 	{
 		awe32Music = true;
 		hqsound = true;
-		awe32RomFolder = soundPaths.Get(GameName::MagicCarpet2, PathKey::Awe32RomFolder);
+		awe32RomFolder = soundPath(PathKey::Awe32RomFolder);
 		useMagicCarpet1Music = settingsValue.m_Sound.m_UseMagicCarpet1Music;
 		awe32GmIntroMusic = settingsValue.m_Sound.m_Awe32GmIntroMusic;
 		awe32BufferMs = settingsValue.m_Sound.m_Awe32BufferMs;
