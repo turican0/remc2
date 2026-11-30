@@ -17,6 +17,7 @@
 // at the game resolution), copied (scaled) into the headset's left and right images, and shown in the window as a mirror.
 // Every other frame (the menus, briefings, the map: one view) goes the same way into a flat screen floating in front of
 // the player (a quad layer), so the headset always shows the game rather than the runtime's own home or dashboard.
+// In play, a carpet (vr/Carpet.png, a quad layer lying flat) is under the player, where they sit.
 //
 // Without an OpenXR runtime or a headset it renders to the window as the base renderer does.
 class OpenXRRenderer : public VulkanPolygonRenderer
@@ -29,6 +30,8 @@ public:
 	void Shutdown() override;
 	// The HUD's panel, which moves with the head (openXR hudDistance, hudAngle): metres in front, degrees wide
 	void SetHudPanel(float distance, float angle) { m_hudDistance = distance; m_hudAngle = angle; }
+	// The carpet under the player (openXR carpetHeight): metres below the eyes (0: none), and its picture (a PNG). Before Init
+	void SetCarpet(float height, const std::string& imagePath);
 
 protected:
 	std::vector<std::string> GetRequiredInstanceExtensions() override;
@@ -60,7 +63,7 @@ private:
 	bool CreateXrInstance();
 	bool CreateXrSession();
 	bool CreateEyeSwapchains();
-	bool CreateSwapchain(EyeSwapchain& swapchain, int64_t format);
+	bool CreateSwapchain(EyeSwapchain& swapchain, int64_t format, XrSwapchainCreateFlags createFlags = 0);
 	void DestroyXrSession();
 	void DestroyXrInstance();
 	void PollXrEvents();
@@ -79,6 +82,7 @@ private:
 	bool HudPanelActive() const;
 	bool EnsureHudTarget(uint32_t width, uint32_t height);
 	void DrawHudPanel(VkCommandBuffer commandBuffer);
+	void UploadCarpet();
 
 	XrInstance m_xrInstance = XR_NULL_HANDLE;
 	XrSystemId m_systemId = XR_NULL_SYSTEM_ID;
@@ -109,9 +113,18 @@ private:
 	ColourTarget m_hudTarget;      // the HUD drawn alone, then copied into m_hud
 	VkExtent2D m_hudExtent{ 0, 0 };
 	float m_hudDistance = 2.0f;
-	float m_hudAngle = 20.0f;
+	float m_hudAngle = 40.0f;
 	bool m_hudCopied = false;      // this frame's HUD is in m_hud's image
 	float m_hudAspect = 1.0f;      // the HUD's width / height: the panel's shape
+
+	EyeSwapchain m_carpet;                 // the carpet's headset image, its picture written once
+	std::vector<uint8_t> m_carpetPixels;   // the picture (RGBA), until it is in m_carpet
+	uint32_t m_carpetImageWidth = 0;
+	uint32_t m_carpetImageHeight = 0;
+	float m_carpetDrop = 0.8f;             // metres below the eyes (where they were when the session started)
+	bool m_carpetUploaded = false;         // tried: once only
+	bool m_carpetReady = false;            // its picture is in m_carpet: it is shown under the eyes
+	int64_t m_xrImageFormat = 0;           // the headset images' format
 
 	// This frame
 	bool m_frameStereo = false;    // the game sent the eyes (1 x 2) and they go into the stereo image

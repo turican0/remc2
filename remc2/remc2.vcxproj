@@ -190,6 +190,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
       </Command>
     </PostBuildEvent>
     <Manifest>
@@ -224,6 +225,7 @@
       <Command>
         XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
         XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+        XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
       </Command>
     </PostBuildEvent>
     <Manifest>
@@ -262,6 +264,7 @@
 		XCOPY "$(SolutionDir)remc2\font" "$(TargetDir)font\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
       </Command>
     </PostBuildEvent>
     <Manifest>
@@ -302,6 +305,7 @@
 		XCOPY "$(SolutionDir)remc2\font" "$(TargetDir)font\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
 	  </Command>
     </PostBuildEvent>
     <Manifest>
@@ -327,6 +331,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
 	  </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -348,6 +353,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
 	  </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>

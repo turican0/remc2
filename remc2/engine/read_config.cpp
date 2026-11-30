@@ -69,7 +69,8 @@ int openXREyeSeparation = 10;
 float openXREyeCentreOffset = 0.0f;
 bool openXRSwapEyes = false;
 float openXRHudDistance = 2.0f;
-float openXRHudAngle = 20.0f;
+float openXRHudAngle = 40.0f;
+float openXRCarpetHeight = 0.8f;
 bool openGLRender = false;
 bool invertYAxis = true;
 bool invertXAxis = false;
@@ -268,6 +269,7 @@ bool SetConfig() {
 	openXRSwapEyes = settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_SwapEyes;
 	openXRHudDistance = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_HudDistance, 0.3f, 20.0f);
 	openXRHudAngle = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_HudAngle, 20.0f, 120.0f);
+	openXRCarpetHeight = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_CarpetHeight, 0.0f, 3.0f);
 	if (openXREnabled)
 	{
 		// As with Looking Glass (the cell size): while a headset is found the game runs at the eye resolution, so the

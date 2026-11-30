@@ -213,6 +213,8 @@ namespace remc2_installer
                                     new Files(@"..\enhancedassets\music-ogg\*.*")),
 								new Dir(new Id("AWE32DATA_INSTALLDIR"), @"awe32data",
                                     new Files(@"..\enhancedassets\awe32data\*.*")),
+								new Dir(new Id("VR_INSTALLDIR"), @"vr",
+                                    new Files(@"..\enhancedassets\vr\*.*")),
                                 new Dir(new Id("EXTRACT_INSTALLDIR"), @"Extract",
                                     new File(new Id("DOSBOXEXTRACT_CONF"), @"Extract\dosboxExtract-GOG-CD.conf"),
                                     new File(new Id("XXCOPY16_EXE"), @"Extract\XXCOPY16.EXE"),

@@ -160,7 +160,8 @@
 							"eyeCentreOffset: Fine-tunes where straight ahead is in each eye (worked out from the headset's field of view), as a fraction of the eye's width; + moves it towards the nose (the eyes converge more), - towards the temples. Default 0, -0.25 to 0.25",
 							"swapEyes: true swaps the left and right eye images, if the 3D looks inside out",
 							"hudDistance: The HUD (spells, map, mana) is a panel that moves with the head; how far in front of it, in metres. Default 2, 0.3 to 20",
-							"hudAngle: How wide the HUD's panel looks, in degrees. Smaller keeps its corners nearer the middle of the view; default 20, 20 to 120"
+							"hudAngle: How wide the HUD's panel looks, in degrees. Smaller keeps its corners nearer the middle of the view; default 40, 20 to 120",
+							"carpetHeight: The carpet (vr/Carpet.png) under the player, how far below the eyes, in metres (the eyes where they were when the headset started). Default 0.8, for sitting; 0 = no carpet, up to 3"
 						],
 						"enabled": false,
 						"eyeWidth": 1680,
@@ -169,7 +170,8 @@
 						"eyeCentreOffset": 0.0,
 						"swapEyes": false,
 						"hudDistance": 2.0,
-						"hudAngle": 20.0
+						"hudAngle": 40.0,
+						"carpetHeight": 0.8
 					}
 				},
 				"inGameUi": {

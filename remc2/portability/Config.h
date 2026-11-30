@@ -129,7 +129,8 @@ public:
 			float m_EyeCentreOffset = 0.0f;  // added to each eye's straight ahead (from the runtime's field of view), a fraction of the eye's width, + towards the nose
 			bool m_SwapEyes = false;         // the left eye's image to the right eye and back
 			float m_HudDistance = 2.0f;      // the HUD's panel in front of the head, in metres
-			float m_HudAngle = 20.0f;        // how wide the HUD's panel looks, in degrees
+			float m_HudAngle = 40.0f;        // how wide the HUD's panel looks, in degrees
+			float m_CarpetHeight = 0.8f;     // the carpet under the player, in metres below the eyes (0: none)
 		};
 
 		struct Hardware

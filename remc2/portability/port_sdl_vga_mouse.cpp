@@ -329,6 +329,7 @@ bool CreateRenderer(int width, int height)
 		RegisterVrHeadsetEvents();
 		auto* openXRRenderer = new OpenXRRenderer(shaderFolder, CommandLineParams.DoVulkanValidation());
 		openXRRenderer->SetHudPanel(openXRHudDistance, openXRHudAngle);
+		openXRRenderer->SetCarpet(openXRCarpetHeight, GetSubDirectoryPath("vr") + "/Carpet.png");
 		m_vulkanRenderer = openXRRenderer;
 	}
 	else

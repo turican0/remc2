@@ -449,6 +449,8 @@ Config::Settings::Hardware Config::GetHardware(const json& graphics)
 				values.m_HudDistance = ReadFloatValue(openXR, "hudDistance");
 			if (openXR.contains("hudAngle"))
 				values.m_HudAngle = ReadFloatValue(openXR, "hudAngle");
+			if (openXR.contains("carpetHeight"))
+				values.m_CarpetHeight = ReadFloatValue(openXR, "carpetHeight");
 		}
 	}
 	return hardwareValues;
@@ -664,6 +666,7 @@ void Config::SaveHardwareToDoc(Config::Settings::Hardware hardware)
 	SetBool(xr, "swapEyes", hardware.m_OpenXR.m_SwapEyes);
 	SetFloat(xr, "hudDistance", hardware.m_OpenXR.m_HudDistance);
 	SetFloat(xr, "hudAngle", hardware.m_OpenXR.m_HudAngle);
+	SetFloat(xr, "carpetHeight", hardware.m_OpenXR.m_CarpetHeight);
 }
 
 void Config::SaveInGameUiToDoc(Config::Settings::InGameUi inGameUi)

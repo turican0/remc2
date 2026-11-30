@@ -1,6 +1,7 @@
 #include "OpenXRRenderer.h"
 #include "OpenXRDevice.h"
 #include "../shared/VrHeadPose.h"
+#include "../utilities/BitmapIO.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,6 +38,14 @@ namespace
 	constexpr uint32_t kScreenImageHeight = 1440;
 	constexpr float kScreenDistance = 2.0f;   // metres
 	constexpr float kScreenWidth = 2.4f;      // metres
+
+	// The carpet under the player: flat, its picture's long side (its width) along straight ahead, the player sitting
+	// behind its middle so more of it is in front. Metres
+	constexpr float kCarpetLength = 2.0f;
+	constexpr float kCarpetWidth = 1.0f;
+	constexpr float kCarpetForward = 0.4f;    // its middle in front of the eyes
+	// The quad's x (the picture's width) along -z (straight ahead), its y (the picture's top) along -x (left), its face up
+	constexpr XrQuaternionf kCarpetOrientation{ -0.5f, 0.5f, 0.5f, 0.5f };
 
 	void ImageBarrier(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout oldLayout, VkImageLayout newLayout,
 		VkPipelineStageFlags srcStage, VkAccessFlags srcAccess, VkPipelineStageFlags dstStage, VkAccessFlags dstAccess)
@@ -130,6 +139,25 @@ OpenXRRenderer::~OpenXRRenderer()
 }
 
 // ── Set up ───────────────────────────────────────────────────────────────────────────────────────────────────
+// The carpet's picture is read now; it goes into the headset once the session runs (UploadCarpet)
+void OpenXRRenderer::SetCarpet(float height, const std::string& imagePath)
+{
+	m_carpetDrop = height;
+	m_carpetPixels.clear();
+	m_carpetImageWidth = m_carpetImageHeight = 0;
+	if (height <= 0.0f)
+		return;
+	RGBAImage image;
+	if (!BitmapIO::ReadImagePNG(imagePath.c_str(), image) || image.width <= 0 || image.height <= 0)
+	{
+		Logger->warn("OpenXR: could not read the carpet's picture {}: no carpet", imagePath);
+		return;
+	}
+	m_carpetPixels = std::move(image.pixels);
+	m_carpetImageWidth = (uint32_t)image.width;
+	m_carpetImageHeight = (uint32_t)image.height;
+}
+
 bool OpenXRRenderer::Init(SDL_Window* window, int windowWidth, int windowHeight)
 {
 	// The OpenXR instance first: it says which Vulkan extensions and GPU the headset needs
@@ -331,6 +359,7 @@ bool OpenXRRenderer::CreateEyeSwapchains()
 	}
 	if (format == VK_FORMAT_B8G8R8A8_SRGB || format == VK_FORMAT_R8G8B8A8_SRGB)
 		Logger->warn("OpenXR: the headset only takes sRGB images: the colours will look washed out");
+	m_xrImageFormat = format;
 
 	for (EyeSwapchain& eye : m_eyes)
 	{
@@ -359,12 +388,36 @@ bool OpenXRRenderer::CreateEyeSwapchains()
 			xrDestroySwapchain(m_hud.handle);
 		m_hud = EyeSwapchain{};
 	}
+
+	// The carpet's image, its picture's size, written once: static if the runtime can (one image), else an ordinary one
+	// (the layer shows the image released last)
+	if (!m_carpetPixels.empty())
+	{
+		m_carpet.width = (int32_t)m_carpetImageWidth;
+		m_carpet.height = (int32_t)m_carpetImageHeight;
+		bool created = CreateSwapchain(m_carpet, format, XR_SWAPCHAIN_CREATE_STATIC_IMAGE_BIT);
+		if (!created)
+		{
+			if (m_carpet.handle != XR_NULL_HANDLE)
+				xrDestroySwapchain(m_carpet.handle);
+			m_carpet.handle = XR_NULL_HANDLE;
+			created = CreateSwapchain(m_carpet, format);
+		}
+		if (!created)
+		{
+			Logger->warn("OpenXR: could not create the carpet's image: no carpet");
+			if (m_carpet.handle != XR_NULL_HANDLE)
+				xrDestroySwapchain(m_carpet.handle);
+			m_carpet = EyeSwapchain{};
+		}
+	}
 	return true;
 }
 
-bool OpenXRRenderer::CreateSwapchain(EyeSwapchain& swapchain, int64_t format)
+bool OpenXRRenderer::CreateSwapchain(EyeSwapchain& swapchain, int64_t format, XrSwapchainCreateFlags createFlags)
 {
 	XrSwapchainCreateInfo swapchainInfo{ XR_TYPE_SWAPCHAIN_CREATE_INFO };
+	swapchainInfo.createFlags = createFlags;
 	swapchainInfo.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
 	swapchainInfo.format = format;
 	swapchainInfo.sampleCount = 1;
@@ -487,7 +540,7 @@ void OpenXRRenderer::Shutdown()
 void OpenXRRenderer::DestroyXrSession()
 {
 	SendHeadPose(false);
-	for (EyeSwapchain* swapchain : { &m_eyes[0], &m_eyes[1], &m_screen, &m_hud })
+	for (EyeSwapchain* swapchain : { &m_eyes[0], &m_eyes[1], &m_screen, &m_hud, &m_carpet })
 	{
 		if (swapchain->handle != XR_NULL_HANDLE)
 			xrDestroySwapchain(swapchain->handle);
@@ -495,6 +548,7 @@ void OpenXRRenderer::DestroyXrSession()
 		swapchain->images.clear();
 		swapchain->acquired = false;
 	}
+	m_carpetUploaded = m_carpetReady = false;
 	if (m_viewSpace != XR_NULL_HANDLE)
 		xrDestroySpace(m_viewSpace);
 	if (m_localSpace != XR_NULL_HANDLE)
@@ -579,6 +633,8 @@ void OpenXRRenderer::OnBeginFrame()
 	if (XR_FAILED(xrBeginFrame(m_session, &beginInfo)))
 		return;
 	m_xrFrameBegun = true;
+	if (!m_carpetUploaded)
+		UploadCarpet();
 
 	// The eyes the game drew for this frame were made with the head pose sent the frame before
 	std::copy(std::begin(m_views), std::end(m_views), std::begin(m_renderedViews));
@@ -654,9 +710,9 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 	XrCompositionLayerProjectionView projectionViews[kEyeCount]{};
 	XrCompositionLayerProjection layer{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
 	XrCompositionLayerQuad screenLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
+	XrCompositionLayerQuad carpetLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
 	XrCompositionLayerQuad hudLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
-	const XrCompositionLayerBaseHeader* layers[] = { reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer),
-		reinterpret_cast<const XrCompositionLayerBaseHeader*>(&hudLayer) };
+	const XrCompositionLayerBaseHeader* layers[3]{};   // the eyes, then the carpet and the HUD when they are shown
 	const XrCompositionLayerBaseHeader* screenLayers[] = { reinterpret_cast<const XrCompositionLayerBaseHeader*>(&screenLayer) };
 
 	XrFrameEndInfo endInfo{ XR_TYPE_FRAME_END_INFO };
@@ -716,8 +772,28 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 		layer.space = m_localSpace;
 		layer.viewCount = kEyeCount;
 		layer.views = projectionViews;
+		layers[0] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer);
 		endInfo.layerCount = 1;
 		endInfo.layers = layers;
+
+		// The carpet under the player: flat, carpetHeight below where the eyes were when the session started (the
+		// local space, the game's straight ahead), so it stays put while the head looks around, and the world turns
+		// around it as the carpet steers. Over the eyes' image (the runtime has no depth for it): nothing in the world
+		// is between the eyes and it
+		if (m_carpetReady)
+		{
+			carpetLayer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+			carpetLayer.space = m_localSpace;
+			carpetLayer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+			carpetLayer.subImage.swapchain = m_carpet.handle;
+			carpetLayer.subImage.imageRect.offset = { 0, 0 };
+			carpetLayer.subImage.imageRect.extent = { m_carpet.width, m_carpet.height };
+			carpetLayer.subImage.imageArrayIndex = 0;
+			carpetLayer.pose.orientation = kCarpetOrientation;
+			carpetLayer.pose.position = { 0.0f, -m_carpetDrop, -kCarpetForward };
+			carpetLayer.size = { kCarpetLength, kCarpetWidth };
+			layers[endInfo.layerCount++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&carpetLayer);
+		}
 
 		// The HUD over them: a flat panel hudDistance straight ahead of the head (in its own space, so it moves with it),
 		// hudAngle wide, its shape the HUD's. The runtime puts it into both eyes, so it is one panel at that distance.
@@ -735,7 +811,7 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 			hudLayer.pose.orientation = { 0.0f, 0.0f, 0.0f, 1.0f };
 			hudLayer.pose.position = { 0.0f, 0.0f, -m_hudDistance };
 			hudLayer.size = { width, width / m_hudAspect };
-			endInfo.layerCount = 2;
+			layers[endInfo.layerCount++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&hudLayer);
 		}
 	}
 	xrEndFrame(m_session, &endInfo);
@@ -906,6 +982,115 @@ void OpenXRRenderer::DrawHudPanel(VkCommandBuffer commandBuffer)
 
 	m_hudAspect = (float)m_hudExtent.width / (float)m_hudExtent.height;
 	m_hudCopied = true;
+}
+
+// The carpet's picture (RGBA, read by SetCarpet) into its headset image, once: through a staging buffer, on a submission
+// of its own (waited for), then released for good. Its colour multiplied by its alpha, as the layer's blend takes it
+void OpenXRRenderer::UploadCarpet()
+{
+	m_carpetUploaded = true;
+	if (m_carpet.handle == XR_NULL_HANDLE || m_carpetPixels.empty())
+		return;
+
+	const size_t pixelCount = (size_t)m_carpetImageWidth * m_carpetImageHeight;
+	VkBufferCreateInfo bufferInfo{};
+	bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+	bufferInfo.size = (VkDeviceSize)pixelCount * 4;
+	bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+	VmaAllocationCreateInfo allocationInfo{};
+	allocationInfo.usage = VMA_MEMORY_USAGE_CPU_ONLY;
+	allocationInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
+	VkBuffer staging = VK_NULL_HANDLE;
+	VmaAllocation stagingAllocation = VK_NULL_HANDLE;
+	VmaAllocationInfo stagingInfo{};
+	if (vmaCreateBuffer(m_allocator, &bufferInfo, &allocationInfo, &staging, &stagingAllocation, &stagingInfo) != VK_SUCCESS ||
+		!stagingInfo.pMappedData)
+	{
+		if (staging != VK_NULL_HANDLE)
+			vmaDestroyBuffer(m_allocator, staging, stagingAllocation);
+		Logger->warn("OpenXR: could not upload the carpet's picture: no carpet");
+		return;
+	}
+
+	// In the headset image's channel order
+	const bool bgra = m_xrImageFormat == VK_FORMAT_B8G8R8A8_UNORM || m_xrImageFormat == VK_FORMAT_B8G8R8A8_SRGB;
+	uint8_t* out = static_cast<uint8_t*>(stagingInfo.pMappedData);
+	for (size_t i = 0; i < pixelCount; i++)
+	{
+		const uint8_t* in = &m_carpetPixels[i * 4];
+		const uint32_t alpha = in[3];
+		const uint8_t red = (uint8_t)((in[0] * alpha + 127) / 255);
+		const uint8_t green = (uint8_t)((in[1] * alpha + 127) / 255);
+		const uint8_t blue = (uint8_t)((in[2] * alpha + 127) / 255);
+		out[i * 4 + 0] = bgra ? blue : red;
+		out[i * 4 + 1] = green;
+		out[i * 4 + 2] = bgra ? red : blue;
+		out[i * 4 + 3] = (uint8_t)alpha;
+	}
+	vmaFlushAllocation(m_allocator, stagingAllocation, 0, VK_WHOLE_SIZE);
+
+	XrSwapchainImageAcquireInfo acquireInfo{ XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO };
+	uint32_t imageIndex = 0;
+	bool written = false;
+	if (XR_SUCCEEDED(xrAcquireSwapchainImage(m_carpet.handle, &acquireInfo, &imageIndex)))
+	{
+		XrSwapchainImageWaitInfo imageWaitInfo{ XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO };
+		imageWaitInfo.timeout = XR_INFINITE_DURATION;
+		if (XR_SUCCEEDED(xrWaitSwapchainImage(m_carpet.handle, &imageWaitInfo)))
+		{
+			VkCommandPoolCreateInfo poolInfo{};
+			poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+			poolInfo.queueFamilyIndex = m_graphicsQueueFamily;
+			poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+			VkCommandPool pool = VK_NULL_HANDLE;
+			VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+			VkCommandBufferAllocateInfo commandBufferInfo{};
+			commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+			commandBufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+			commandBufferInfo.commandBufferCount = 1;
+			if (vkCreateCommandPool(m_device, &poolInfo, nullptr, &pool) == VK_SUCCESS)
+			{
+				commandBufferInfo.commandPool = pool;
+				if (vkAllocateCommandBuffers(m_device, &commandBufferInfo, &commandBuffer) == VK_SUCCESS)
+				{
+					VkCommandBufferBeginInfo begin{};
+					begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+					begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+					vkBeginCommandBuffer(commandBuffer, &begin);
+
+					// OpenXR hands the image over as a colour attachment and takes it back as one
+					const VkImage image = m_carpet.images[imageIndex].image;
+					ImageBarrier(commandBuffer, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+						VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+					VkBufferImageCopy copy{};
+					copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+					copy.imageExtent = { m_carpetImageWidth, m_carpetImageHeight, 1 };
+					vkCmdCopyBufferToImage(commandBuffer, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+					ImageBarrier(commandBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+						VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+						VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+					vkEndCommandBuffer(commandBuffer);
+
+					VkSubmitInfo submit{};
+					submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+					submit.commandBufferCount = 1;
+					submit.pCommandBuffers = &commandBuffer;
+					written = vkQueueSubmit(m_graphicsQueue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+						vkQueueWaitIdle(m_graphicsQueue) == VK_SUCCESS;
+				}
+				vkDestroyCommandPool(m_device, pool, nullptr);
+			}
+		}
+		XrSwapchainImageReleaseInfo releaseInfo{ XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
+		xrReleaseSwapchainImage(m_carpet.handle, &releaseInfo);
+	}
+	vmaDestroyBuffer(m_allocator, staging, stagingAllocation);
+
+	m_carpetReady = written;
+	if (written)
+		Logger->info("OpenXR: carpet {}x{}, {} m below the eyes", m_carpetImageWidth, m_carpetImageHeight, m_carpetDrop);
+	else
+		Logger->warn("OpenXR: could not write the carpet's picture into its headset image: no carpet");
 }
 
 void OpenXRRenderer::CopyEyesToHeadset(VkCommandBuffer commandBuffer)

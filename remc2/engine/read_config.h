@@ -100,6 +100,7 @@ extern float openXREyeCentreOffset;   // added to each eye's straight ahead, a f
 extern bool openXRSwapEyes;           // the left eye's image to the right eye and back
 extern float openXRHudDistance;       // the HUD's panel in front of the head, in metres (0.3 - 20)
 extern float openXRHudAngle;          // how wide the HUD's panel looks, in degrees (20 - 120)
+extern float openXRCarpetHeight;     // the carpet under the player, in metres below the eyes (0: none, up to 3)
 
 extern bool invertYAxis;
 extern bool invertXAxis;
