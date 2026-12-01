@@ -17,6 +17,8 @@ extern DOS_Device* DOS_CON;
 #include "VulkanPolygonRenderer.h"
 #include "LookingGlassRenderer.h"
 #include "AnaglyphRenderer.h"
+#include "OpenXRRenderer.h"
+#include "../engine/Vr.h"
 
 SDL_Window* m_window = nullptr;
 SDL_Renderer* m_renderer = nullptr;
@@ -320,6 +322,17 @@ bool CreateRenderer(int width, int height)
 		if (lookingGlassDisplay)
 			lookingGlassRenderer->SetLookingGlassDevice(lookingGlassDevice);
 		m_vulkanRenderer = lookingGlassRenderer;
+	}
+	else if (openXREnabled)
+	{
+		// A VR headset: its head pose goes to the game's VR code (Vr.cpp), the eyes the game draws go to the headset
+		RegisterVrHeadsetEvents();
+		auto* openXRRenderer = new OpenXRRenderer(shaderFolder, CommandLineParams.DoVulkanValidation());
+		openXRRenderer->SetHudPanel(openXRHudDistance, openXRHudAngle);
+		const std::string vrFolder = GetSubDirectoryPath("vr");
+		openXRRenderer->SetCarpet(openXRCarpetHeight,
+			vrFolder + "/Carpet-Day.png", vrFolder + "/Carpet-Night.png", vrFolder + "/Carpet-Cave.png");
+		m_vulkanRenderer = openXRRenderer;
 	}
 	else
 	{
@@ -1202,6 +1215,9 @@ void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer) {
 
 void SubVulkanBlit(SDL_Surface* palettisedSurface, const uint8_t* alphaBuffer, SDL_Rect srcRect, SDL_Rect destRect)
 {
+	// The VR carpet matches the level: day, night or cave
+	if (auto* openXRRenderer = dynamic_cast<OpenXRRenderer*>(m_vulkanRenderer))
+		openXRRenderer->SetCarpetLevelType(static_cast<int>(world_D41A0.terrain_2FECE.MapType));
 	if (m_vulkanRenderer->BeginFrame(palettisedSurface, alphaBuffer, srcRect, destRect))
 	{
 		m_vulkanRenderer->EndFrame();
@@ -1394,6 +1410,7 @@ void FreeRenderer()
 {
 	delete m_vulkanRenderer;
 	m_vulkanRenderer = nullptr;
+	UnregisterVrHeadsetEvents();   // no headset any more: the camera looks straight ahead
 }
 
 int16_t VGA_get_shift_status() {

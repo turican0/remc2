@@ -150,6 +150,28 @@
 						"leftColour": "#FF0000",
 						"rightColour": "#00A8A8",
 						"ghostReduction": 0.1
+					},
+					"openXR": {
+						"description": [
+							"VR headset output through OpenXR (SteamVR, Meta, Monado or a simulator). Hardware renderer only, not with Looking Glass",
+							"enabled: The head looks around (as the original VR head tracker) and the game draws the two eyes for the headset; the window shows them side by side. Without a headset the game plays normally",
+							"eyeWidth, eyeHeight: The resolution of each eye: the menus, the UI and the 3D view are drawn at this size (it replaces the in-game resolution while a headset is found). Keep it the headset eye's shape or the view is stretched. Default 1680x1760, a Meta Quest 3 eye. 1080x1080 for a phone through ALVR / PhoneVR. 0 = the headset eye's shape at the in-game resolution's height",
+							"eyeSeparation: How far apart the two eye cameras are, in map units (256 = one tile). Default 10: the world at a natural size (the original VR mode had 40, which makes it look a miniature). Bigger = stronger 3D but a smaller looking world, 0 = flat",
+							"eyeCentreOffset: Fine-tunes where straight ahead is in each eye (worked out from the headset's field of view), as a fraction of the eye's width; + moves it towards the nose (the eyes converge more), - towards the temples. Default 0, -0.25 to 0.25",
+							"swapEyes: true swaps the left and right eye images, if the 3D looks inside out",
+							"hudDistance: The HUD (spells, map, mana) is a panel that moves with the head; how far in front of it, in metres. Default 2, 0.3 to 20",
+							"hudAngle: How wide the HUD's panel looks, in degrees. Smaller keeps its corners nearer the middle of the view; default 40, 20 to 120",
+							"carpetHeight: The carpet (vr/Carpet.png) under the player, how far below the eyes, in metres (the eyes where they were when the headset started). Default 0.8, for sitting; 0 = no carpet, up to 3"
+						],
+						"enabled": false,
+						"eyeWidth": 1680,
+						"eyeHeight": 1760,
+						"eyeSeparation": 10,
+						"eyeCentreOffset": 0.0,
+						"swapEyes": false,
+						"hudDistance": 2.0,
+						"hudAngle": 40.0,
+						"carpetHeight": 0.8
 					}
 				},
 				"inGameUi": {
@@ -158,7 +180,8 @@
 						"topBar: The mini-map and the health and mana bars. spellIcons: The selected left and right spell icons. spellMenu: The spell selection menu at the bottom of the screen",
 						"alignment: Horizontal position on the screen: 'left', 'center' or 'right'",
 						"marginX: Pixels in from the left edge (left), in from the right edge (right), or moved from the middle (center: + = right, - = left)",
-						"marginY: Pixels down from the top of the screen (topBar, spellIcons) or up from the bottom of the screen (spellMenu)"
+						"marginY: Pixels down from the top of the screen (topBar, spellIcons) or up from the bottom of the screen (spellMenu)",
+						"With openXR (VR) enabled the spellMenu is centred and 200 pixels up from the bottom, nearer the middle of the HUD panel, whatever is set here"
 					],
 					"topBar": {
 						"alignment": "left",

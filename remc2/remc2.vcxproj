@@ -190,6 +190,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
       </Command>
     </PostBuildEvent>
     <Manifest>
@@ -224,6 +225,7 @@
       <Command>
         XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
         XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+        XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
       </Command>
     </PostBuildEvent>
     <Manifest>
@@ -262,6 +264,7 @@
 		XCOPY "$(SolutionDir)remc2\font" "$(TargetDir)font\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
       </Command>
     </PostBuildEvent>
     <Manifest>
@@ -302,6 +305,7 @@
 		XCOPY "$(SolutionDir)remc2\font" "$(TargetDir)font\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
 	  </Command>
     </PostBuildEvent>
     <Manifest>
@@ -327,6 +331,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
 	  </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -348,6 +353,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\music-ogg" "$(TargetDir)music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\awe32data" "$(TargetDir)awe32data\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\vr" "$(TargetDir)vr\" /S /Y
 	  </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -438,10 +444,13 @@
     <ClInclude Include="portability\LookingGlassBridge.h" />
     <ClInclude Include="portability\LookingGlassRenderer.h" />
     <ClInclude Include="portability\AnaglyphRenderer.h" />
+    <ClInclude Include="portability\OpenXRDevice.h" />
+    <ClInclude Include="portability\OpenXRRenderer.h" />
     <ClInclude Include="portability\VulkanPolygonRenderer.h" />
     <ClInclude Include="shared\Event.h" />
     <ClInclude Include="shared\EventDispatcher.h" />
     <ClInclude Include="shared\EventType.h" />
+    <ClInclude Include="shared\VrHeadPose.h" />
     <ClInclude Include="shared\IEvent.h" />
     <ClInclude Include="shared\ResourceType.h" />
     <ClInclude Include="utilities\BitmapIO.h" />
@@ -547,6 +556,7 @@
     <ClCompile Include="portability\LookingGlassBridge.cpp" />
     <ClCompile Include="portability\LookingGlassRenderer.cpp" />
     <ClCompile Include="portability\AnaglyphRenderer.cpp" />
+    <ClCompile Include="portability\OpenXRRenderer.cpp" />
     <ClCompile Include="portability\VulkanPolygonRenderer.cpp" />
     <ClCompile Include="shared\EventDispatcher.cpp" />
     <ClCompile Include="utilities\BitmapIO.cpp" />
@@ -665,6 +675,24 @@
       <Message>Compiling %(Filename)%(Extension)</Message>
     </CustomBuild>
     <CustomBuild Include="portability\shaders\anaglyph.frag">
+      <Command>
+				rem Compiling %(Identity)
+				if not exist "$(OutDir)shaders" mkdir "$(OutDir)shaders"
+				"$(GlslcExe)" "%(FullPath)" -o "$(OutDir)shaders\%(Filename)%(Extension).spv"
+			</Command>
+      <Outputs>$(OutDir)shaders\%(Filename)%(Extension).spv</Outputs>
+      <Message>Compiling %(Filename)%(Extension)</Message>
+    </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.vert">
+      <Command>
+				rem Compiling %(Identity)
+				if not exist "$(OutDir)shaders" mkdir "$(OutDir)shaders"
+				"$(GlslcExe)" "%(FullPath)" -o "$(OutDir)shaders\%(Filename)%(Extension).spv"
+			</Command>
+      <Outputs>$(OutDir)shaders\%(Filename)%(Extension).spv</Outputs>
+      <Message>Compiling %(Filename)%(Extension)</Message>
+    </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.frag">
       <Command>
 				rem Compiling %(Identity)
 				if not exist "$(OutDir)shaders" mkdir "$(OutDir)shaders"
