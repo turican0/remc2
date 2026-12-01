@@ -523,26 +523,31 @@ void InitTmaps(unsigned __int16 a1)//251f50
 								BitmapIO::WritePosistructToPng(m_pColorPalette, BIG_SPRITES_BUFFERx[i].frames[mm], oldwidth * 4, oldheight * 4, filebuffer, filebuffer);*/
 							}
 
-							BIG_SPRITES_BUFFERx[i].actdatax = (Type_Sprite*)malloc(oldwidth * 4 * oldheight * 4 + 6 + 2);
-							memcpy(BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer, BIG_SPRITES_BUFFERx[i].frames[0], oldwidth * 4 * oldheight * 4);
+							// no high-res file (e.g. an empty slot of the TAB, its width only the cache's leftover bytes):
+							// the original picture stays
+							if (mm > 0)
+							{
+								BIG_SPRITES_BUFFERx[i].actdatax = (Type_Sprite*)malloc(oldwidth * 4 * oldheight * 4 + 6 + 2);
+								memcpy(BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer, BIG_SPRITES_BUFFERx[i].frames[0], oldwidth * 4 * oldheight * 4);
 
-							BIG_SPRITES_BUFFERx[i].actdatax->flags_0 = oldtmapx->flags_0;
-							BIG_SPRITES_BUFFERx[i].actdatax->width = oldwidth * 4;
-							BIG_SPRITES_BUFFERx[i].actdatax->height = oldheight * 4;
-							*(uint16_t*)&BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer[oldwidth * 4 * oldheight * 4] = mm;
+								BIG_SPRITES_BUFFERx[i].actdatax->flags_0 = oldtmapx->flags_0;
+								BIG_SPRITES_BUFFERx[i].actdatax->width = oldwidth * 4;
+								BIG_SPRITES_BUFFERx[i].actdatax->height = oldheight * 4;
+								*(uint16_t*)&BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer[oldwidth * 4 * oldheight * 4] = mm;
 
-							Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->word_0: {}", BIG_SPRITES_BUFFERx[i].actdatax->flags_0);
-							Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->width: {}", BIG_SPRITES_BUFFERx[i].actdatax->width);
-							Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->height: {}", BIG_SPRITES_BUFFERx[i].actdatax->height);
-							Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax frames: {}", BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer[oldwidth * 4 * oldheight * 4]);
-							int8_t* buffer = BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer;
-							Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->texture buffer start: {}", fmt::ptr(buffer));
-							Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->texture buffer end: {}", fmt::ptr(buffer + (oldwidth * 4 * oldheight * 4 + 6 + 2)));
+								Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->word_0: {}", BIG_SPRITES_BUFFERx[i].actdatax->flags_0);
+								Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->width: {}", BIG_SPRITES_BUFFERx[i].actdatax->width);
+								Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->height: {}", BIG_SPRITES_BUFFERx[i].actdatax->height);
+								Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax frames: {}", BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer[oldwidth * 4 * oldheight * 4]);
+								int8_t* buffer = BIG_SPRITES_BUFFERx[i].actdatax->textureBuffer;
+								Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->texture buffer start: {}", fmt::ptr(buffer));
+								Logger->trace("BIG_SPRITES_BUFFERx[i].actdatax->texture buffer end: {}", fmt::ptr(buffer + (oldwidth * 4 * oldheight * 4 + 6 + 2)));
 
-							/*for (int xx = 0; xx < oldwidth*4; xx++)
-								for (int yy = 0; yy < oldheight*4; yy++)
-									* (uint16_t*)(BIG_SPRITES_BUFFER[i] + 6+ yy * oldwidth + xx) = 128;*/
-							index3x->partstr_0 = BIG_SPRITES_BUFFERx[i].actdatax;
+								/*for (int xx = 0; xx < oldwidth*4; xx++)
+									for (int yy = 0; yy < oldheight*4; yy++)
+										* (uint16_t*)(BIG_SPRITES_BUFFER[i] + 6+ yy * oldwidth + xx) = 128;*/
+								index3x->partstr_0 = BIG_SPRITES_BUFFERx[i].actdatax;
+							}
 						}
 					}
 					str_F5F10[v6] = index3x;
@@ -1445,7 +1450,12 @@ void AnimateSprite_72350(type_animations1* a1x)//253350 //animates sprite
 	//__int16 v4; // cx
 	//int result; // eax
 
-	if (bigSprites)
+	// the high-res frames only for a tmap that got them; one without high-res files animates as the original
+	const int spriteIndex = a1x->spriteIndex_26;
+	Type_Sprite* loadedSprite = (spriteIndex >= 0 && spriteIndex < (int)std::size(m_ptrLoadedSprites_F66F0x)
+		&& m_ptrLoadedSprites_F66F0x[spriteIndex] != NULL)
+		? *m_ptrLoadedSprites_F66F0x[spriteIndex] : NULL;
+	if (bigSprites && loadedSprite != NULL && loadedSprite == BIG_SPRITES_BUFFERx[spriteIndex].actdatax)
 	{
 		if (a1x->FrameIndex_22 > a1x->CountOfFrames_16)
 		{
@@ -1453,15 +1463,16 @@ void AnimateSprite_72350(type_animations1* a1x)//253350 //animates sprite
 			a1x->frameOffset_8 = a1x->NextFrameOffset_14;
 		}
 
-		if (m_ptrLoadedSprites_F66F0x[a1x->spriteIndex_26] != NULL)
 		{
-			Type_Sprite* baseadr = *m_ptrLoadedSprites_F66F0x[a1x->spriteIndex_26];
-			if (baseadr != NULL)
+			Type_Sprite* baseadr = loadedSprite;
+			const uint8_t* frame = a1x->FrameIndex_22 >= 1 && a1x->FrameIndex_22 <= max_sprites_frames
+				? BIG_SPRITES_BUFFERx[spriteIndex].frames[a1x->FrameIndex_22 - 1] : NULL;
+			if (frame != NULL)
 			{
 				int animwidth = baseadr->width;
 				int animheight = baseadr->height;
 				if ((animwidth > 0) && (animheight > 0) && (animwidth < 1000) && (animheight < 1000))
-					memcpy(&baseadr->textureBuffer, BIG_SPRITES_BUFFERx[a1x->spriteIndex_26].frames[a1x->FrameIndex_22 - 1], (animwidth * animheight));
+					memcpy(&baseadr->textureBuffer, frame, (animwidth * animheight));
 			}
 		}
 
