@@ -1,34 +1,32 @@
 #pragma once
-#ifndef BitmapIO_H
-#define BitmapIO_H
+
+// Writes palette pictures (one byte per pixel, VGA palette of 768 bytes, 0..63) as PNG or BMP; PNG through
+// stb_image_write of the main project (remc2/lib). Colour 0 is transparent.
 
 #include <cstdint>
-#include <png.h>
-#include <vector>
 
 class BitmapIO
 {
-private:
-	static unsigned char* CreateBitBitmapFileHeader(int fileHeaderSize, int infoHeaderSize, int height, int stride);
-	static unsigned char* CreateBitBitmapInfoHeader(int infoHeaderSize, int width, int height, int bytesPerPixel);
-	static void WriteImagePNG(const char* filename, int width, int height, uint8_t* buffer, char* title);
-	static void setRGBA(png_byte* ptr, uint8_t* val);
-	static uint8_t MultiplyValue(uint8_t orig, double multiplier);
-
 public:
-	static const int TRUECOLOR_BYTES_PER_PIXEL;
-	static const int RGBA_BYTES_PER_PIXEL;
-	static const int BITMAP_FILE_HEADER_SIZE;
-	static const int BITMAP_INFO_HEADER_SIZE;
-	static const int TRANSPARENT_COLOUR;
+	static const int TRANSPARENT_COLOUR = 0;
 
-	static void WriteImageBufferAsImageBMP(const char* path, int width, int height, uint8_t* ptrPalette, uint8_t* ptrBuffer);
-	static void WriteRGBAImageBufferAsImageBMP(const char* path, int width, int height, uint8_t* ptrPalette, uint8_t* ptrBuffer, double multiplier = 4);
-	static void WritePaletteAsImageBMP(const char* path, int numColors, uint8_t* ptrPalette);
-	static void WritePosistructToPng(uint8_t* ptrPalette, uint8_t* ptrBuffer, int width, int height, char* filename, char* title, int padding = 0, double multiplier = 4);
-	static void WritePosistructToPng(uint8_t* ptrPalette, uint8_t* ptrBuffer, int width, int height, char* filename, char* title, int padding, double multiplier, uint8_t transColR, uint8_t transColG, uint8_t transColB);
-	static void WritePosistructToAlphaPng(uint8_t* pallettebuffer, uint8_t* buffer, int width, int height, const char* filename, char* title, int padding);
-		;
+	// RGBA PNG <filename>.png. A transparent pixel next to an opaque one takes its colour (up, down, left, right;
+	// the last found wins) and stays opaque, so scaling the picture does not darken its edges; the other
+	// transparent pixels are the transparent colour (green by default) with alpha 0.
+	static void WritePosistructToPng(const uint8_t* palette, const uint8_t* pixels, int width, int height, const char* filename,
+		int padding = 0, double multiplier = 4);
+	static void WritePosistructToPng(const uint8_t* palette, const uint8_t* pixels, int width, int height, const char* filename,
+		int padding, double multiplier, uint8_t transparentR, uint8_t transparentG, uint8_t transparentB);
+
+	// the mask <filename>-alpha.png: black where transparent, white elsewhere (and in the padding)
+	static void WritePosistructToAlphaPng(const uint8_t* pixels, int width, int height, const char* filename,
+		int padding);
+
+	// 32 bit BMP; colour 255 gets alpha 0
+	static void WriteRGBAImageBufferAsImageBMP(const char* path, int width, int height, const uint8_t* palette,
+		const uint8_t* pixels, double multiplier = 4);
+
+private:
+	static bool WriteImagePNG(const char* filename, int width, int height, const uint8_t* rgba);
+	static uint8_t MultiplyValue(uint8_t value, double multiplier);
 };
-
-#endif
