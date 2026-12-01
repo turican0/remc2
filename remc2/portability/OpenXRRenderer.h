@@ -17,7 +17,8 @@
 // at the game resolution), copied (scaled) into the headset's left and right images, and shown in the window as a mirror.
 // Every other frame (the menus, briefings, the map: one view) goes the same way into a flat screen floating in front of
 // the player (a quad layer), so the headset always shows the game rather than the runtime's own home or dashboard.
-// In play, a carpet (vr/Carpet.png, a quad layer lying flat) is under the player, where they sit.
+// In play, a carpet (vr/Carpet-Day.png, -Night or -Cave by the level's type, a quad layer lying flat) is under the
+// player, where they sit.
 //
 // Without an OpenXR runtime or a headset it renders to the window as the base renderer does.
 class OpenXRRenderer : public VulkanPolygonRenderer
@@ -30,8 +31,11 @@ public:
 	void Shutdown() override;
 	// The HUD's panel, which moves with the head (openXR hudDistance, hudAngle): metres in front, degrees wide
 	void SetHudPanel(float distance, float angle) { m_hudDistance = distance; m_hudAngle = angle; }
-	// The carpet under the player (openXR carpetHeight): metres below the eyes (0: none), and its picture (a PNG). Before Init
-	void SetCarpet(float height, const std::string& imagePath);
+	// The carpet under the player (openXR carpetHeight): metres below the eyes (0: none), and its pictures (PNGs), one per
+	// level type: day, night, cave. Before Init
+	void SetCarpet(float height, const std::string& dayImagePath, const std::string& nightImagePath, const std::string& caveImagePath);
+	// Which carpet is drawn: the level's type, 0 day, 1 night, 2 cave (MapType_t). Each frame
+	void SetCarpetLevelType(int levelType) { m_carpetLevelType = levelType; }
 
 protected:
 	std::vector<std::string> GetRequiredInstanceExtensions() override;
@@ -82,7 +86,7 @@ private:
 	bool HudPanelActive() const;
 	bool EnsureHudTarget(uint32_t width, uint32_t height);
 	void DrawHudPanel(VkCommandBuffer commandBuffer);
-	void UploadCarpet();
+	void UploadCarpet(int index);
 
 	XrInstance m_xrInstance = XR_NULL_HANDLE;
 	XrSystemId m_systemId = XR_NULL_SYSTEM_ID;
@@ -117,13 +121,20 @@ private:
 	bool m_hudCopied = false;      // this frame's HUD is in m_hud's image
 	float m_hudAspect = 1.0f;      // the HUD's width / height: the panel's shape
 
-	EyeSwapchain m_carpet;                 // the carpet's headset image, its picture written once
-	std::vector<uint8_t> m_carpetPixels;   // the picture (RGBA), until it is in m_carpet
-	uint32_t m_carpetImageWidth = 0;
-	uint32_t m_carpetImageHeight = 0;
+	// The carpets, one per level type (day, night, cave): each its own headset image, its picture written once
+	static constexpr int kCarpetCount = 3;
+	struct Carpet
+	{
+		EyeSwapchain swapchain;
+		std::vector<uint8_t> pixels;   // the picture (RGBA), until it is in the swapchain
+		uint32_t imageWidth = 0;
+		uint32_t imageHeight = 0;
+		bool ready = false;            // its picture is in the swapchain: it can be shown
+	};
+	Carpet m_carpets[kCarpetCount];
+	int m_carpetLevelType = 0;             // the level's type (0 day, 1 night, 2 cave): its carpet is shown
 	float m_carpetDrop = 0.8f;             // metres below the eyes (where they were when the session started)
 	bool m_carpetUploaded = false;         // tried: once only
-	bool m_carpetReady = false;            // its picture is in m_carpet: it is shown under the eyes
 	int64_t m_xrImageFormat = 0;           // the headset images' format
 
 	// This frame
