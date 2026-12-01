@@ -99,7 +99,7 @@ static int32_t ReadS32(const uint8_t* data)
 
 static void ClearScreen()
 {
-	if (*videoMode_12F02E_12F01E & 1)
+	if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi) // port: the screen size with the low res UI at another resolution
 		ClearScreen320_411D7_41517(*workScreen_12EFF4_12EFE4, 320, 0xC8, 0);
 	else
 		ClearScreen640_411FD_4153D(*workScreen_12EFF4_12EFE4, *screenWidth_12EFF0_12EFE0, *screenHeight_12EFF8_12EFE8, 0); // port: as MC2, the screen size
@@ -291,8 +291,9 @@ static void DrawMap(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& playe
 	DrawPlayerWorld(player);
 	const Type_Mc1PlayerRecord& camera = player.records_0x24A_586[player.word_0x0E_14];
 	const int32_t width = *viewportWidth_12F000_12EFF0 - 0xC0;
-	// 320: 48710 has 17Eh where 49300 has 17Ah
-	if (*videoMode_12F02E_12F01E == 1)
+	// 320: 48710 has 17Eh where 49300 has 17Ah. Port: the low res UI at another resolution (lowResScaledUi) is laid out
+	// as the 640 UI, in its doubled coordinates (scale 1)
+	if (*videoMode_12F02E_12F01E == 1 && !lowResScaledUi)
 	{
 		DrawMinimapTerrain_49300_49640(0, 0, camera.x_0x00_0, camera.y_0x02_2, 0x17E, 0x17A, camera.yaw_0x06_6, 0xAA, width, 1);
 		DrawMinimapEntities_48710_48A50(0, 0, camera.x_0x00_0, camera.y_0x02_2, 0x17E, 0x17E, camera.yaw_0x06_6, 0xAA, width, 1);
