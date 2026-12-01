@@ -149,6 +149,7 @@ void Mc1BeginLevelScreen()
 void Mc1EndLevelScreen()
 {
 	levelScreen = false;
+	Mc1HwEndLevel(); // the GPU's 3D view of the level gone (HW renderer)
 	if (!lowResScaledUi)
 		return;
 	lowResScaledUi = false;
