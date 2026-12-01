@@ -57,7 +57,7 @@ class PictureSet:
     data: Path        # unpacked indices, 256 wide
     palette: Path
     out: str          # file in the output folder
-    colors: str = "tile"     # convertpal --colors (the skies: all, no dithering, no transparency as convertpal-sky)
+    colors: str = "tile"     # convertpal --colors (the skies: tile, no transparency; dithered, unlike convertpal-sky)
 
 
 @dataclass
@@ -78,13 +78,13 @@ def game_profile(name: str) -> Game:
         return Game(out=MC1_GRAPHICS / "high-res", work=MC1_GRAPHICS / "upscale",
                     tmaps=[TmapSet(MC1_GRAPHICS / "extract" / "tmaps-mc1-data", "TMAPS0-0", raw / "PAL0-0.DAT", "TMAPS0-0")],
                     blocks=[PictureSet("BLK0-1", raw / "BLK0-1.DAT", raw / "PAL0-0.DAT", "blk0-1-128.data", "tile")],
-                    skies=[PictureSet("SKY", raw / "SKY.DAT", raw / "PAL0-0.DAT", "sky-1024.data", "all")])
+                    skies=[PictureSet("SKY", raw / "SKY.DAT", raw / "PAL0-0.DAT", "sky-1024.data", "tile")])
     if name == "hw":  # Hidden Worlds: the same folder as MC1 (remc1 picks the files by the variant), its own work folder
         mc1 = game_profile("mc1")
         return Game(out=MC1_GRAPHICS / "high-res", work=MC1_GRAPHICS / "upscale-hw",
                     tmaps=[TmapSet(MC1_GRAPHICS / "extract" / "tmaps-mc1hw-data", "TMAPS1-0", raw / "PAL1-0.DAT", "TMAPS1-0")],
                     blocks=[PictureSet("BLK1-1", raw / "BLK1-1.DAT", raw / "PAL1-0.DAT", "blk1-1-128.data", "tile")],
-                    skies=[PictureSet("SKY1-0", raw / "SKY1-0.DAT", raw / "PAL1-0.DAT", "sky1-0-1024.data", "all")],
+                    skies=[PictureSet("SKY1-0", raw / "SKY1-0.DAT", raw / "PAL1-0.DAT", "sky1-0-1024.data", "tile")],
                     reuse=(mc1.tmaps[0], mc1.work / "cache"))
     data, work = MC2_DATA, MC2_TMAPS
     return Game(out=ASSETS / "MC2" / "graphics" / "high-res", work=ASSETS / "MC2" / "graphics" / "upscale",
@@ -96,8 +96,8 @@ def game_profile(name: str) -> Game:
                         PictureSet("BL32F0-0", data / "BL32F0-0.DAT", data / "PALF-0.DAT", "bl128f0-0.data", "ranges"),
                         PictureSet("BL32N0-0", data / "BL32N0-0.DAT", data / "PALN-0.DAT", "bl128n0-0.data", "tile"),
                         PictureSet("BL32C0-0", data / "BL32C0-0.DAT", data / "PALC-0.DAT", "bl128c0-0.data", "from12")],
-                skies=[PictureSet("SKYD0-0", data / "SKYD0-0.DAT", data / "PALD-0.DAT", "skyd1024.data", "all"),
-                       PictureSet("SKYN0-0", data / "SKYN0-0.DAT", data / "PALN-0.DAT", "skyn1024.data", "all")])
+                skies=[PictureSet("SKYD0-0", data / "SKYD0-0.DAT", data / "PALD-0.DAT", "skyd1024.data", "tile"),
+                       PictureSet("SKYN0-0", data / "SKYN0-0.DAT", data / "PALN-0.DAT", "skyn1024.data", "tile")])
 
 
 def tmap_frames(tset: TmapSet) -> dict[int, list[tuple[int, np.ndarray]]]:
@@ -209,7 +209,7 @@ def phase_gpu(game: Game) -> None:
 # -------------------------------------------------------------------------------- phase 2: palette (convertpal)
 
 def convertpal(work: Path, name: str, src: np.ndarray, rgb: np.ndarray, mask: np.ndarray | None, palette: Path,
-               colors: str, sky: bool = False) -> np.ndarray:
+               colors: str, sky: bool = False, extra: list | None = None) -> np.ndarray:
     """one picture through tools/convertpal; returns the indices"""
     tmp = work / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
@@ -220,7 +220,8 @@ def convertpal(work: Path, name: str, src: np.ndarray, rgb: np.ndarray, mask: np
     args = [str(CONVERTPAL), "--palette", str(palette), "--source", str(src_path), "--size", f"{src.shape[1]}x{src.shape[0]}",
             "--upscaled", str(png_path), "--out", str(out_path), "--colors", colors]
     if sky:
-        args += ["--no-dither", "--transparent", "none"]
+        args += ["--transparent", "none"]
+    args += extra or []
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"convertpal {name}: {result.stdout} {result.stderr}")

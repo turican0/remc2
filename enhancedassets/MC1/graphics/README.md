@@ -29,7 +29,9 @@ new MC2 high-res graphics (`enhancedassets/MC2/graphics/high-res`).
 2. **Back to the game palette** by `tools/convertpal`, the original tool of the MC2 high-res graphics (two
    directional error diffusion; its `#define` variants as `--colors`): `tile` = only the colours of the picture
    (tmaps, MC1 / HW terrain, MC2 night terrain), `ranges` = the water stays in 0..11 (MC2 day and `F` terrain),
-   `from12` (MC2 cave terrain), `all` without dithering for the skies (as `convertpal-sky`).
+   `from12` (MC2 cave terrain), `tile` for the skies too (only the colours of the original sky, so no water etc.
+   gets in; dithered, while `convertpal-sky` took the nearest colour of the whole palette, which gave bands in the
+   4x gradients).
 3. **Animations**: every frame is upscaled on its own; where the source did not change against the previous frame
    (3x3 around the pixel) the previous result is kept, else the error diffusion makes the still parts flicker.
 4. Hidden Worlds: the frames that are the same as MC1 in RGB (279 of 1397) take the upscaled MC1 frame.
