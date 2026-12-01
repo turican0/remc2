@@ -975,7 +975,13 @@ static void CastSpell(Type_Mc1Entity* wizard, uint16_t slotOffset, int16_t* pres
 		*pressed = 0;
 		return;
 	}
-	const Type_Mc1Entity& spell = Entities()[ReadS32(playerData + 0x214 + slot * 4)];
+	const int32_t index = ReadS32(playerData + 0x214 + slot * 4);
+	//!!!!! the original reads the entity -1 (a spell slot without its entity) at state + 7463h - A4h: the end of the
+	// player 7 and the inputs of the players, the DOS layout
+	Type_Mc1Entity before = {};
+	if (index == -1)
+		memcpy(&before.rand_0x04_4, (const uint8_t*)mc1State_AE400_AE3F0 + 0x7463 - 0xA4 + 4, 0x98);
+	const Type_Mc1Entity& spell = index == -1 ? before : Entities()[index];
 	if (spell.byte_0x3C_60 == 1)
 	{
 		if (*pressed)
