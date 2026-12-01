@@ -8,8 +8,6 @@
 
 extern int32_t lowRange_90758_90758; // set by GetTileHeightType_33640: the heights of the tile differ by 8 or less
 extern const uint8_t terrainTypes_909AC_909AC[144][2]; // type and angle, the tables 909AC, 909BC, 909EC, 909FC, 90A2C
-// port: the globals before the terrain map as with the sound set up also without the digital sound (-loadslot)
-extern uint8_t mc1BeforeMapWithSound;
 
 // callerCl / callerDl: the registers of the caller the original reads when the tile does not set them
 uint8_t GetTileHeightType_33640_33A30(uint8_t callerCl, uint16_t tile, uint8_t callerDl);

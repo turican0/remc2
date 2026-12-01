@@ -7,7 +7,8 @@ import argparse, os, random, shutil, struct, subprocess, sys, tempfile
 # --pack_mc1. --input actions: a random flight with all spells (the cheat commands 30), idle: no input. --as_game: the
 # level as started from the menu (as dbxrecord.py --asgame; options.txt "-asgame" for the port). --slot <carpdd??.gam>:
 # the saved game (slot.gam, the port -loadslot); with --as_game loaded after the menu is initialised, else the classic
-# game (CARPET.EXE without -custom, as Tomas plays it) with the menu replaced (CLASSIC_SLOT_POKES).
+# game (CARPET.EXE without -custom, as Tomas plays it) with the menu replaced (CLASSIC_SLOT_POKES). The original always
+# runs with the fix of 360C0 / 36480 (fix_pokes, as the port).
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(TOOLS, '..', '..'))
 DBX = r'c:\prenos\dosbox-x-remc1\bin\x64\Release'
@@ -15,9 +16,24 @@ DBX = r'c:\prenos\dosbox-x-remc1\bin\x64\Release'
 # the addresses of the dumps (linear in DOSBox): the state pointer AE400 / AE3F0 holds 1F690 and the settings pointer
 # AE408 / AE3F8 583A0 in both games; render: the 3D view (2A700 / 2A740), 'ret' written there by --no_render
 GAMES = {
-    'mc1': { 'exe': 'CARPET.EXE', 'play': '20D9D0,26C400', 'maps': (0x28A1E0, 0x29A1E0, 0x2BA1E0), 'render': 0x1FB700 },
-    'mc1hw': { 'exe': 'HIDDEN.EXE', 'play': '20DD10,26C3F0', 'maps': (0x28A1D0, 0x29A1D0, 0x2BA1D0), 'render': 0x1FB740 },
+    'mc1': { 'exe': 'CARPET.EXE', 'play': '20D9D0,26C400', 'maps': (0x28A1E0, 0x29A1E0, 0x2BA1E0), 'render': 0x1FB700,
+             'smooth': 0x2070C0, 'loadLevel': 0x2117A0 },
+    'mc1hw': { 'exe': 'HIDDEN.EXE', 'play': '20DD10,26C3F0', 'maps': (0x28A1D0, 0x29A1D0, 0x2BA1D0), 'render': 0x1FB740,
+               'smooth': 0x207480, 'loadLevel': 0x211AE0 },
 }
+
+
+def fix_pokes(game):
+    # FIX OF THE ORIGINAL (as the port Mc1Terrain.cpp SmoothTileHeight_360C0_36480): 360C0 / 36480 checks the
+    # corners -101h, -100h, -1, 0 of a tile as mapTerrainType[tile + corner] without the 16-bit wrap, so at the row 0
+    # it reads the globals before the map (the sound driver, garbage); patched at the first 407A0 / 40AE0 (the level
+    # load) to bx = tile + corner in 16 bits: the corner 0 first (ebx = tile), then sub bx,101h / inc bx / add bx,0FFh
+    # in place of xor ebx,ebx + mov bx,ax, all 4 reads from the map (the order does not matter, any steep one returns)
+    g = GAMES[game]
+    at, code = g['smooth'], '%X' % g['loadLevel']
+    disp = struct.pack('<I', g['maps'][0]).hex().upper()
+    parts = [(0x33, disp), (0x45, '6681EB0101'), (0x4C, disp), (0x5E, '6643909090'), (0x65, disp), (0x77, '6681C3FF00'), (0x7E, disp)]
+    return ';'.join('%s,%X,%s' % (code, at + o, b) for o, b in parts)
 # --as_game (as dbxrecord.py --asgame, the port -asgame), MC1 only: at the call of 34B40 (340D9) the start of -custom
 # patched: jnz 34113 -> nop nop (InitMenu 4A980 called), jmp 3411A -> jmp 3411C (then the -custom start), push 2575D8
 # (ftext) -> 257580 (etext) at 3411F; at the first 20FB0 the flags of -custom (settings 583A0 + 1, 100h: no level won
@@ -39,15 +55,10 @@ def slot_pokes(path, code='20511C'):
 # --slot without --as_game: at the first 4AB20 (RunMenu) the saved game (slot_pokes), menuDone 96880 = 1, the music
 # and the digital sound off (939CC, 939CD, 939E4, 939E5: the sound setup with the drivers is skipped, a song on no
 # driver crashes in 5F420), the menu item 6 of InitMenu kept (4F3F0: the language of language.inf, 0, the English
-# texts); at the first 407A0 (the level load) the globals before the terrain map as after the menu with the sound
-# set up (mc1_beforemap.bin = CC0DF-CC1DF, 360C0 reads them at the row 0, see the port Mc1Terrain.cpp); at the first
-# 20FB0 the menu item byte_12CBCE 5 (the results after the level); the port -loadslot
-BEFORE_MAP = open(os.path.join(TOOLS, 'mc1_beforemap.bin'), 'rb').read()
-
-
+# texts); at the first 20FB0 the menu item byte_12CBCE 5 (the results after the level); the port -loadslot
 def classic_slot_pokes(path):
     return (slot_pokes(path, '21BB20') + ';21BB20,254880,01;21BB20,2519CC,0000;21BB20,2519E4,0000'
-            + ';2117A0,28A0DF,' + BEFORE_MAP.hex().upper() + ';1F1FB0,2EABCE,05')
+            + ';1F1FB0,2EABCE,05')
 
 
 def actions_input(frames, seed, spells=tuple(range(24))):
@@ -168,7 +179,7 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
         env['REMC1_DUMP_EVERY'] = str(every)
         env['REMC1_DUMP_HIT'] = str(frames)
         env['REMC1_DUMP_EXIT'] = '1'
-        pokes = []
+        pokes = [fix_pokes(game)]
         if not render:
             # the original without the 3D view: the HW one overwrites its tmap cache and divides by a frame of height 0
             pokes.append('1F1FB0,%X,C3' % g['render'])
@@ -176,8 +187,7 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
             pokes.append(AS_GAME_POKES)
         if slot:
             pokes.append(slot_pokes(slot) if as_game else classic_slot_pokes(slot))
-        if pokes:
-            env['REMC1_POKE'] = ';'.join(pokes)
+        env['REMC1_POKE'] = ';'.join(pokes)
         subprocess.run([os.path.join(DBX, 'dosbox-x.exe'), '-conf', conf], cwd=DBX, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
         reference = os.path.join(folder, 'reference.binz')
@@ -227,4 +237,5 @@ def main():
     sys.exit(1 if failed else 0)
 
 
-main()
+if __name__ == '__main__':
+    main()
