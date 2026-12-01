@@ -84,6 +84,9 @@ int SequenceFrames(const std::string& folder)
 	return frames;
 }
 
+// "--games mc2" / "--games mc1": only the tests of MC2, or of MC1 and HW (the CI of Windows / Linux)
+static std::string onlyGames;
+
 // every test of memimages/regressions: level<NNN>, afterloadtest<NNN> (its regtest.txt), record<NNN>/level<LLL>
 std::vector<type_regtest> FindRegressionTests(int onlyLevel, int onlyAfterload, int onlyRecord, const std::string& onlyGame = "", int onlyGameLevel = -1)
 {
@@ -175,7 +178,8 @@ std::vector<type_regtest> FindRegressionTests(int onlyLevel, int onlyAfterload, 
 	std::sort(tests.begin(), tests.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 	std::vector<type_regtest> result;
 	for (const auto& test : tests)
-		result.push_back(test.second);
+		if (onlyGames.empty() || onlyGames == (test.second.game.empty() ? "mc2" : "mc1"))
+			result.push_back(test.second);
 	return result;
 }
 
@@ -641,7 +645,8 @@ int main(int argc, char** argv)
 	InitializeLogging(spdlog::level::info);
 	// "--level N" or "--afterload N" runs just that test, "--record N [--level L]" the levels of recording N,
 	// "--resave" with them rewrites the level start saves of their recordings,
-	// "--packed_data" uses only data/data.binz as GitHub Actions (automatic when CD_Files is missing)
+	// "--packed_data" uses only data/data.binz as GitHub Actions (automatic when CD_Files is missing),
+	// "--games mc2|mc1" only MC2 or only MC1 + HW
 	int onlyLevel = -1;
 	int onlyAfterload = -1;
 	int onlyRecord = -1;
@@ -681,6 +686,7 @@ int main(int argc, char** argv)
 		if (std::string(argv[a]) == "--afterload") onlyAfterload = atoi(argv[a + 1]);
 		if (std::string(argv[a]) == "--record") onlyRecord = atoi(argv[a + 1]);
 		if (std::string(argv[a]) == "--jobs") jobs = atoi(argv[a + 1]);
+		if (std::string(argv[a]) == "--games") onlyGames = argv[a + 1];
 		if (std::string(argv[a]) == "--mc1" || std::string(argv[a]) == "--mc1hw")
 		{
 			onlyGame = std::string(argv[a]).substr(2);
