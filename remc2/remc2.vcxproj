@@ -683,6 +683,24 @@
       <Outputs>$(OutDir)shaders\%(Filename)%(Extension).spv</Outputs>
       <Message>Compiling %(Filename)%(Extension)</Message>
     </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.vert">
+      <Command>
+				rem Compiling %(Identity)
+				if not exist "$(OutDir)shaders" mkdir "$(OutDir)shaders"
+				"$(GlslcExe)" "%(FullPath)" -o "$(OutDir)shaders\%(Filename)%(Extension).spv"
+			</Command>
+      <Outputs>$(OutDir)shaders\%(Filename)%(Extension).spv</Outputs>
+      <Message>Compiling %(Filename)%(Extension)</Message>
+    </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.frag">
+      <Command>
+				rem Compiling %(Identity)
+				if not exist "$(OutDir)shaders" mkdir "$(OutDir)shaders"
+				"$(GlslcExe)" "%(FullPath)" -o "$(OutDir)shaders\%(Filename)%(Extension).spv"
+			</Command>
+      <Outputs>$(OutDir)shaders\%(Filename)%(Extension).spv</Outputs>
+      <Message>Compiling %(Filename)%(Extension)</Message>
+    </CustomBuild>
   </ItemGroup>
   <ItemGroup>
     <Image Include="font\16x16-font.bmp">

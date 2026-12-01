@@ -17,8 +17,8 @@
 // at the game resolution), copied (scaled) into the headset's left and right images, and shown in the window as a mirror.
 // Every other frame (the menus, briefings, the map: one view) goes the same way into a flat screen floating in front of
 // the player (a quad layer), so the headset always shows the game rather than the runtime's own home or dashboard.
-// In play, a carpet (vr/Carpet-Day.png, -Night or -Cave by the level's type, a quad layer lying flat) is under the
-// player, where they sit.
+// In play, a carpet (vr/Carpet-Day.png, -Night or -Cave by the level's type) is under the player, where they sit: a
+// grid waving gently (carpet.vert), drawn into each eye over the game's view and under the HUD.
 //
 // Without an OpenXR runtime or a headset it renders to the window as the base renderer does.
 class OpenXRRenderer : public VulkanPolygonRenderer
@@ -47,6 +47,7 @@ protected:
 	FrameCells GetFrameCells(const SDL_Rect& srcRect, const SDL_Rect& destRect) override;
 	void BeginCellsRenderPass(VkCommandBuffer commandBuffer, const VkClearValue& clearColor) override;
 	void EndCellsRenderPass(VkCommandBuffer commandBuffer, const VkClearValue& clearColor) override;
+	void DrawCellViews(VkCommandBuffer commandBuffer, size_t cell, size_t view) override;
 	bool DrawHudInCells() const override;
 
 private:
@@ -86,7 +87,13 @@ private:
 	bool HudPanelActive() const;
 	bool EnsureHudTarget(uint32_t width, uint32_t height);
 	void DrawHudPanel(VkCommandBuffer commandBuffer);
-	void UploadCarpet(int index);
+	// The carpet: its pictures as textures, and the pipeline that draws it (into the stereo image's render pass)
+	struct Carpet;
+	bool CreateCarpetResources();
+	bool CreateCarpetPipeline();
+	bool UploadCarpet(Carpet& carpet);
+	void DestroyCarpetResources();
+	void DrawCarpet(VkCommandBuffer commandBuffer, uint32_t eye);
 
 	XrInstance m_xrInstance = XR_NULL_HANDLE;
 	XrSystemId m_systemId = XR_NULL_SYSTEM_ID;
@@ -121,21 +128,27 @@ private:
 	bool m_hudCopied = false;      // this frame's HUD is in m_hud's image
 	float m_hudAspect = 1.0f;      // the HUD's width / height: the panel's shape
 
-	// The carpets, one per level type (day, night, cave): each its own headset image, its picture written once
+	// The carpets, one per level type (day, night, cave): each picture a mipmapped texture
 	static constexpr int kCarpetCount = 3;
 	struct Carpet
 	{
-		EyeSwapchain swapchain;
-		std::vector<uint8_t> pixels;   // the picture (RGBA), until it is in the swapchain
+		std::vector<uint8_t> pixels;   // the picture (RGBA), as read
 		uint32_t imageWidth = 0;
 		uint32_t imageHeight = 0;
-		bool ready = false;            // its picture is in the swapchain: it can be shown
+		VkImage image = VK_NULL_HANDLE;
+		VmaAllocation allocation = VK_NULL_HANDLE;
+		VkImageView view = VK_NULL_HANDLE;
+		VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
+		bool ready = false;            // its texture is uploaded: it can be drawn
 	};
 	Carpet m_carpets[kCarpetCount];
-	int m_carpetLevelType = 0;             // the level's type (0 day, 1 night, 2 cave): its carpet is shown
+	int m_carpetLevelType = 0;             // the level's type (0 day, 1 night, 2 cave): its carpet is drawn
 	float m_carpetDrop = 0.8f;             // metres below the eyes (where they were when the session started)
-	bool m_carpetUploaded = false;         // tried: once only
-	int64_t m_xrImageFormat = 0;           // the headset images' format
+	VkSampler m_carpetSampler = VK_NULL_HANDLE;
+	VkDescriptorPool m_carpetDescriptorPool = VK_NULL_HANDLE;
+	VkPipelineLayout m_carpetPipelineLayout = VK_NULL_HANDLE;
+	VkPipeline m_carpetPipeline = VK_NULL_HANDLE;
+	uint64_t m_carpetStartTicks = 0;       // SDL_GetPerformanceCounter when the carpet began waving
 
 	// This frame
 	bool m_frameStereo = false;    // the game sent the eyes (1 x 2) and they go into the stereo image

@@ -781,5 +781,11 @@
     <CustomBuild Include="portability\shaders\anaglyph.frag">
       <Filter>Source Files\portability\shaders</Filter>
     </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.vert">
+      <Filter>Source Files\portability\shaders</Filter>
+    </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.frag">
+      <Filter>Source Files\portability\shaders</Filter>
+    </CustomBuild>
   </ItemGroup>
 </Project>

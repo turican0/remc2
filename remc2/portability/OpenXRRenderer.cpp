@@ -39,13 +39,73 @@ namespace
 	constexpr float kScreenDistance = 2.0f;   // metres
 	constexpr float kScreenWidth = 2.4f;      // metres
 
-	// The carpet under the player: flat, its picture's long side (its width) along straight ahead, the player sitting
-	// behind its middle so more of it is in front. Metres
+	// The carpet under the player: its picture's long side (its width) along straight ahead, the player sitting behind
+	// its middle so more of it is in front. Metres
 	constexpr float kCarpetLength = 2.0f;
 	constexpr float kCarpetWidth = 1.0f;
-	constexpr float kCarpetForward = 0.4f;    // its middle in front of the eyes
-	// The quad's x (the picture's width) along -z (straight ahead), its y (the picture's top) along -x (left), its face up
-	constexpr XrQuaternionf kCarpetOrientation{ -0.5f, 0.5f, 0.5f, 0.5f };
+	constexpr float kCarpetForward = 0.4f;      // its middle in front of the eyes
+	constexpr float kCarpetWaveHeight = 0.035f; // how far its waves rise and fall, away from where the player sits
+	constexpr uint32_t kCarpetVertexCount = 48 * 24 * 6;   // carpet.vert's grid: kColumns * kRows quads, 6 vertices each
+
+	// carpet.vert's push constants
+	struct CarpetPushConstants
+	{
+		float viewProjection[16];   // column-major
+		float carpet[4];            // length, width, metres below the eyes, its middle in front of the eyes
+		float wave[4];              // time (seconds), wave height (metres)
+	};
+
+	VkShaderModule CreateCarpetShaderModule(VkDevice device, const std::vector<char>& code)
+	{
+		VkShaderModuleCreateInfo createInfo{};
+		createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+		createInfo.codeSize = code.size();
+		createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
+		VkShaderModule module = VK_NULL_HANDLE;
+		if (vkCreateShaderModule(device, &createInfo, nullptr, &module) != VK_SUCCESS)
+			return VK_NULL_HANDLE;
+		return module;
+	}
+
+	// The headset's local space to an eye's clip space (column-major), for the pose and field of view the eye was drawn
+	// with. Vulkan's clip space: y down, depth 0 to 1 (a near plane at 5 cm, no far plane: nothing is depth tested)
+	void EyeViewProjection(const XrView& view, float out[16])
+	{
+		// The view: the eye's pose undone, R^-1 (p - t)
+		const XrQuaternionf& q = view.pose.orientation;
+		const XrQuaternionf inverse{ -q.x, -q.y, -q.z, q.w };
+		const Vec3 axes[3] = { Rotate(inverse, Vec3{ 1, 0, 0 }), Rotate(inverse, Vec3{ 0, 1, 0 }), Rotate(inverse, Vec3{ 0, 0, 1 }) };
+		const Vec3 position = Rotate(inverse, Vec3{ view.pose.position.x, view.pose.position.y, view.pose.position.z });
+		// Row r of the view matrix: (axes[0].r, axes[1].r, axes[2].r, -position.r)
+		float v[3][4] = {
+			{ axes[0].x, axes[1].x, axes[2].x, -position.x },
+			{ axes[0].y, axes[1].y, axes[2].y, -position.y },
+			{ axes[0].z, axes[1].z, axes[2].z, -position.z } };
+
+		// The projection, from the field of view's tangents (the eye's image spans tanLeft..tanRight, tanUp at its top)
+		const float l = std::tan(view.fov.angleLeft), r = std::tan(view.fov.angleRight);
+		const float u = std::tan(view.fov.angleUp), d = std::tan(view.fov.angleDown);
+		const float nearPlane = 0.05f;
+		// clip = P * (x, y, z, 1) with w = -z
+		float p[4][4] = {
+			{ 2.0f / (r - l), 0.0f, (r + l) / (r - l), 0.0f },
+			{ 0.0f, -2.0f / (u - d), -(u + d) / (u - d), 0.0f },
+			{ 0.0f, 0.0f, 0.0f, nearPlane },
+			{ 0.0f, 0.0f, -1.0f, 0.0f } };
+
+		for (int row = 0; row < 4; row++)
+		{
+			for (int column = 0; column < 4; column++)
+			{
+				float sum = 0.0f;
+				for (int k = 0; k < 3; k++)
+					sum += p[row][k] * v[k][column];
+				if (column == 3)
+					sum += p[row][3];
+				out[column * 4 + row] = sum;
+			}
+		}
+	}
 
 	void ImageBarrier(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout oldLayout, VkImageLayout newLayout,
 		VkPipelineStageFlags srcStage, VkAccessFlags srcAccess, VkPipelineStageFlags dstStage, VkAccessFlags dstAccess)
@@ -303,6 +363,11 @@ bool OpenXRRenderer::CreateExtraResources()
 {
 	if (!CreateStereoRenderPass())
 		return false;
+	if (m_xrInstance != XR_NULL_HANDLE && !CreateCarpetResources())
+	{
+		Logger->warn("OpenXR: could not set up the carpet: no carpet");
+		DestroyCarpetResources();
+	}
 	if (m_xrInstance != XR_NULL_HANDLE && (!CreateXrSession() || !CreateEyeSwapchains()))
 	{
 		Logger->warn("OpenXR: could not start a session, rendering to the window only");
@@ -364,7 +429,6 @@ bool OpenXRRenderer::CreateEyeSwapchains()
 	}
 	if (format == VK_FORMAT_B8G8R8A8_SRGB || format == VK_FORMAT_R8G8B8A8_SRGB)
 		Logger->warn("OpenXR: the headset only takes sRGB images: the colours will look washed out");
-	m_xrImageFormat = format;
 
 	for (EyeSwapchain& eye : m_eyes)
 	{
@@ -392,32 +456,6 @@ bool OpenXRRenderer::CreateEyeSwapchains()
 		if (m_hud.handle != XR_NULL_HANDLE)
 			xrDestroySwapchain(m_hud.handle);
 		m_hud = EyeSwapchain{};
-	}
-
-	// Each carpet's image, its picture's size, written once: static if the runtime can (one image), else an ordinary one
-	// (the layer shows the image released last)
-	for (Carpet& carpet : m_carpets)
-	{
-		if (carpet.pixels.empty())
-			continue;
-		EyeSwapchain& swapchain = carpet.swapchain;
-		swapchain.width = (int32_t)carpet.imageWidth;
-		swapchain.height = (int32_t)carpet.imageHeight;
-		bool created = CreateSwapchain(swapchain, format, XR_SWAPCHAIN_CREATE_STATIC_IMAGE_BIT);
-		if (!created)
-		{
-			if (swapchain.handle != XR_NULL_HANDLE)
-				xrDestroySwapchain(swapchain.handle);
-			swapchain.handle = XR_NULL_HANDLE;
-			created = CreateSwapchain(swapchain, format);
-		}
-		if (!created)
-		{
-			Logger->warn("OpenXR: could not create a carpet's image");
-			if (swapchain.handle != XR_NULL_HANDLE)
-				xrDestroySwapchain(swapchain.handle);
-			swapchain = EyeSwapchain{};
-		}
 	}
 	return true;
 }
@@ -540,6 +578,7 @@ void OpenXRRenderer::Shutdown()
 	m_stereoExtent = { 0, 0 };
 	DestroyColourTarget(m_hudTarget);
 	m_hudExtent = { 0, 0 };
+	DestroyCarpetResources();
 	vkDestroyRenderPass(m_device, m_stereoRenderPass, nullptr);
 	m_stereoRenderPass = VK_NULL_HANDLE;
 	VulkanPolygonRenderer::Shutdown();
@@ -548,8 +587,7 @@ void OpenXRRenderer::Shutdown()
 void OpenXRRenderer::DestroyXrSession()
 {
 	SendHeadPose(false);
-	for (EyeSwapchain* swapchain : { &m_eyes[0], &m_eyes[1], &m_screen, &m_hud,
-		&m_carpets[0].swapchain, &m_carpets[1].swapchain, &m_carpets[2].swapchain })
+	for (EyeSwapchain* swapchain : { &m_eyes[0], &m_eyes[1], &m_screen, &m_hud })
 	{
 		if (swapchain->handle != XR_NULL_HANDLE)
 			xrDestroySwapchain(swapchain->handle);
@@ -557,9 +595,6 @@ void OpenXRRenderer::DestroyXrSession()
 		swapchain->images.clear();
 		swapchain->acquired = false;
 	}
-	m_carpetUploaded = false;
-	for (Carpet& carpet : m_carpets)
-		carpet.ready = false;
 	if (m_viewSpace != XR_NULL_HANDLE)
 		xrDestroySpace(m_viewSpace);
 	if (m_localSpace != XR_NULL_HANDLE)
@@ -644,12 +679,6 @@ void OpenXRRenderer::OnBeginFrame()
 	if (XR_FAILED(xrBeginFrame(m_session, &beginInfo)))
 		return;
 	m_xrFrameBegun = true;
-	if (!m_carpetUploaded)
-	{
-		m_carpetUploaded = true;
-		for (int i = 0; i < kCarpetCount; i++)
-			UploadCarpet(i);
-	}
 
 	// The eyes the game drew for this frame were made with the head pose sent the frame before
 	std::copy(std::begin(m_views), std::end(m_views), std::begin(m_renderedViews));
@@ -725,9 +754,8 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 	XrCompositionLayerProjectionView projectionViews[kEyeCount]{};
 	XrCompositionLayerProjection layer{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
 	XrCompositionLayerQuad screenLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
-	XrCompositionLayerQuad carpetLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
 	XrCompositionLayerQuad hudLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
-	const XrCompositionLayerBaseHeader* layers[3]{};   // the eyes, then the carpet and the HUD when they are shown
+	const XrCompositionLayerBaseHeader* layers[2]{};   // the eyes (the carpet is drawn into them), then the HUD when it is shown
 	const XrCompositionLayerBaseHeader* screenLayers[] = { reinterpret_cast<const XrCompositionLayerBaseHeader*>(&screenLayer) };
 
 	XrFrameEndInfo endInfo{ XR_TYPE_FRAME_END_INFO };
@@ -790,31 +818,6 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 		layers[0] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&layer);
 		endInfo.layerCount = 1;
 		endInfo.layers = layers;
-
-		// The carpet under the player: flat, carpetHeight below where the eyes were when the session started (the
-		// local space, the game's straight ahead), so it stays put while the head looks around, and the world turns
-		// around it as the carpet steers. Over the eyes' image (the runtime has no depth for it): nothing in the world
-		// is between the eyes and it. The level type's carpet; if its picture is missing, the first one there is
-		const Carpet* carpet = nullptr;
-		if (m_carpetLevelType >= 0 && m_carpetLevelType < kCarpetCount && m_carpets[m_carpetLevelType].ready)
-			carpet = &m_carpets[m_carpetLevelType];
-		for (int i = 0; i < kCarpetCount && !carpet; i++)
-			if (m_carpets[i].ready)
-				carpet = &m_carpets[i];
-		if (carpet)
-		{
-			carpetLayer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
-			carpetLayer.space = m_localSpace;
-			carpetLayer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
-			carpetLayer.subImage.swapchain = carpet->swapchain.handle;
-			carpetLayer.subImage.imageRect.offset = { 0, 0 };
-			carpetLayer.subImage.imageRect.extent = { carpet->swapchain.width, carpet->swapchain.height };
-			carpetLayer.subImage.imageArrayIndex = 0;
-			carpetLayer.pose.orientation = kCarpetOrientation;
-			carpetLayer.pose.position = { 0.0f, -m_carpetDrop, -kCarpetForward };
-			carpetLayer.size = { kCarpetLength, kCarpetWidth };
-			layers[endInfo.layerCount++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&carpetLayer);
-		}
 
 		// The HUD over them: a flat panel hudDistance straight ahead of the head (in its own space, so it moves with it),
 		// hudAngle wide, its shape the HUD's. The runtime puts it into both eyes, so it is one panel at that distance.
@@ -1005,115 +1008,437 @@ void OpenXRRenderer::DrawHudPanel(VkCommandBuffer commandBuffer)
 	m_hudCopied = true;
 }
 
-// A carpet's picture (RGBA, read by SetCarpet) into its headset image, once: through a staging buffer, on a submission
-// of its own (waited for), then released for good. Its colour multiplied by its alpha, as the layer's blend takes it
-void OpenXRRenderer::UploadCarpet(int index)
+// ── The carpet ───────────────────────────────────────────────────────────────────────────────────────────────
+// Its pictures as mipmapped textures (with their own sampler and descriptor pool), and the pipeline that draws its
+// waving grid (carpet.vert) into the stereo image's render pass. Once, when Init has made the device
+bool OpenXRRenderer::CreateCarpetResources()
 {
-	Carpet& carpet = m_carpets[index];
-	EyeSwapchain& swapchain = carpet.swapchain;
-	if (swapchain.handle == XR_NULL_HANDLE || carpet.pixels.empty())
-		return;
+	bool anyPicture = false;
+	for (const Carpet& carpet : m_carpets)
+		anyPicture = anyPicture || !carpet.pixels.empty();
+	if (m_carpetDrop <= 0.0f || !anyPicture)
+		return true;   // no carpet wanted, or none of its pictures could be read (SetCarpet said which)
 
-	const size_t pixelCount = (size_t)carpet.imageWidth * carpet.imageHeight;
+	VkSamplerCreateInfo samplerInfo{};
+	samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+	samplerInfo.magFilter = VK_FILTER_LINEAR;
+	samplerInfo.minFilter = VK_FILTER_LINEAR;
+	samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+	samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+	samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+	samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+	samplerInfo.maxLod = VK_LOD_CLAMP_NONE;
+	if (vkCreateSampler(m_device, &samplerInfo, nullptr, &m_carpetSampler) != VK_SUCCESS)
+		return false;
+
+	VkDescriptorPoolSize poolSize{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (uint32_t)kCarpetCount };
+	VkDescriptorPoolCreateInfo poolInfo{};
+	poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+	poolInfo.maxSets = (uint32_t)kCarpetCount;
+	poolInfo.poolSizeCount = 1;
+	poolInfo.pPoolSizes = &poolSize;
+	if (vkCreateDescriptorPool(m_device, &poolInfo, nullptr, &m_carpetDescriptorPool) != VK_SUCCESS)
+		return false;
+
+	if (!CreateCarpetPipeline())
+		return false;
+
+	static const char* const kCarpetNames[kCarpetCount] = { "day", "night", "cave" };
+	for (int i = 0; i < kCarpetCount; i++)
+	{
+		Carpet& carpet = m_carpets[i];
+		if (carpet.pixels.empty())
+			continue;
+		carpet.ready = UploadCarpet(carpet);
+		if (carpet.ready)
+			Logger->info("OpenXR: {} carpet {}x{}, {} m below the eyes", kCarpetNames[i], carpet.imageWidth, carpet.imageHeight, m_carpetDrop);
+		else
+			Logger->warn("OpenXR: could not upload the {} carpet's picture", kCarpetNames[i]);
+		// On the GPU now (or never): the picture isn't needed again
+		carpet.pixels.clear();
+		carpet.pixels.shrink_to_fit();
+	}
+	m_carpetStartTicks = SDL_GetPerformanceCounter();
+	return true;
+}
+
+// The grid with no vertex buffer (carpet.vert makes it), its picture through the overlay layout (one sampled image),
+// blended over the eye: the picture's colour is premultiplied by its alpha. The eye's alpha is kept
+bool OpenXRRenderer::CreateCarpetPipeline()
+{
+	VkPushConstantRange pushRange{ VK_SHADER_STAGE_VERTEX_BIT, 0, (uint32_t)sizeof(CarpetPushConstants) };
+	VkPipelineLayoutCreateInfo layoutInfo{};
+	layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+	layoutInfo.setLayoutCount = 1;
+	layoutInfo.pSetLayouts = &m_overlayDescriptorSetLayout;
+	layoutInfo.pushConstantRangeCount = 1;
+	layoutInfo.pPushConstantRanges = &pushRange;
+	if (vkCreatePipelineLayout(m_device, &layoutInfo, nullptr, &m_carpetPipelineLayout) != VK_SUCCESS)
+		return false;
+
+	std::vector<char> vertCode;
+	std::vector<char> fragCode;
+	try
+	{
+		vertCode = ReadFile(ShaderPath("carpet.vert.spv"));
+		fragCode = ReadFile(ShaderPath("carpet.frag.spv"));
+	}
+	catch (const std::exception& error)
+	{
+		Logger->warn("OpenXR: {}", error.what());
+		return false;
+	}
+	VkShaderModule vertModule = CreateCarpetShaderModule(m_device, vertCode);
+	VkShaderModule fragModule = CreateCarpetShaderModule(m_device, fragCode);
+	if (vertModule == VK_NULL_HANDLE || fragModule == VK_NULL_HANDLE)
+	{
+		vkDestroyShaderModule(m_device, vertModule, nullptr);
+		vkDestroyShaderModule(m_device, fragModule, nullptr);
+		return false;
+	}
+
+	VkPipelineShaderStageCreateInfo stages[2]{};
+	stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+	stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+	stages[0].module = vertModule;
+	stages[0].pName = "main";
+	stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+	stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+	stages[1].module = fragModule;
+	stages[1].pName = "main";
+
+	VkPipelineVertexInputStateCreateInfo vertexInput{};
+	vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+	VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+	inputAssembly.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+	inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+	VkPipelineViewportStateCreateInfo viewportState{};
+	viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+	viewportState.viewportCount = 1;
+	viewportState.scissorCount = 1;
+
+	// Both faces: the carpet's underside shows when the head dips below it
+	VkPipelineRasterizationStateCreateInfo raster{};
+	raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+	raster.polygonMode = VK_POLYGON_MODE_FILL;
+	raster.cullMode = VK_CULL_MODE_NONE;
+	raster.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+	raster.lineWidth = 1.0f;
+
+	VkPipelineMultisampleStateCreateInfo multisample{};
+	multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+	multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+	VkPipelineColorBlendAttachmentState blendAttachment{};
+	blendAttachment.blendEnable = VK_TRUE;
+	blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+	blendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+	blendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+	blendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+	blendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+	blendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+	blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+		VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+	VkPipelineColorBlendStateCreateInfo blend{};
+	blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+	blend.attachmentCount = 1;
+	blend.pAttachments = &blendAttachment;
+
+	VkPipelineDepthStencilStateCreateInfo depthStencil{};
+	depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+	depthStencil.depthCompareOp = VK_COMPARE_OP_ALWAYS;
+
+	VkDynamicState dynamicStates[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+	VkPipelineDynamicStateCreateInfo dynamicState{};
+	dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+	dynamicState.dynamicStateCount = 2;
+	dynamicState.pDynamicStates = dynamicStates;
+
+	VkGraphicsPipelineCreateInfo pipelineInfo{};
+	pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+	pipelineInfo.stageCount = 2;
+	pipelineInfo.pStages = stages;
+	pipelineInfo.pVertexInputState = &vertexInput;
+	pipelineInfo.pInputAssemblyState = &inputAssembly;
+	pipelineInfo.pViewportState = &viewportState;
+	pipelineInfo.pRasterizationState = &raster;
+	pipelineInfo.pMultisampleState = &multisample;
+	pipelineInfo.pDepthStencilState = &depthStencil;
+	pipelineInfo.pColorBlendState = &blend;
+	pipelineInfo.pDynamicState = &dynamicState;
+	pipelineInfo.layout = m_carpetPipelineLayout;
+	pipelineInfo.renderPass = m_stereoRenderPass;
+	pipelineInfo.subpass = 0;
+	const VkResult result = vkCreateGraphicsPipelines(m_device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &m_carpetPipeline);
+
+	vkDestroyShaderModule(m_device, vertModule, nullptr);
+	vkDestroyShaderModule(m_device, fragModule, nullptr);
+	return result == VK_SUCCESS;
+}
+
+// A carpet's picture (RGBA, read by SetCarpet) into its texture: premultiplied by its alpha (so its see-through edges
+// filter cleanly), through a staging buffer, then each mip level scaled down from the one before. On a submission of
+// its own, waited for
+bool OpenXRRenderer::UploadCarpet(Carpet& carpet)
+{
+	const uint32_t width = carpet.imageWidth;
+	const uint32_t height = carpet.imageHeight;
+	uint32_t mipLevels = 1;
+	for (uint32_t size = (std::max)(width, height); size > 1; size >>= 1)
+		mipLevels++;
+
+	VkImageCreateInfo imageInfo{};
+	imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+	imageInfo.imageType = VK_IMAGE_TYPE_2D;
+	imageInfo.format = VK_FORMAT_R8G8B8A8_UNORM;   // the picture's colours go into the eyes as they are (as the game's)
+	imageInfo.extent = { width, height, 1 };
+	imageInfo.mipLevels = mipLevels;
+	imageInfo.arrayLayers = 1;
+	imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+	imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+	imageInfo.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+	imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+	VmaAllocationCreateInfo imageAllocationInfo{};
+	imageAllocationInfo.usage = VMA_MEMORY_USAGE_GPU_ONLY;
+	if (vmaCreateImage(m_allocator, &imageInfo, &imageAllocationInfo, &carpet.image, &carpet.allocation, nullptr) != VK_SUCCESS)
+	{
+		carpet.image = VK_NULL_HANDLE;
+		carpet.allocation = VK_NULL_HANDLE;
+		return false;
+	}
+
+	VkImageViewCreateInfo viewInfo{};
+	viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+	viewInfo.image = carpet.image;
+	viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+	viewInfo.format = imageInfo.format;
+	viewInfo.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, mipLevels, 0, 1 };
+	if (vkCreateImageView(m_device, &viewInfo, nullptr, &carpet.view) != VK_SUCCESS)
+	{
+		carpet.view = VK_NULL_HANDLE;
+		return false;
+	}
+
+	VkDescriptorSetAllocateInfo setInfo{};
+	setInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+	setInfo.descriptorPool = m_carpetDescriptorPool;
+	setInfo.descriptorSetCount = 1;
+	setInfo.pSetLayouts = &m_overlayDescriptorSetLayout;
+	if (vkAllocateDescriptorSets(m_device, &setInfo, &carpet.descriptorSet) != VK_SUCCESS)
+	{
+		carpet.descriptorSet = VK_NULL_HANDLE;
+		return false;
+	}
+	VkDescriptorImageInfo descriptorImage{ m_carpetSampler, carpet.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+	VkWriteDescriptorSet write{};
+	write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+	write.dstSet = carpet.descriptorSet;
+	write.dstBinding = 0;
+	write.descriptorCount = 1;
+	write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+	write.pImageInfo = &descriptorImage;
+	vkUpdateDescriptorSets(m_device, 1, &write, 0, nullptr);
+
+	// The picture, premultiplied, into a staging buffer
+	const size_t pixelCount = (size_t)width * height;
 	VkBufferCreateInfo bufferInfo{};
 	bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 	bufferInfo.size = (VkDeviceSize)pixelCount * 4;
 	bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-	VmaAllocationCreateInfo allocationInfo{};
-	allocationInfo.usage = VMA_MEMORY_USAGE_CPU_ONLY;
-	allocationInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
+	VmaAllocationCreateInfo stagingAllocationInfo{};
+	stagingAllocationInfo.usage = VMA_MEMORY_USAGE_CPU_ONLY;
+	stagingAllocationInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
 	VkBuffer staging = VK_NULL_HANDLE;
 	VmaAllocation stagingAllocation = VK_NULL_HANDLE;
 	VmaAllocationInfo stagingInfo{};
-	if (vmaCreateBuffer(m_allocator, &bufferInfo, &allocationInfo, &staging, &stagingAllocation, &stagingInfo) != VK_SUCCESS ||
+	if (vmaCreateBuffer(m_allocator, &bufferInfo, &stagingAllocationInfo, &staging, &stagingAllocation, &stagingInfo) != VK_SUCCESS ||
 		!stagingInfo.pMappedData)
 	{
 		if (staging != VK_NULL_HANDLE)
 			vmaDestroyBuffer(m_allocator, staging, stagingAllocation);
-		Logger->warn("OpenXR: could not upload the carpet's picture: no carpet");
-		return;
+		return false;
 	}
-
-	// In the headset image's channel order
-	const bool bgra = m_xrImageFormat == VK_FORMAT_B8G8R8A8_UNORM || m_xrImageFormat == VK_FORMAT_B8G8R8A8_SRGB;
 	uint8_t* out = static_cast<uint8_t*>(stagingInfo.pMappedData);
 	for (size_t i = 0; i < pixelCount; i++)
 	{
 		const uint8_t* in = &carpet.pixels[i * 4];
 		const uint32_t alpha = in[3];
-		const uint8_t red = (uint8_t)((in[0] * alpha + 127) / 255);
-		const uint8_t green = (uint8_t)((in[1] * alpha + 127) / 255);
-		const uint8_t blue = (uint8_t)((in[2] * alpha + 127) / 255);
-		out[i * 4 + 0] = bgra ? blue : red;
-		out[i * 4 + 1] = green;
-		out[i * 4 + 2] = bgra ? red : blue;
+		out[i * 4 + 0] = (uint8_t)((in[0] * alpha + 127) / 255);
+		out[i * 4 + 1] = (uint8_t)((in[1] * alpha + 127) / 255);
+		out[i * 4 + 2] = (uint8_t)((in[2] * alpha + 127) / 255);
 		out[i * 4 + 3] = (uint8_t)alpha;
 	}
 	vmaFlushAllocation(m_allocator, stagingAllocation, 0, VK_WHOLE_SIZE);
 
-	XrSwapchainImageAcquireInfo acquireInfo{ XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO };
-	uint32_t imageIndex = 0;
+	VkCommandPoolCreateInfo poolInfo{};
+	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+	poolInfo.queueFamilyIndex = m_graphicsQueueFamily;
+	poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+	VkCommandPool pool = VK_NULL_HANDLE;
 	bool written = false;
-	if (XR_SUCCEEDED(xrAcquireSwapchainImage(swapchain.handle, &acquireInfo, &imageIndex)))
+	if (vkCreateCommandPool(m_device, &poolInfo, nullptr, &pool) == VK_SUCCESS)
 	{
-		XrSwapchainImageWaitInfo imageWaitInfo{ XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO };
-		imageWaitInfo.timeout = XR_INFINITE_DURATION;
-		if (XR_SUCCEEDED(xrWaitSwapchainImage(swapchain.handle, &imageWaitInfo)))
+		VkCommandBufferAllocateInfo commandBufferInfo{};
+		commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		commandBufferInfo.commandPool = pool;
+		commandBufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		commandBufferInfo.commandBufferCount = 1;
+		VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+		if (vkAllocateCommandBuffers(m_device, &commandBufferInfo, &commandBuffer) == VK_SUCCESS)
 		{
-			VkCommandPoolCreateInfo poolInfo{};
-			poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-			poolInfo.queueFamilyIndex = m_graphicsQueueFamily;
-			poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
-			VkCommandPool pool = VK_NULL_HANDLE;
-			VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
-			VkCommandBufferAllocateInfo commandBufferInfo{};
-			commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-			commandBufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-			commandBufferInfo.commandBufferCount = 1;
-			if (vkCreateCommandPool(m_device, &poolInfo, nullptr, &pool) == VK_SUCCESS)
+			VkCommandBufferBeginInfo begin{};
+			begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+			begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+			vkBeginCommandBuffer(commandBuffer, &begin);
+
+			// Mip levels [first, first + count) from one layout to another
+			const auto mipBarrier = [&](uint32_t first, uint32_t count, VkImageLayout oldLayout, VkImageLayout newLayout,
+				VkPipelineStageFlags srcStage, VkAccessFlags srcAccess, VkPipelineStageFlags dstStage, VkAccessFlags dstAccess)
 			{
-				commandBufferInfo.commandPool = pool;
-				if (vkAllocateCommandBuffers(m_device, &commandBufferInfo, &commandBuffer) == VK_SUCCESS)
-				{
-					VkCommandBufferBeginInfo begin{};
-					begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-					begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-					vkBeginCommandBuffer(commandBuffer, &begin);
+				VkImageMemoryBarrier barrier{};
+				barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+				barrier.oldLayout = oldLayout;
+				barrier.newLayout = newLayout;
+				barrier.srcAccessMask = srcAccess;
+				barrier.dstAccessMask = dstAccess;
+				barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+				barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+				barrier.image = carpet.image;
+				barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, first, count, 0, 1 };
+				vkCmdPipelineBarrier(commandBuffer, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+			};
 
-					// OpenXR hands the image over as a colour attachment and takes it back as one
-					const VkImage image = swapchain.images[imageIndex].image;
-					ImageBarrier(commandBuffer, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-						VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
-					VkBufferImageCopy copy{};
-					copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-					copy.imageExtent = { carpet.imageWidth, carpet.imageHeight, 1 };
-					vkCmdCopyBufferToImage(commandBuffer, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
-					ImageBarrier(commandBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-						VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
-						VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
-					vkEndCommandBuffer(commandBuffer);
+			mipBarrier(0, mipLevels, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+				VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+			VkBufferImageCopy copy{};
+			copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+			copy.imageExtent = { width, height, 1 };
+			vkCmdCopyBufferToImage(commandBuffer, staging, carpet.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
 
-					VkSubmitInfo submit{};
-					submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-					submit.commandBufferCount = 1;
-					submit.pCommandBuffers = &commandBuffer;
-					written = vkQueueSubmit(m_graphicsQueue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
-						vkQueueWaitIdle(m_graphicsQueue) == VK_SUCCESS;
-				}
-				vkDestroyCommandPool(m_device, pool, nullptr);
+			// Each level from the one before, then the one before is done
+			int32_t levelWidth = (int32_t)width;
+			int32_t levelHeight = (int32_t)height;
+			for (uint32_t level = 1; level < mipLevels; level++)
+			{
+				mipBarrier(level - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+					VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+				const int32_t nextWidth = (std::max)(levelWidth / 2, 1);
+				const int32_t nextHeight = (std::max)(levelHeight / 2, 1);
+				VkImageBlit blit{};
+				blit.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, level - 1, 0, 1 };
+				blit.srcOffsets[1] = { levelWidth, levelHeight, 1 };
+				blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1 };
+				blit.dstOffsets[1] = { nextWidth, nextHeight, 1 };
+				vkCmdBlitImage(commandBuffer, carpet.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+					carpet.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
+				mipBarrier(level - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+					VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+				levelWidth = nextWidth;
+				levelHeight = nextHeight;
 			}
+			// The last level was only written to
+			mipBarrier(mipLevels - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+				VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+			vkEndCommandBuffer(commandBuffer);
+
+			VkSubmitInfo submit{};
+			submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+			submit.commandBufferCount = 1;
+			submit.pCommandBuffers = &commandBuffer;
+			written = vkQueueSubmit(m_graphicsQueue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+				vkQueueWaitIdle(m_graphicsQueue) == VK_SUCCESS;
 		}
-		XrSwapchainImageReleaseInfo releaseInfo{ XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
-		xrReleaseSwapchainImage(swapchain.handle, &releaseInfo);
+		vkDestroyCommandPool(m_device, pool, nullptr);
 	}
 	vmaDestroyBuffer(m_allocator, staging, stagingAllocation);
+	return written;
+}
 
-	static const char* const kCarpetNames[kCarpetCount] = { "day", "night", "cave" };
-	carpet.ready = written;
-	if (written)
-		Logger->info("OpenXR: {} carpet {}x{}, {} m below the eyes", kCarpetNames[index], carpet.imageWidth, carpet.imageHeight, m_carpetDrop);
-	else
-		Logger->warn("OpenXR: could not write the {} carpet's picture into its headset image", kCarpetNames[index]);
+// The GPU is no longer using them (Shutdown waits for it; CreateExtraResources hasn't drawn yet)
+void OpenXRRenderer::DestroyCarpetResources()
+{
+	if (m_device == VK_NULL_HANDLE)
+		return;
+	for (Carpet& carpet : m_carpets)
+	{
+		if (carpet.view != VK_NULL_HANDLE)
+			vkDestroyImageView(m_device, carpet.view, nullptr);
+		if (carpet.image != VK_NULL_HANDLE)
+			vmaDestroyImage(m_allocator, carpet.image, carpet.allocation);
+		carpet.view = VK_NULL_HANDLE;
+		carpet.image = VK_NULL_HANDLE;
+		carpet.allocation = VK_NULL_HANDLE;
+		carpet.descriptorSet = VK_NULL_HANDLE;   // freed with the pool
+		carpet.ready = false;
+	}
+	if (m_carpetDescriptorPool != VK_NULL_HANDLE)
+		vkDestroyDescriptorPool(m_device, m_carpetDescriptorPool, nullptr);
+	if (m_carpetPipeline != VK_NULL_HANDLE)
+		vkDestroyPipeline(m_device, m_carpetPipeline, nullptr);
+	if (m_carpetPipelineLayout != VK_NULL_HANDLE)
+		vkDestroyPipelineLayout(m_device, m_carpetPipelineLayout, nullptr);
+	if (m_carpetSampler != VK_NULL_HANDLE)
+		vkDestroySampler(m_device, m_carpetSampler, nullptr);
+	m_carpetDescriptorPool = VK_NULL_HANDLE;
+	m_carpetPipeline = VK_NULL_HANDLE;
+	m_carpetPipelineLayout = VK_NULL_HANDLE;
+	m_carpetSampler = VK_NULL_HANDLE;
+}
+
+// The cell's view, then (in the headset's eyes) the carpet over it: before the HUD, which goes over both
+void OpenXRRenderer::DrawCellViews(VkCommandBuffer commandBuffer, size_t cell, size_t view)
+{
+	VulkanPolygonRenderer::DrawCellViews(commandBuffer, cell, view);
+	if (m_frameStereo && cell < kEyeCount)
+		DrawCarpet(commandBuffer, (uint32_t)cell);
+}
+
+// The carpet into an eye's cell, from the pose and field of view the eye was drawn for (the ones the runtime is given
+// with it). It lies carpetHeight below where the eyes were when the session started (the local space, the game's
+// straight ahead), so it stays put while the head looks around, and the world turns around it as the carpet steers.
+// Over the game's view with no depth test: nothing in the world is between the eyes and it
+void OpenXRRenderer::DrawCarpet(VkCommandBuffer commandBuffer, uint32_t eye)
+{
+	if (m_carpetPipeline == VK_NULL_HANDLE || !m_renderedViewsValid || m_carpetDrop <= 0.0f)
+		return;
+	// The level type's carpet; if its picture is missing, the first one there is
+	const Carpet* carpet = nullptr;
+	if (m_carpetLevelType >= 0 && m_carpetLevelType < kCarpetCount && m_carpets[m_carpetLevelType].ready)
+		carpet = &m_carpets[m_carpetLevelType];
+	for (int i = 0; i < kCarpetCount && !carpet; i++)
+		if (m_carpets[i].ready)
+			carpet = &m_carpets[i];
+	if (!carpet)
+		return;
+
+	// The whole cell: it is all of the eye's image, across the eye's field of view (CopyEyesToHeadset)
+	const SDL_Rect cellRect = GetCellRect(eye, m_frameCells, m_frameSrcRect);
+	if (cellRect.w <= 0 || cellRect.h <= 0)
+		return;
+	const VkViewport viewport{ (float)cellRect.x, (float)cellRect.y, (float)cellRect.w, (float)cellRect.h, 0.0f, 1.0f };
+	const VkRect2D scissor{ { cellRect.x, cellRect.y }, { (uint32_t)cellRect.w, (uint32_t)cellRect.h } };
+	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+
+	CarpetPushConstants constants{};
+	EyeViewProjection(m_renderedViews[eye], constants.viewProjection);
+	constants.carpet[0] = kCarpetLength;
+	constants.carpet[1] = kCarpetWidth;
+	constants.carpet[2] = m_carpetDrop;
+	constants.carpet[3] = kCarpetForward;
+	// Seconds since it began waving, kept small for the shader's float precision (it jumps once an hour)
+	const double seconds = (double)(SDL_GetPerformanceCounter() - m_carpetStartTicks) / (double)SDL_GetPerformanceFrequency();
+	constants.wave[0] = (float)std::fmod(seconds, 3600.0);
+	constants.wave[1] = kCarpetWaveHeight;
+
+	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_carpetPipeline);
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_carpetPipelineLayout, 0, 1,
+		&carpet->descriptorSet, 0, nullptr);
+	vkCmdPushConstants(commandBuffer, m_carpetPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(constants), &constants);
+	vkCmdDraw(commandBuffer, kCarpetVertexCount, 1, 0, 0);
 }
 
 void OpenXRRenderer::CopyEyesToHeadset(VkCommandBuffer commandBuffer)
