@@ -2,6 +2,8 @@
 #include "../../remc2/portability/port_outputs.h"
 
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 
 #include "Mc1Game.h"
 #include "Mc1Install.h"
@@ -11,6 +13,8 @@
 #include "../../remc2/utilities/DataFileRNC.h"
 #include "../../remc2/engine/DatTabIndexes.h"
 #include "../../remc2/engine/engine_support.h"
+#include "../../remc2/engine/CommandLineParser.h"
+#include "../../remc2/engine/read_config.h"
 
 std::string mc1DataPath;
 std::string mc1InstallPath;
@@ -134,6 +138,48 @@ std::string Mc1DataFilePath(const char* path)
 		if (c == '\\')
 			c = '/';
 	return full;
+}
+
+std::string mc1HighResPath;
+
+void InitMc1HighRes()
+{
+	mc1HighResPath.clear();
+	// as MC2 (sub_main): -disable_graphics_enhance switches them off; the regression tests run without
+	if (!useHighResGraphics || CommandLineParams.DoDisableGraphicsEnhance() || PackedGameData())
+		return;
+	const std::string& folder = mc1Variant == MC1_VARIANT_HW ? hiddenWorldsHighResGraphicsFolder : magicCarpetHighResGraphicsFolder;
+	std::string path = folder.empty() ? std::string() : GetSubDirectoryPath(folder.c_str());
+	if (path.empty() && std::filesystem::path(folder).is_absolute())
+		path = folder;
+	if (path.empty() || !std::filesystem::is_directory(path))
+	{
+		Logger->info("MC1 high-res graphics: folder {} not found, the original graphics", folder);
+		return;
+	}
+	mc1HighResPath = path;
+	Logger->info("MC1 high-res graphics: {}", mc1HighResPath);
+}
+
+std::vector<uint8_t> ReadMc1HighResFile(const std::string& name, size_t size)
+{
+	std::vector<uint8_t> data;
+	if (mc1HighResPath.empty())
+		return data;
+	const std::filesystem::path path = std::filesystem::path(mc1HighResPath) / name;
+	std::error_code error;
+	if (std::filesystem::file_size(path, error) != size || error)
+		return data;
+	std::ifstream file(path, std::ios::binary);
+	data.resize(size);
+	if (!file.read(reinterpret_cast<char*>(data.data()), (std::streamsize)size))
+		data.clear();
+	return data;
+}
+
+const char* Mc1HighResName(const char* mc1, const char* hw)
+{
+	return mc1Variant == MC1_VARIANT_HW ? hw : mc1;
 }
 
 int16_t LoadFileGroup_40440_40780(Type_Mc1FileEntry* group)

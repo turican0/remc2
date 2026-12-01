@@ -58,6 +58,9 @@ struct GamePaths
 bool SetConfig();
 extern GamePaths magicCarpetPaths;
 extern GamePaths hiddenWorldsPaths;
+extern bool useHighResGraphics;                       // the config's useHighResGraphics, for every game
+extern std::string magicCarpetHighResGraphicsFolder;  // MC1 / HW: highResGraphicsFolder of the game in the config
+extern std::string hiddenWorldsHighResGraphicsFolder;
 std::vector<Maths::Zone> ReadZones(std::vector<Maths::Zone> zonesArray);
 UiAlignment ParseUiAlignment(std::string alignment, UiAlignment defaultAlignment);
 UiElementLayout ReadUiElementLayout(const Config::Settings::UiElement& element, UiAlignment defaultAlignment);

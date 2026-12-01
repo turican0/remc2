@@ -25,6 +25,9 @@
 
 GamePaths magicCarpetPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
 GamePaths hiddenWorldsPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
+bool useHighResGraphics = false;
+std::string magicCarpetHighResGraphicsFolder = "MC1/graphics/high-res";
+std::string hiddenWorldsHighResGraphicsFolder = "MC1/graphics/high-res";
 
 // the folders of a game from the "paths" of the config, the defaults for the folders it leaves out (e.g. a version 1.0 config)
 static void SetGamePaths(GamePaths& paths, const Config::Settings::Paths& configPaths, const char* name)
@@ -349,6 +352,13 @@ bool SetConfig() {
 		}
 	}
 	mapEntityScale = std::clamp(settingsValue.m_Graphics.m_GameDetail.m_MapEntityScale, 1, 4);
+	useHighResGraphics = settingsValue.m_Graphics.m_GameDetail.m_UseHighResGraphics;
+	// MC1 / HW: their own folders (remc1 checks them when the game is chosen), the defaults when the config has none
+	if (const std::string folder = graphicsPaths.Get(GameName::MagicCarpet, PathKey::HighResGraphicsFolder); !folder.empty())
+		magicCarpetHighResGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::HiddenWorlds, PathKey::HighResGraphicsFolder); !folder.empty())
+		hiddenWorldsHighResGraphicsFolder = folder;
+
 	highResGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::HighResGraphicsFolder);
 	if (settingsValue.m_Graphics.m_GameDetail.m_UseHighResGraphics && strlen(highResGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(highResGraphicsFolder.c_str())))

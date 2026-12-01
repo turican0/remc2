@@ -9,8 +9,11 @@
 #include "Mc1Blocks.h"
 #include "Mc1System.h"
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
 #include <vector>
 #include "../../remc2/engine/Basic.h"
+#include "../../remc2/portability/port_filesystem.h"
 #include "../../remc2/engine/TextureMaps.h"
 #include "../../remc2/shared/EventDispatcher.h"
 #include "../../remc2/utilities/DataFileIO.h"
@@ -844,8 +847,87 @@ uint32_t GetTmapGroupSize_58AD0_58FE0(uint16_t tmap)
 	return size;
 }
 
+// port: the high-res pictures of the tmaps (Mc1Files.h), 4x. TMAPS/<TMAPS0-0 | TMAPS1-0>-<tmap>-<k>.data are the frames
+// DecompressTMAPS extracted: k = 0 the stored picture, then frame after frame of the animation until it comes back to
+// the first one or repeats the last one.
+static const int kHighResScale = 4;
+static const int kMaxHighResFrames = 100; // more than DecompressTMAPS extracts (24 steps of the animation)
+
+static std::vector<uint8_t> ReadHighResTmapFrame(uint16_t tmap, int frame, size_t width, size_t height)
+{
+	char name[64];
+	snprintf(name, sizeof(name), "TMAPS/%s-%03d-%02d.data", Mc1HighResName("TMAPS0-0", "TMAPS1-0"), tmap, frame);
+	return ReadMc1HighResFile(name, width * kHighResScale * height * kHighResScale);
+}
+
+// how well a low-res frame fits a high-res one: the share of the low-res pixels whose colour is in their 4x4 block
+// (the high-res picture has the colours of the low-res one, index 0 the transparency)
+static float HighResFit(const uint8_t* low, const std::vector<uint8_t>& high, size_t width, size_t height)
+{
+	const size_t highWidth = width * kHighResScale;
+	size_t fit = 0;
+	for (size_t y = 0; y < height; y++)
+		for (size_t x = 0; x < width; x++)
+		{
+			const uint8_t colour = low[y * width + x];
+			bool found = false;
+			for (int dy = 0; dy < kHighResScale && !found; dy++)
+				for (int dx = 0; dx < kHighResScale && !found; dx++)
+					found = high[(y * kHighResScale + dy) * highWidth + x * kHighResScale + dx] == colour;
+			fit += found;
+		}
+	return width * height ? (float)fit / (float)(width * height) : 0.0f;
+}
+
+// the 4x frames in the order of the low-res ones (GetRawFrames: the current picture, then frame after frame); empty
+// when a frame has no high-res picture or the animation is not at the frame the extraction started from
+static std::vector<uint8_t> HighResAnimation(uint16_t tmap, const std::vector<uint8_t*>& frames, size_t width, size_t height)
+{
+	std::vector<std::vector<uint8_t>> high;
+	for (int k = 0; k < kMaxHighResFrames; k++)
+	{
+		std::vector<uint8_t> frame = ReadHighResTmapFrame(tmap, k, width, height);
+		if (frame.empty())
+			break;
+		high.push_back(std::move(frame));
+	}
+	if (high.empty() || frames.empty())
+		return {};
+	// the low-res frame 0 has to be the high-res frame 0 (it fits it best), else the order does not hold
+	const float first = HighResFit(frames[0], high[0], width, height);
+	for (size_t k = 1; k < high.size(); k++)
+		if (HighResFit(frames[0], high[k], width, height) > first)
+		{
+			Logger->debug("MC1 high-res tmap {}: the animation is not at its first frame, the original picture", tmap);
+			return {};
+		}
+	const size_t bigBytes = width * kHighResScale * height * kHighResScale;
+	std::vector<uint8_t> result(bigBytes * frames.size());
+	for (size_t f = 0; f < frames.size(); f++)
+	{
+		size_t k = f;
+		if (f >= high.size()) // the extraction stopped where the animation came back: the same low-res frame before
+		{
+			k = SIZE_MAX;
+			for (size_t j = 0; j < high.size() && j < f; j++)
+				if (!memcmp(frames[j], frames[f], width * height))
+				{
+					k = j;
+					break;
+				}
+			if (k == SIZE_MAX)
+			{
+				Logger->debug("MC1 high-res tmap {}: no high-res picture of frame {}, the original picture", tmap, f);
+				return {};
+			}
+		}
+		memcpy(result.data() + bigBytes * f, high[k].data(), bigBytes);
+	}
+	return result;
+}
+
 // port: the picture of a loaded tmap to the HW renderer (TEXTURE_LOADED), as MC2 InitTmaps / InitTmapAnimation_721C0:
-// the frames of an animation one under the other
+// the frames of an animation one under the other; the high-res picture (4x) when there is one
 void UploadTmapTexture(uint16_t tmap)
 {
 	Type_Sprite** entry = loadedTmaps_12DF8C_12DF7C[tmap];
@@ -858,21 +940,39 @@ void UploadTmapTexture(uint16_t tmap)
 		if (!animation)
 			return;
 		const size_t frameBytes = (size_t)animation->Width_18 * animation->Height_20;
-		std::vector<uint8_t> raw(frameBytes * std::max<int16_t>(1, animation->CountOfFrames_16));
+		const uint32_t frameCount = std::max<int16_t>(1, animation->CountOfFrames_16);
+		std::vector<uint8_t> raw(frameBytes * frameCount);
 		std::vector<uint8_t*> frames = GetRawFrames(animation->CountOfFrames_16, *(Type_Sprite**)animation->Sprite_4, animation->NextFrameOffset_14);
 		for (size_t f = 0; f < frames.size(); f++)
-		{
 			memcpy(raw.data() + frameBytes * f, frames[f], frameBytes);
-			delete[] frames[f];
-		}
-		m_spriteFrameCount[tmap] = std::max<uint16_t>(1, animation->CountOfFrames_16);
-		EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE,
-			ResourceType::TEXTURE_LOADED, tmap, raw.data(), animation->Width_18, animation->Height_20 * std::max<int16_t>(1, animation->CountOfFrames_16));
+		std::vector<uint8_t> high;
+		if (!mc1HighResPath.empty() && frames.size() == frameCount)
+			high = HighResAnimation(tmap, frames, animation->Width_18, animation->Height_20);
+		for (uint8_t* frame : frames)
+			delete[] frame;
+		m_spriteFrameCount[tmap] = (uint16_t)frameCount;
+		if (!high.empty())
+			EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE,
+				ResourceType::TEXTURE_LOADED, tmap, high.data(), animation->Width_18 * kHighResScale,
+				animation->Height_20 * kHighResScale * frameCount);
+		else
+			EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE,
+				ResourceType::TEXTURE_LOADED, tmap, raw.data(), animation->Width_18, animation->Height_20 * frameCount);
 		return;
 	}
 	if (TmapSize(tmap) < sizeof(Type_Sprite))
 		return; // a placeholder without a picture
 	m_spriteFrameCount[tmap] = 1;
+	if (!mc1HighResPath.empty())
+	{
+		std::vector<uint8_t> high = ReadHighResTmapFrame(tmap, 0, sprite->width, sprite->height);
+		if (!high.empty())
+		{
+			EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE,
+				ResourceType::TEXTURE_LOADED, tmap, high.data(), sprite->width * kHighResScale, sprite->height * kHighResScale);
+			return;
+		}
+	}
 	EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE,
 		ResourceType::TEXTURE_LOADED, tmap, (uint8_t*)sprite->textureBuffer, sprite->width, sprite->height);
 }

@@ -1127,15 +1127,19 @@ HWVertex GameRenderHW::MakeHWVertex(const ProjectionVertex& v, uint32_t textureI
 	h.Y = (float)v.Y / (float)viewPort.Height_DE568 * 2.0f - 1.0f;
 	h.W = 1.0f;
 
-	float tileX = (float)(textureIndex % kTilesWide) * TileTextureSize_D41B5;
-	float tileY = (float)(textureIndex / kTilesWide) * TileTextureSize_D41B5;
+	// The atlas may have bigger tiles than the game counts in (MC1 high-res: 128px tiles, the game in 32px): the game's
+	// coordinates scaled by the ratio. MC2 sends the atlas in the game's own tile size, the ratio is 1 there.
+	const float atlasTile = terrainAtlasTileSize ? (float)terrainAtlasTileSize : (float)TileTextureSize_D41B5;
+	const float texelScale = TileTextureSize_D41B5 ? atlasTile / (float)TileTextureSize_D41B5 : 1.0f;
+	float tileX = (float)(textureIndex % kTilesWide) * atlasTile;
+	float tileY = (float)(textureIndex / kTilesWide) * atlasTile;
 
-	// The far edge is TileTextureSize_D41B5 - 1/65536, which rounds to the next tile's edge once the
+	// The far edge is the tile size - 1/65536, which rounds to the next tile's edge once the
 	// tile origin is added (a float can't hold that step at atlas coordinates in the hundreds). Pull
 	// both edges in a hair, so interpolation can't floor a texel into a neighbouring tile.
-	const float maxUV = (float)TileTextureSize_D41B5 - kTileUVInset;
-	h.U = tileX + std::clamp((float)v.U / 65536.0f, kTileUVInset, maxUV);    // inside the tile, plus the tile's origin
-	h.V = tileY + std::clamp((float)v.V / 65536.0f, kTileUVInset, maxUV);
+	const float maxUV = atlasTile - kTileUVInset;
+	h.U = tileX + std::clamp((float)v.U / 65536.0f * texelScale, kTileUVInset, maxUV);    // inside the tile, plus the tile's origin
+	h.V = tileY + std::clamp((float)v.V / 65536.0f * texelScale, kTileUVInset, maxUV);
 
 	h.Shade = std::clamp((float)v.Brightness / kBrightnessNeutral, 0.0f, 2.0f);  // >1 brightens
 	return h;

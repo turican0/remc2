@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "../../remc2/portability/bitmap_pos_struct.h"
 #include "Mc1Shared.h"
@@ -71,6 +72,18 @@ extern Type_Mc1FileEntry blockFiles16_996E0_996E0[2];
 extern Type_Mc1FileEntry blockFiles32_99738_99738[3];
 
 std::string Mc1DataFilePath(const char* path);
+
+// port: the high resolution graphics of MC1 / HW (useHighResGraphics and highResGraphicsFolder of MagicCarpet /
+// HiddenWorlds in the config; made by the scripts in enhancedassets/MC1/graphics): for the HW renderer the tmaps 4x,
+// the terrain in 128px tiles and the sky 1024x1024, in the format of the MC2 high-res graphics. mc1HighResPath is
+// empty when they are off or not there; a file missing or of another size leaves the original picture.
+extern std::string mc1HighResPath;
+void InitMc1HighRes();
+// the file of the high-res folder when it has exactly this size, else empty
+std::vector<uint8_t> ReadMc1HighResFile(const std::string& name, size_t size);
+// the name of a high-res file of the variant: MC1 / HW
+const char* Mc1HighResName(const char* mc1, const char* hw);
+
 int16_t LoadFileGroup_40440_40780(Type_Mc1FileEntry* group);
 void FreeFileGroup_61610_61B20(Type_Mc1FileEntry* group);
 void FreeFileEntry_634A0_639B0(Type_Mc1FileEntry* entry);

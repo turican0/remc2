@@ -87,6 +87,7 @@ int Mc1Main(int argc, char** argv)
 			mc1DataPath = UnpackMc1PackedData();
 			mc1InstallPath = mc1DataPath + "/CARPET.CD";
 		}
+		InitMc1HighRes();
 		std::vector<std::string> gameArgs;
 		gameArgs.push_back(argc > 0 ? argv[0] : "remc2");
 		for (const std::string& param : CommandLineParams.GetUnknownParams())

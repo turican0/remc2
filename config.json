@@ -125,6 +125,18 @@
 					],
 					"paths": [
 						{
+							"name": "MagicCarpet",
+							"path": [
+								{ "key": "highResGraphicsFolder", "value": "MC1/graphics/high-res" }
+							]
+						},
+						{
+							"name": "HiddenWorlds",
+							"path": [
+								{ "key": "highResGraphicsFolder", "value": "MC1/graphics/high-res" }
+							]
+						},
+						{
 							"name": "MagicCarpet2",
 							"path": [
 								{ "key": "highResGraphicsFolder", "value": "MC2/graphics/high-res" },
