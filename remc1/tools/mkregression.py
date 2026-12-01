@@ -17,9 +17,9 @@ DBX = r'c:\prenos\dosbox-x-remc1\bin\x64\Release'
 # AE408 / AE3F8 583A0 in both games; render: the 3D view (2A700 / 2A740), 'ret' written there by --no_render
 GAMES = {
     'mc1': { 'exe': 'CARPET.EXE', 'play': '20D9D0,26C400', 'maps': (0x28A1E0, 0x29A1E0, 0x2BA1E0), 'render': 0x1FB700,
-             'smooth': 0x2070C0, 'loadLevel': 0x2117A0 },
+             'smooth': 0x2070C0, 'loadLevel': 0x2117A0, 'alloc': 0x2082C0, 'unmap': 0x212DD0 },
     'mc1hw': { 'exe': 'HIDDEN.EXE', 'play': '20DD10,26C3F0', 'maps': (0x28A1D0, 0x29A1D0, 0x2BA1D0), 'render': 0x1FB740,
-               'smooth': 0x207480, 'loadLevel': 0x211AE0 },
+               'smooth': 0x207480, 'loadLevel': 0x211AE0, 'alloc': 0x208680, 'unmap': 0x213110 },
 }
 
 
@@ -32,8 +32,20 @@ def fix_pokes(game):
     g = GAMES[game]
     at, code = g['smooth'], '%X' % g['loadLevel']
     disp = struct.pack('<I', g['maps'][0]).hex().upper()
-    parts = [(0x33, disp), (0x45, '6681EB0101'), (0x4C, disp), (0x5E, '6643909090'), (0x65, disp), (0x77, '6681C3FF00'), (0x7E, disp)]
-    return ';'.join('%s,%X,%s' % (code, at + o, b) for o, b in parts)
+    parts = [(at + o, b) for o, b in [(0x33, disp), (0x45, '6681EB0101'), (0x4C, disp), (0x5E, '6643909090'), (0x65, disp),
+                                      (0x77, '6681C3FF00'), (0x7E, disp)]]
+    # FIX OF THE ORIGINAL (as the port Mc1Entity.cpp AllocEntity_372C0_37680, MC2 removes them in ReleaseEntity_57F20):
+    # with no free entity 372C0 / 37680 takes the last one of the reusable list (state+11F5h, filled by 37220 with the
+    # flags 20400h), but the list stays after 37220 and its entity may be freed and created again as another one (a
+    # balloon of the castle, taken alive: its index stays in the player data, the panel 22E50 divides by its 88h = 0);
+    # 37307-37363 rewritten shorter (4 lists zeroed by edx, the top decremented in memory, pop ecx) with the check:
+    # test [ebx+10h],20400h / jnz the take / dec top / jmp 372E0 (the next one, or none)
+    state = struct.pack('<I', int(g['play'].split(',')[1], 16)).hex().upper()
+    unmap = struct.pack('<i', g['unmap'] - (g['alloc'] + 0x8D)).hex().upper()
+    parts.append((g['alloc'] + 0x47, '31D2' + ''.join('8990%s8E0000' % o for o in ('72', '76', '6E', '7A')) + 'A1' + state +
+                  '8B90F1110000' + '83C40C' + '8B9C90F5110000' + 'F74310000402007508' + 'FF88F1110000' + 'EB99' +
+                  '53' + 'E8' + unmap + 'A1' + state + 'C6434000' + 'FF88F1110000' + '59' + '90' * 6))
+    return ';'.join('%s,%X,%s' % (code, a, b) for a, b in parts)
 # --as_game (as dbxrecord.py --asgame, the port -asgame), MC1 only: at the call of 34B40 (340D9) the start of -custom
 # patched: jnz 34113 -> nop nop (InitMenu 4A980 called), jmp 3411A -> jmp 3411C (then the -custom start), push 2575D8
 # (ftext) -> 257580 (etext) at 3411F; at the first 20FB0 the flags of -custom (settings 583A0 + 1, 100h: no level won
