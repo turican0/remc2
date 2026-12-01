@@ -134,6 +134,14 @@ Type_Mc1Entity* AllocEntity_372C0_37680()
 		settings->entityLists_0x8E1A_36378[21] = nullptr;
 		settings->entityLists_0x8E1A_36378[24] = nullptr;
 		entity = state->reuseEntities_0x11F5_4597[state->reuseTop_0x11F1_4593];
+		//!!!!! FIX OF THE ORIGINAL: the list of 37220 is not kept, its entity may be freed and created again as another
+		// one (a balloon taken alive, then 22E50 divides by zero); skipped unless still reusable (MC2 removes it in
+		// ReleaseEntity_57F20). The regression references patch the original the same (mkregression.py fix_pokes).
+		if (!(entity->flags_0x10_16 & 0x20400))
+		{
+			state->reuseTop_0x11F1_4593--;
+			return AllocEntity_372C0_37680();
+		}
 		RemoveFromMap_41DD0_42110(entity);
 		entity->class_0x40_64 = 0;
 		state->reuseTop_0x11F1_4593--;
