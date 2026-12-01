@@ -6,12 +6,38 @@
 #include <wx/choice.h>
 #include <wx/statbox.h>
 
+using GameName = Config::Settings::GameName;
+using PathKey = Config::Settings::PathKey;
+
+const SoundDialog::GameInfo SoundDialog::s_games[] = {
+	{ GameName::MagicCarpet, "Magic Carpet" },
+	{ GameName::HiddenWorlds, "Magic Carpet Hidden Worlds" },
+	{ GameName::MagicCarpet2, "Magic Carpet 2" },
+};
+
 SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	: wxDialog(parent, wxID_ANY, "Sound Settings",
-		wxDefaultPosition, wxSize(450, 420), 
-		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_initialPaths(s.m_Paths)
+		wxDefaultPosition, wxSize(450, 450),
+		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(s.m_Paths)
 {
+	// each game's folders, the defaults of those the config has not set
+	Config::SetDefaultSoundPaths(m_paths);
+
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
+	m_panel = panel;
+
+	// ── Game: whose folders the fields are ───────────────────────────────────
+	auto* gameLabel = new wxStaticText(panel, wxID_ANY, "Game:");
+	m_gameChoice = new wxChoice(panel, wxID_ANY);
+	for (const GameInfo& game : s_games)
+		m_gameChoice->Append(game.label);
+	m_gameChoice->SetSelection(m_shownGame);
+	m_gameChoice->SetToolTip("The game whose music and speech folders are shown. Each game has its own; the other settings are for all the games.");
+	m_gameChoice->Bind(wxEVT_CHOICE, &SoundDialog::OnGameChanged, this);
+
+	wxBoxSizer* gameRow = new wxBoxSizer(wxHORIZONTAL);
+	gameRow->Add(gameLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	gameRow->Add(m_gameChoice, wxSizerFlags(1));
 
 	// ── Music section ────────────────────────────────────────────────────────
 	auto* musicBox = new wxStaticBoxSizer(wxVERTICAL, panel, "Music");
@@ -31,7 +57,7 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 
 	// AWE controls
 	auto* aweRomLabel = new wxStaticText(musicParent, wxID_ANY, "AWE 32 Rom Folder:");
-	m_aweRomPath = new wxTextCtrl(musicParent, wxID_ANY, s.m_Paths.Get(Config::Settings::GameName::MagicCarpet2, Config::Settings::PathKey::Awe32RomFolder));
+	m_aweRomPath = new wxTextCtrl(musicParent, wxID_ANY, wxEmptyString); // ShowGame
 	m_aweRomPath->SetToolTip("Relative path to the AWE 32 ROM file (.binz or .bin).");
 	auto* btnAweBrowse = new wxButton(musicParent, wxID_ANY, "Browse...");
 
@@ -66,7 +92,7 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 
 	// OGG controls
 	auto* oggFolderLabel = new wxStaticText(musicParent, wxID_ANY, "Music Tracks Folder:");
-	m_oggFolder = new wxTextCtrl(musicParent, wxID_ANY, s.m_Paths.Get(Config::Settings::GameName::MagicCarpet2, Config::Settings::PathKey::OggFolder));
+	m_oggFolder = new wxTextCtrl(musicParent, wxID_ANY, wxEmptyString); // ShowGame
 	m_oggFolder->SetToolTip("Relative Path to the music tracks. Required for music to play.");
 	auto* btnOggBrowse = new wxButton(musicParent, wxID_ANY, "Browse...");
 
@@ -114,7 +140,7 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	maxRow->Add(m_maxSimSounds, wxSizerFlags(0));
 
 	auto* speechLabel = new wxStaticText(fxParent, wxID_ANY, "Speech Track Folder:");
-	m_speechFolder = new wxTextCtrl(fxParent, wxID_ANY, s.m_Paths.Get(Config::Settings::GameName::MagicCarpet2, Config::Settings::PathKey::SpeechFolder));
+	m_speechFolder = new wxTextCtrl(fxParent, wxID_ANY, wxEmptyString); // ShowGame
 	m_speechFolder->SetToolTip("Relative Path to the speech tracks. Required for in game briefings to play.");
 	auto* btnSpeechBrowse = new wxButton(fxParent, wxID_ANY, "Browse...");
 
@@ -133,22 +159,14 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	fxBox->Add(speechRow, innerFlags);
 	fxBox->Add(m_autoShowObjectives, innerFlags);
 
-	// ── Show / hide music controls based on Music Type ──────────────────────
-	auto updateMusicType = [this, panel, musicBox, aweGroup, oggGroup](bool relayout) {
-		const bool isOgg = (m_musicType->GetSelection() == 1);
-		musicBox->Show(aweGroup, !isOgg, true);
-		musicBox->Show(oggGroup, isOgg, true);
-		if (relayout)
-		{
-			panel->InvalidateBestSize();
-			panel->Layout();
-			GetSizer()->Fit(this);
-			GetSizer()->SetSizeHints(this);
-		}
-		};
-	updateMusicType(false);
-	m_musicType->Bind(wxEVT_CHOICE, [updateMusicType](wxCommandEvent&) {
-		updateMusicType(true);
+	// ── Show / hide the controls of the Music Type and of the game ──────────
+	m_musicBox = musicBox;
+	m_aweGroup = aweGroup;
+	m_oggGroup = oggGroup;
+	m_fxBox = fxBox;
+	m_speechRow = speechRow;
+	m_musicType->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
+		UpdateLayout(true);
 		});
 
 	// ── Browse button handlers ───────────────────────────────────────────────
@@ -186,6 +204,7 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	const wxSizerFlags sectionFlags = wxSizerFlags(0).Expand().Border(wxLEFT | wxRIGHT | wxTOP, 12);
 
 	wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
+	mainSizer->Add(gameRow, sectionFlags);
 	mainSizer->Add(musicBox, sectionFlags);
 	mainSizer->Add(fxBox, sectionFlags);
 	mainSizer->AddStretchSpacer(1);
@@ -195,32 +214,94 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 
 	wxBoxSizer* dialogSizer = new wxBoxSizer(wxVERTICAL);
 	dialogSizer->Add(panel, wxSizerFlags(1).Expand());
-	SetSizerAndFit(dialogSizer);
+	SetSizer(dialogSizer);
+
+	// the shown game's folders and controls (the dialog refits as the game or the music type changes)
+	ShowGame(m_shownGame);
+	UpdateLayout(false);
+	Fit();
 	SetMinSize(GetSize());
 
 	Centre();
 }
 
+void SoundDialog::OnGameChanged(wxCommandEvent&)
+{
+	StoreGame(m_shownGame);
+	m_shownGame = m_gameChoice->GetSelection();
+	ShowGame(m_shownGame);
+	UpdateLayout(true);
+}
+
+// the game's folders, its default for one the config has none of
+void SoundDialog::ShowGame(int index)
+{
+	const char* game = s_games[index].name;
+	auto folder = [&](const char* key) {
+		const std::string value = m_paths.Get(game, key);
+		return wxString(value.empty() ? Config::DefaultSoundPath(game, key) : value);
+	};
+	m_aweRomPath->SetValue(folder(PathKey::Awe32RomFolder));
+	m_oggFolder->SetValue(folder(PathKey::OggFolder));
+	m_speechFolder->SetValue(folder(PathKey::SpeechFolder));
+}
+
+void SoundDialog::StoreGame(int index)
+{
+	m_paths = WithFields(index);
+}
+
+// the folders of all the games, the fields as the folders of the game index
+Config::Settings::Paths SoundDialog::WithFields(int index) const
+{
+	Config::Settings::Paths paths = m_paths;
+	const char* game = s_games[index].name;
+	paths.Set(game, PathKey::Awe32RomFolder, m_aweRomPath->GetValue().ToStdString());
+	paths.Set(game, PathKey::OggFolder, m_oggFolder->GetValue().ToStdString());
+	// the speech of Magic Carpet 2 only: Magic Carpet and Hidden Worlds have no speech folder
+	if (index == kMagicCarpet2)
+		paths.Set(game, PathKey::SpeechFolder, m_speechFolder->GetValue().ToStdString());
+	return paths;
+}
+
+// The music type shows the AWE32 or the ogg controls. Magic Carpet and Hidden Worlds hide what only Magic Carpet 2 has:
+// its speech folder, the Magic Carpet 1 music in its levels, its alternative music tracks
+void SoundDialog::UpdateLayout(bool relayout)
+{
+	const bool isOgg = (m_musicType->GetSelection() == 1);
+	const bool isMagicCarpet2 = (m_shownGame == kMagicCarpet2);
+	m_musicBox->Show(m_aweGroup, !isOgg, true);
+	m_musicBox->Show(m_oggGroup, isOgg, true);
+	m_aweGroup->Show(m_useMC1Music, isMagicCarpet2);
+	m_oggGroup->Show(m_oggMusicAlternative, isMagicCarpet2);
+	m_fxBox->Show(m_speechRow, isMagicCarpet2, true);
+	if (relayout)
+	{
+		m_panel->InvalidateBestSize();
+		m_panel->Layout();
+		GetSizer()->Fit(this);
+		GetSizer()->SetSizeHints(this);
+	}
+}
+
 Config::Settings::Sound SoundDialog::GetSettings() const
 {
 	Config::Settings::Sound s;
-	s.m_Paths = m_initialPaths;
+	// all the games' folders, with the fields of the one shown
+	s.m_Paths = WithFields(m_shownGame);
 	s.m_MusicType = (m_musicType->GetSelection() == 1)
 		? "ogg"
 		: "awe32";
 
 	// Music
-	s.m_Paths.Set(Config::Settings::GameName::MagicCarpet2, Config::Settings::PathKey::Awe32RomFolder, m_aweRomPath->GetValue().ToStdString());
 	s.m_UseMagicCarpet1Music = m_useMC1Music->GetValue();
 	s.m_Awe32GmIntroMusic = m_aweGmIntroMusic->GetValue();
 	s.m_Awe32BufferMs = m_aweBufferMs->GetValue();
-	s.m_Paths.Set(Config::Settings::GameName::MagicCarpet2, Config::Settings::PathKey::OggFolder, m_oggFolder->GetValue().ToStdString());
 	s.m_OggMusicAlternative = m_oggMusicAlternative->GetValue();
 
 	// Sound FX
 	s.m_FixSpeedSound = m_fixSpeedSound->GetValue();
 	s.m_MaxSimultaniousSounds = m_maxSimSounds->GetValue();
-	s.m_Paths.Set(Config::Settings::GameName::MagicCarpet2, Config::Settings::PathKey::SpeechFolder, m_speechFolder->GetValue().ToStdString());
 	s.m_AutoShowObjectivesForForeignLanguages = m_autoShowObjectives->GetValue();
 	return s;
 }

@@ -2,10 +2,11 @@
 #include "PathHelpers.h"
 #include <wx/checkbox.h>
 #include <wx/dirdlg.h>
+#include <wx/statbox.h>
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
-	: wxDialog(parent, wxID_ANY, "Speed Settings",
-		wxDefaultPosition, wxSize(286, 194), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
+	: wxDialog(parent, wxID_ANY, "Game Settings",
+		wxDefaultPosition, wxSize(300, 250), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 
@@ -24,6 +25,27 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_skipIntro->SetValue(g.m_SkipIntro);
 	m_skipIntro->SetToolTip("Skip the intro sequence on startup.");
 
+	// ── Magic Carpet 1 group: its options (also Hidden Worlds) ───────────────
+	auto* mc1Box = new wxStaticBoxSizer(wxVERTICAL, panel, "Magic Carpet 1 and Hidden Worlds");
+	wxStaticBox* mc1Parent = mc1Box->GetStaticBox();
+
+	auto* entityLabel = new wxStaticText(mc1Parent, wxID_ANY, "Entities (1000 original):");
+	m_mc1EntityLimit = new wxSpinCtrl(mc1Parent, wxID_ANY, wxEmptyString,
+		wxDefaultPosition, wxDefaultSize,
+		wxSP_ARROW_KEYS, 1000, 32767, g.m_Mc1EntityLimit);
+	m_mc1EntityLimit->SetToolTip("Entities of Magic Carpet 1 and Hidden Worlds: 1000 as the original, more for big levels.");
+	wxBoxSizer* entityRow = new wxBoxSizer(wxHORIZONTAL);
+	entityRow->Add(entityLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	entityRow->Add(m_mc1EntityLimit, wxSizerFlags(0));
+
+	m_mc1SpellMenu = new wxCheckBox(mc1Parent, wxID_ANY, "Spell Menu (Ctrl)");
+	m_mc1SpellMenu->SetValue(g.m_Mc1SpellMenu);
+	m_mc1SpellMenu->SetToolTip("Magic Carpet 1 and Hidden Worlds: holding Ctrl in flight shows a spell menu");
+
+	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
+	mc1Box->Add(entityRow, innerFlags);
+	mc1Box->Add(m_mc1SpellMenu, innerFlags);
+
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
 	btnSizer->AddButton(new wxButton(panel, wxID_OK));
@@ -35,6 +57,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
 	mainSizer->Add(maxRow, rowFlags);
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
+	mainSizer->Add(mc1Box, rowFlags);
 	mainSizer->AddStretchSpacer(1);
 	mainSizer->Add(btnSizer, wxSizerFlags(0).Expand().Border(wxALL, 8));
 	panel->SetSizer(mainSizer);
@@ -50,5 +73,7 @@ Config::Settings::Game GameDialog::GetSettings() const
 	Config::Settings::Game g;
 	g.m_MaxGameFps = m_maxGameFps->GetValue();
 	g.m_SkipIntro = m_skipIntro->GetValue();
+	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
+	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
 	return g;
 }

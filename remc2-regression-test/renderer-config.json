@@ -68,7 +68,8 @@
 				"loggingLevel": "Debug",
 				"maxGameFps": 30,
 				"fmvFps": 20,
-				"skipIntro": true
+				"skipIntro": true,
+				"mc1SpellMenu": false
 			}
 		}
 	]

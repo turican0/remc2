@@ -8,7 +8,11 @@
 #include <adlmidi.h>
 #include <iostream>
 #include <atomic>
+#include <filesystem>
+#include <chrono>
 #include <list>
+#include <mutex>
+#include <thread>
 
 // Channel that SOUND_start_sample is just restarting. Mix_PlayChannel halts a still playing
 // channel first and calls ChannelFinished synchronously; that is not the end of the sample.
@@ -37,7 +41,7 @@ bool autoShowObjectivesForForeignLanguages = false;
 int maxSimultaniousSounds = 10;
 
 std::string musicType = "ogg";
-std::string awe32RomFolder = "MC2/awe32data";
+std::string awe32RomFolder = "sound/awe32data";
 bool awe32Music = false;
 bool useMagicCarpet1Music = false;
 bool awe32GmIntroMusic = true;
@@ -72,7 +76,8 @@ std::map<int, HSAMPLE> GameChunkHSamples = std::map<int, HSAMPLE>();
 
 uint8_t sound_buffer[4][20000];
 
-std::vector<Mix_Timer> Timers = std::vector<Mix_Timer>();
+// the AIL timers by their index (Timers_E3E9C: 15 dwords, the index is the byte offset)
+static Mix_Timer Timers[16] = {};
 /*
 10
 29
@@ -419,6 +424,75 @@ void DeleteWarMusic()
 		GAME_music_war = nullptr;
 	}
 }
+#ifdef SOUND_SDLMIXER
+static Mix_Music* mc1Music = nullptr;
+#endif//SOUND_SDLMIXER
+
+// <oggFolder>/<bank><song>_<name>.ogg (danger: *_danger.ogg), empty when missing
+static std::string Mc1OggFile(int bank, int song, bool danger)
+{
+	char prefix[16];
+	snprintf(prefix, sizeof(prefix), "%d%02d_", bank, song);
+	std::error_code error;
+	for (const auto& entry : std::filesystem::directory_iterator(GetSubDirectoryPath(oggmusicFolder), error))
+	{
+		const std::string name = entry.path().filename().string();
+		const bool dangerFile = name.size() > 11 && name.compare(name.size() - 11, 11, "_danger.ogg") == 0;
+		if (name.rfind(prefix, 0) == 0 && dangerFile == danger && name.size() > 4 && name.compare(name.size() - 4, 4, ".ogg") == 0)
+			return entry.path().string();
+	}
+	return "";
+}
+
+void Mc1OggStop()
+{
+	if (unitTests)return;
+#ifdef SOUND_SDLMIXER
+	Mix_HaltMusic();
+	if (mc1Music)
+	{
+		Mix_FreeMusic(mc1Music);
+		mc1Music = nullptr;
+	}
+	if (warMusicOn)
+		Mix_HaltChannel(music_war_channel_index);
+	warMusicOn = false;
+	DeleteWarMusic();
+#endif//SOUND_SDLMIXER
+}
+
+bool Mc1OggPlay(int bank, int song)
+{
+	if (unitTests)return false;
+	Mc1OggStop();
+#ifdef SOUND_SDLMIXER
+	const std::string file = Mc1OggFile(bank, song, false);
+	if (file.empty() || !(mc1Music = Mix_LoadMUS(file.c_str())))
+	{
+		Logger->error("MC1 ogg music: song {} of bank {} not found in {}", song, bank, oggmusicFolder);
+		return false;
+	}
+	const std::string danger = Mc1OggFile(bank, song, true);
+	if (!danger.empty() && (GAME_music_war = Mix_LoadWAV(danger.c_str())))
+		warMusicOn = true;
+	Logger->info("MC1 ogg music: {}{}", file, warMusicOn ? " with its danger track" : "");
+	Mix_VolumeMusic(settingsMusicVolume);
+	Mix_PlayMusic(mc1Music, -1);
+	if (warMusicOn)
+	{
+		Mix_Volume(music_war_channel_index, 0);
+		Mix_PlayChannel(music_war_channel_index, GAME_music_war, -1);
+	}
+#endif//SOUND_SDLMIXER
+	return true;
+}
+
+void Mc1OggDangerVolume(int volume)
+{
+	if (unitTests || !warMusicOn)return;
+	WarMusicSetVolume(volume);
+}
+
 /*
 int load_music_files() {
 	GAME_musicmp3[0] = Mix_LoadMUS("music.mp3");
@@ -825,52 +899,129 @@ uint32_t SOUND_sample_status(HSAMPLE S) {
 	return 0;
 }
 
-void SOUND_RegisterTimer(int timerIdx, uint32_t(*callback)(uint32_t))
+static Mix_Timer* TimerAt(int timerIdx)
 {
-	auto timer = Mix_Timer();
-	timer.Id = timerIdx;
-	timer.Callback = (SDL_TimerCallback)callback;
-	Timers.push_back(timer);
+	if (timerIdx < 0 || timerIdx / 4 >= (int)(sizeof(Timers) / sizeof(Timers[0])))
+		return nullptr;
+	return &Timers[timerIdx / 4];
 }
 
-void SOUND_SetTimerPeriod(int timerIdx, uint32_t intervalMs)
+static int64_t TimerNowUs()
 {
-	for (int i = 0; i < Timers.size(); i++)
+	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// the AIL timers on one thread, each tick at start + n periods in microseconds as the PIT of DOS (SDL_AddTimer takes
+// whole ms and on Windows waits at least about 15 ms: 120 Hz gave 65 Hz); the callbacks run without the lock, their value is ignored as in DOS
+static std::mutex timerMutex;
+static std::thread timerThread;
+static bool timerThreadRunning = false;
+
+static void TimerThread()
+{
+	std::unique_lock<std::mutex> lock(timerMutex);
+	while (timerThreadRunning)
 	{
-		if (Timers[i].Id == timerIdx)
+		const int64_t now = TimerNowUs();
+		int64_t next = now + 1000000;
+		uint32_t(*callback)(uint32_t) = nullptr;
+		for (Mix_Timer& timer : Timers)
 		{
-			Timers[i].IntervalMs = intervalMs;
-			break;
+			if (!timer.Running)
+				continue;
+			if (timer.ScheduleUs != timer.IntervalUs)
+			{
+				timer.ScheduleUs = timer.IntervalUs;
+				timer.StartUs = now;
+				timer.Ticks = 0;
+			}
+			int64_t due = timer.StartUs + (timer.Ticks + 1) * (int64_t)timer.ScheduleUs;
+			if (now - due > 100000)
+			{
+				// far behind (a stall): a new schedule instead of a burst of ticks
+				timer.StartUs = now - timer.ScheduleUs;
+				timer.Ticks = 0;
+				due = now;
+			}
+			if (due <= now)
+			{
+				timer.Ticks++;
+				callback = timer.Callback;
+				break;
+			}
+			if (due < next)
+				next = due;
 		}
+		if (callback)
+		{
+			lock.unlock();
+			callback(0);
+			lock.lock();
+			continue;
+		}
+		// a new timer starts within 10 ms at the latest
+		if (next > now + 10000)
+			next = now + 10000;
+		lock.unlock();
+		std::this_thread::sleep_until(std::chrono::steady_clock::time_point(std::chrono::microseconds(next)));
+		lock.lock();
 	}
+}
+
+static struct TimerThreadGuard
+{
+	~TimerThreadGuard()
+	{
+		{
+			std::lock_guard<std::mutex> lock(timerMutex);
+			timerThreadRunning = false;
+		}
+		if (timerThread.joinable())
+			timerThread.join();
+	}
+} timerThreadGuard;
+
+void SOUND_RegisterTimer(int timerIdx, uint32_t(*callback)(uint32_t))
+{
+	std::lock_guard<std::mutex> lock(timerMutex);
+	if (Mix_Timer* timer = TimerAt(timerIdx))
+	{
+		*timer = Mix_Timer();
+		timer->Callback = callback;
+	}
+}
+
+void SOUND_SetTimerPeriod(int timerIdx, uint32_t intervalUs)
+{
+	std::lock_guard<std::mutex> lock(timerMutex);
+	if (Mix_Timer* timer = TimerAt(timerIdx))
+		timer->IntervalUs = intervalUs ? intervalUs : 1000;
 }
 
 void SOUND_StartTimer(int timerIdx)
 {
-	for (int i = 0; i < Timers.size(); i++)
 	{
-		if (Timers[i].Id == timerIdx)
+		std::lock_guard<std::mutex> lock(timerMutex);
+		Mix_Timer* timer = TimerAt(timerIdx);
+		if (!timer || timer->Running || !timer->IntervalUs || !timer->Callback)
+			return;
+		timer->Running = true;
+		timer->ScheduleUs = timer->IntervalUs;
+		timer->StartUs = TimerNowUs();
+		timer->Ticks = 0;
+		if (!timerThreadRunning)
 		{
-			Timers[i].SdlId = SDL_AddTimer(Timers[i].IntervalMs, Timers[i].Callback, nullptr);
-			break;
+			timerThreadRunning = true;
+			timerThread = std::thread(TimerThread);
 		}
 	}
 }
 
 void SOUND_StopTimer(int timerIdx)
 {
-	int idxToDelete = -1;
-	for (int i = 0; i < Timers.size(); i++)
-	{
-		if (Timers[i].Id == timerIdx)
-		{
-			SDL_RemoveTimer(Timers[i].SdlId);
-			idxToDelete = i;
-			break;
-		}
-	}
-	if (idxToDelete > -1)
-		Timers.erase(Timers.begin() + idxToDelete);
+	std::lock_guard<std::mutex> lock(timerMutex);
+	if (Mix_Timer* timer = TimerAt(timerIdx))
+		*timer = Mix_Timer();
 }
 
 void SOUND_end_sample(HSAMPLE S) {
@@ -913,6 +1064,24 @@ void SOUND_finalize(int channel) {
 
 int run();
 
+void SOUND_Awe32FallbackToOgg(const std::string& reason)
+{
+	Logger->warn("AWE32 music: {}; the ogg music plays instead", reason);
+#ifdef SOUND_SDLMIXER
+	if (awe32Music)
+		Mix_HookMusic(nullptr, nullptr);
+#endif//SOUND_SDLMIXER
+	awe32Music = false;
+	oggmusic = true;
+	musicWarning = "AWE32 music not available, ogg music plays";
+}
+
+bool LocateAwe32Rom(std::string& error)
+{
+	awe32RomPath = Awe32Rom::Locate(awe32RomFolder, error);
+	return !awe32RomPath.empty();
+}
+
 bool init_sound()
 {
 	ActiveAudioEffects.resize(maxSimultaniousSounds);
@@ -928,6 +1097,14 @@ bool init_sound()
 	{
 		std::string error;
 		awe32RomPath = Awe32Rom::Locate(awe32RomFolder, error);
+		if (awe32RomPath.empty() && awe32RomFolder != "sound/awe32data")
+		{
+			// older configs name MC2/awe32data, the data are in sound/awe32data now
+			std::string defaultError;
+			awe32RomPath = Awe32Rom::Locate("sound/awe32data", defaultError);
+			if (!awe32RomPath.empty())
+				awe32RomFolder = "sound/awe32data";
+		}
 		if (awe32RomPath.empty())
 		{
 			oggmusic = true;
@@ -959,6 +1136,8 @@ bool init_sound()
 		}
 	}
 
+	// the war music after the sample channels (MC1 mixes 32 of them, set by the config)
+	music_war_channel_index = maxSimultaniousSounds + 1;
 	Mix_AllocateChannels(maxSimultaniousSounds + 1 + 1);
 	if (awe32Music)
 		Mix_HookMusic(awe32MusicHook, nullptr);

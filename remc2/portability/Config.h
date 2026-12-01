@@ -203,6 +203,8 @@ public:
 		{
 			int m_MaxGameFps = 0;
 			bool m_SkipIntro = false;
+			int m_Mc1EntityLimit = 32767; // MC1 / HW: 1000 the original, up to 32767
+			bool m_Mc1SpellMenu = true;   // MC1 / HW: Ctrl in flight shows a spell menu (as MC2)
 		};
 
 		struct Mouse
@@ -294,6 +296,9 @@ public:
 		Game m_Game;
 		Controls m_Controls;
 	};
+
+	static std::string DefaultSoundPath(const std::string& game, const std::string& key);
+	static void SetDefaultSoundPaths(Settings::Paths& paths);
 
 	Config(std::string fileName);
 	bool LoadFromFile();
