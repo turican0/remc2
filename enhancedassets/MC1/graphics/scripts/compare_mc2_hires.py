@@ -1,5 +1,14 @@
-"""Sheets: the original MC2 graphics | the old high-res (enhancedassets/MC2/graphics/high-res) | the new one
-(high-res-dat2, made by upscale_all.py mc2). Output: enhancedassets/MC2/graphics/upscale/preview/srovnani-*.png"""
+"""Sheets: the original MC2 graphics | an older high-res set | the current one (enhancedassets/MC2/graphics/high-res,
+made by upscale_all.py mc2). Output: enhancedassets/MC2/graphics/upscale/preview/srovnani-*.png
+
+    python compare_mc2_hires.py <folder of the older set>
+    e.g. the set before 4x-UltraSharpV2:
+    git archive c27ae503c enhancedassets/MC2/graphics/high-res | tar -x -C old
+    python compare_mc2_hires.py old/enhancedassets/MC2/graphics/high-res
+"""
+
+import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -8,7 +17,6 @@ import palette as gp
 import upscale_all as ua
 
 GAME = ua.game_profile("mc2")
-OLD = ua.ASSETS / "MC2" / "graphics" / "high-res"
 NEW = GAME.out
 OUT = GAME.work / "preview"
 FONT = ImageFont.truetype("arial.ttf", 14)
@@ -38,6 +46,11 @@ def sheet(rows, path, cell):
 
 
 def main():
+    global OLD
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return
+    OLD = Path(sys.argv[1])
     for tset in GAME.tmaps:
         palette = gp.load_palette(tset.palette)
         frames = ua.tmap_frames(tset)

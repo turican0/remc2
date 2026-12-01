@@ -87,7 +87,7 @@ def game_profile(name: str) -> Game:
                     skies=[PictureSet("SKY1-0", raw / "SKY1-0.DAT", raw / "PAL1-0.DAT", "sky1-0-1024.data", "all")],
                     reuse=(mc1.tmaps[0], mc1.work / "cache"))
     data, work = MC2_DATA, MC2_TMAPS
-    return Game(out=ASSETS / "MC2" / "graphics" / "high-res-dat2", work=ASSETS / "MC2" / "graphics" / "upscale",
+    return Game(out=ASSETS / "MC2" / "graphics" / "high-res", work=ASSETS / "MC2" / "graphics" / "upscale",
                 tmaps=[TmapSet(work / "tmaps-day-data", "TMAPS0-0", data / "PALD-0.DAT", "TMAPS2-0"),
                        TmapSet(work / "tmaps-night-data", "TMAPS1-0", data / "PALN-0.DAT", "TMAPS2-1"),
                        TmapSet(work / "tmaps-cave-data", "TMAPS2-0", data / "PALC-0.DAT", "TMAPS2-2")],
