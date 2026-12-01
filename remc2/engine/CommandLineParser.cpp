@@ -57,6 +57,7 @@ void CommandLineParser::Init(int argc, char **argv) {
     m_rotate_player = false;
     m_set_objective = false;
     m_set_level = -1;
+    m_smooth_fps = 0;
     m_custom_level_path = "";
     m_record_file = "";
     m_play_file = "";
@@ -306,6 +307,10 @@ void CommandLineParser::InterpretParams() {
 			{
 				m_max_regressions_steps = maxSteps;
 			}
+		}
+		else if (param == "--smooth_fps") {
+			std::string fpsStr = (p + 1 != params.cend()) ? *(++p) : "0";
+			m_smooth_fps = std::max(0, std::atoi(fpsStr.c_str()));
 		}
 		else if (param == "--custom_level") {
 			m_custom_level_path = *(++p);

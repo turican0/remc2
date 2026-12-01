@@ -21,6 +21,14 @@
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
+#include "Terrain.h"
+#include "TextureMaps.h"
+#include "../../remc1/engine/Mc1Game.h"
+#include "../../remc1/engine/Mc1Entity.h"
+#include "../../remc1/engine/Mc1Frame.h"
+#include "../../remc1/engine/Mc1Screen.h"
+#include <cmath>
+#include <thread>
 
 
 uint8_t TileTextureSize_D41B5 = 32; // weak
@@ -1706,9 +1714,558 @@ void VGA_DrawPlayerCoordData(int x, int y)
 	}
 }
 
+// --smooth_fps: in the game (MC2, MC1 and Hidden Worlds) the wait for the next tick is filled with
+// extra frames. The logic runs at maxGameFps as before; every extra frame draws the world moved
+// forward along the motion of the last tick (extrapolation: the frame of the current tick is on the
+// screen already), then the whole state is put back, so the game logic never sees it.
+namespace SmoothMotion
+{
+	enum class Game { None, MC2, MC1 };
+
+	struct Pose
+	{
+		int x = 0, y = 0, z = 0;
+		int yaw = 0, pitch = 0, roll = 0;
+		uint8_t entityClass = 0, model = 0;
+		bool onMap = false;
+	};
+
+	struct Snapshot
+	{
+		bool valid = false;
+		Game game = Game::None;
+		int level = -1;
+		int cameraIndex = -1;
+		std::chrono::system_clock::time_point time;
+		Pose camera;
+		std::vector<Pose> entities;
+	};
+
+	const int kSnapDistance = 8 << 8; // a longer step than 8 tiles is a jump (portal, teleport), not motion
+	const int kAngleMask = 0x7FF;     // angles have 11 bits
+
+	Snapshot s_snapshots[3];          // the current tick, the previous one, the one before (a ring)
+	int s_current = 0;
+	bool s_inExtraFrame = false;
+	int s_extraFrames = 0;            // extra frames per tick now
+	int s_proposedFrames = 0;         // the count the timing asks for ...
+	int s_proposedTicks = 0;          // ... since so many ticks (it changes only when stable)
+	double s_frameCostMS = 0;         // the average time of one extra frame
+	bool s_scheduled = false;         // s_tickDeadline holds the end of the last tick
+	std::chrono::system_clock::time_point s_tickDeadline;
+
+	// the log line every 5 s: ticks and frames per second, the time of drawing
+	struct Stats
+	{
+		std::chrono::system_clock::time_point start = std::chrono::system_clock::now();
+		int ticks = 0, frames = 0;
+		int blocked = 0, noMotion = 0, late = 0; // the ticks without extra frames (why: blockedWhy), with no previous tick, late
+		const char* blockedWhy = "";
+		double tickRenderMS = 0, extraFrameMS = 0;
+	} s_stats;
+
+	int16_t Delta(int current, int previous) { return (int16_t)(current - previous); }
+	int16_t AngleDelta(int current, int previous) { return (int16_t)(((current - previous + 0x400) & kAngleMask) - 0x400); }
+	int Step(int value, int delta, float alpha) { return value + (int)std::lround(delta * alpha); }
+
+	// the pose moved forward by alpha of the last step; false for a jump (it stays as it is)
+	bool MovePose(const Pose& previous, const Pose& current, float alpha, Pose& out, bool angles)
+	{
+		const int16_t dx = Delta(current.x, previous.x);
+		const int16_t dy = Delta(current.y, previous.y);
+		if (std::abs(dx) > kSnapDistance || std::abs(dy) > kSnapDistance)
+			return false;
+		out = current;
+		out.x = Step(current.x, dx, alpha);
+		out.y = Step(current.y, dy, alpha);
+		out.z = Step(current.z, Delta(current.z, previous.z), alpha);
+		if (angles)
+		{
+			out.yaw = Step(current.yaw, AngleDelta(current.yaw, previous.yaw), alpha);
+			if (current.yaw >= 0 && current.yaw <= kAngleMask)
+				out.yaw &= kAngleMask;
+			out.pitch = Step(current.pitch, Delta(current.pitch, previous.pitch), alpha);
+			out.roll = Step(current.roll, Delta(current.roll, previous.roll), alpha);
+		}
+		return true;
+	}
+
+	bool SameEntity(const Pose& previous, const Pose& current)
+	{
+		return previous.onMap && current.onMap && previous.entityClass == current.entityClass && previous.model == current.model;
+	}
+
+	// an entity is moved forward only when its last two steps agree (within a half of the last one):
+	// the entities change their steps a lot, extrapolating all of them overshoots more than holding them
+	// (measured: the error of the extra frame against the next tick halves; the camera is always moved)
+	bool SteadyEntity(const Snapshot& older, const Snapshot& previous, const Snapshot& current, int i)
+	{
+		if (!older.valid || older.game != current.game || older.level != current.level || i >= (int)older.entities.size()
+			|| !SameEntity(older.entities[i], previous.entities[i]) || !SameEntity(previous.entities[i], current.entities[i]))
+			return false;
+		const Pose& a = older.entities[i];
+		const Pose& b = previous.entities[i];
+		const Pose& c = current.entities[i];
+		const double lx = Delta(c.x, b.x), ly = Delta(c.y, b.y), lz = Delta(c.z, b.z);
+		const double ox = Delta(b.x, a.x), oy = Delta(b.y, a.y), oz = Delta(b.z, a.z);
+		const double last = std::sqrt(lx * lx + ly * ly + lz * lz);
+		const double change = std::sqrt((lx - ox) * (lx - ox) + (ly - oy) * (ly - oy) + (lz - oz) * (lz - oz));
+		return last > 0 && change <= 0.5 * last;
+	}
+
+	// ---------------------------------------------------------------------------------------------- MC2
+	namespace Mc2
+	{
+		type_struct_0x1d1_2BDE_11695* Camera(int index)
+		{
+			return &world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[index];
+		}
+
+		// why no extra frames now, nullptr: they can be drawn
+		const char* Blocked()
+		{
+			const int menuState = world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].MenuState_0x3DF_2BE4_12221;
+			if (!(menuState == 0 || menuState == 3 || menuState == 5 || menuState == 9 || menuState == 0xA || menuState == 0xD))
+				return "not the world view";
+			if (gameState_D41A4.OptionsSettingFlag_24 & GAME_PAUSED)
+				return "paused";
+			if (CommandLineParams.DoTestRenderers())
+				return "renderer tests";
+			return nullptr;
+		}
+
+		void Capture(Snapshot& snapshot)
+		{
+			snapshot.level = gameState_D41A4.levelnumber_43w;
+			snapshot.cameraIndex = world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].ActPlayerIndex_0x00e_2BDE_11244 + 1;
+			if (snapshot.cameraIndex < 0 || snapshot.cameraIndex >= 33)
+				snapshot.cameraIndex = -1;
+			else
+			{
+				const type_struct_0x1d1_2BDE_11695& camera = *Camera(snapshot.cameraIndex);
+				snapshot.camera.x = camera.axis_2BDE_11695.x;
+				snapshot.camera.y = camera.axis_2BDE_11695.y;
+				snapshot.camera.z = camera.axis_2BDE_11695.z;
+				snapshot.camera.yaw = camera.rotation__2BDE_11701.yaw;
+				snapshot.camera.pitch = camera.rotation__2BDE_11701.pitch;
+				snapshot.camera.roll = camera.rotation__2BDE_11701.roll;
+			}
+			snapshot.entities.resize(1000);
+			for (int i = 0; i < 1000; i++)
+			{
+				const type_entity_0x6E8E& entity = world_D41A0.entities_0x6E8E[i];
+				Pose& pose = snapshot.entities[i];
+				pose.x = entity.position_0x4C_76.x;
+				pose.y = entity.position_0x4C_76.y;
+				pose.z = entity.position_0x4C_76.z;
+				pose.yaw = entity.yaw_0x1C_28;
+				pose.pitch = entity.pitch_0x1E_30;
+				pose.roll = entity.roll_0x20_32;
+				pose.entityClass = entity.class_0x3F_63;
+				pose.model = entity.model_0x40_64;
+				pose.onMap = (entity.flags_0xc_12_15.byte[0] & 4) != 0;
+			}
+		}
+
+		void Move(const Snapshot& older, const Snapshot& previous, const Snapshot& current, float alpha)
+		{
+			Pose pose;
+			for (int i = 1; i < 1000; i++)
+			{
+				if (!SteadyEntity(older, previous, current, i)
+					|| !MovePose(previous.entities[i], current.entities[i], alpha, pose, true))
+					continue; // a new or a released entity, a jump, not a steady motion: as it is
+				type_entity_0x6E8E* entity = &world_D41A0.entities_0x6E8E[i];
+				axis_3d position = { (uint16_t)pose.x, (uint16_t)pose.y, (int16_t)pose.z };
+				entity->yaw_0x1C_28 = (int16_t)pose.yaw;
+				entity->pitch_0x1E_30 = (int16_t)pose.pitch;
+				entity->roll_0x20_32 = (int16_t)pose.roll;
+				CopyEntityPosition_57CF0(entity, &position); // to the list of its new tile, when it changes the tile
+			}
+			if (current.cameraIndex >= 0 && previous.cameraIndex == current.cameraIndex
+				&& MovePose(previous.camera, current.camera, alpha, pose, true))
+			{
+				type_struct_0x1d1_2BDE_11695* camera = Camera(current.cameraIndex);
+				camera->axis_2BDE_11695 = { (uint16_t)pose.x, (uint16_t)pose.y, (int16_t)pose.z };
+				camera->rotation__2BDE_11701.yaw = (int16_t)pose.yaw;
+				camera->rotation__2BDE_11701.pitch = (int16_t)pose.pitch;
+				camera->rotation__2BDE_11701.roll = (int16_t)pose.roll;
+			}
+		}
+
+		// as the end of DrawAndEventsInGame_47560: the frame (with the blit), the help, the debug text, the blit
+		// with the blending (paletteMod 3+); the LockFps of the blit returns at once
+		void Draw()
+		{
+			DrawGameFrame_2BE30();
+			if (gameState_D41A4.showHelp_10)
+				DrawHelpPopUps_871F0();
+			DrawGameDebugText_6FEC0();
+			if (gameState_D41A4.paletteMod_51 >= 3u)
+				BlendAndBlit_40F80();
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------- MC1 and Hidden Worlds
+	namespace Mc1
+	{
+		Type_Mc1Player_340B& Player()
+		{
+			return mc1State_AE400_AE3F0->players_0x340B_13323[mc1State_AE400_AE3F0->currentPlayer_0x08_8];
+		}
+
+		Type_Mc1PlayerRecord* Camera(int index)
+		{
+			return &Player().records_0x24A_586[index];
+		}
+
+		const char* Blocked()
+		{
+			const Type_Mc1Player_340B& player = Player();
+			if (player.mode_0x44A_1098 != 0 && player.mode_0x44A_1098 != 3)
+				return "not the world view"; // the help, the spells, the map
+			if (player.pause_0x05_5 || (mc1Settings_AE408_AE3F8->flags_0x00_0 & 0x10000))
+				return "paused";
+			if (CommandLineParams.DoTestRenderers())
+				return "renderer tests";
+			return nullptr;
+		}
+
+		void Capture(Snapshot& snapshot)
+		{
+			snapshot.level = mc1Settings_AE408_AE3F8->levelIndex_0x11_17 | (mc1Variant << 16);
+			snapshot.cameraIndex = Player().word_0x0E_14;
+			if (snapshot.cameraIndex < 0 || snapshot.cameraIndex >= 0x20)
+				snapshot.cameraIndex = -1;
+			else
+			{
+				const Type_Mc1PlayerRecord& camera = *Camera(snapshot.cameraIndex);
+				snapshot.camera.x = (uint16_t)camera.x_0x00_0;
+				snapshot.camera.y = (uint16_t)camera.y_0x02_2;
+				snapshot.camera.z = camera.z_0x04_4;
+				snapshot.camera.yaw = camera.yaw_0x06_6;
+				snapshot.camera.pitch = camera.pitch_0x08_8;
+				snapshot.camera.roll = camera.roll_0x0A_10;
+			}
+			snapshot.entities.resize(mc1EntityCount);
+			for (int i = 0; i < mc1EntityCount; i++)
+			{
+				const Type_Mc1Entity& entity = mc1Entities[i];
+				Pose& pose = snapshot.entities[i];
+				pose.x = (uint16_t)entity.position_0x48_72.x;
+				pose.y = (uint16_t)entity.position_0x48_72.y;
+				pose.z = entity.position_0x48_72.z;
+				pose.entityClass = entity.class_0x40_64;
+				pose.model = entity.model_0x41_65;
+				pose.onMap = (entity.flags_0x10_16 & 4) != 0;
+			}
+		}
+
+		void Move(const Snapshot& older, const Snapshot& previous, const Snapshot& current, float alpha)
+		{
+			Pose pose;
+			const int count = (int)(std::min)(previous.entities.size(), current.entities.size());
+			for (int i = 1; i < count; i++)
+			{
+				if (!SteadyEntity(older, previous, current, i)
+					|| !MovePose(previous.entities[i], current.entities[i], alpha, pose, false))
+					continue; // a new or a released entity, a jump, not a steady motion: as it is (MC1 angles unknown)
+				Type_Mc1Position position = { (int16_t)pose.x, (int16_t)pose.y, (int16_t)pose.z };
+				CopyEntityPosition_41C70_41FB0(&mc1Entities[i], &position); // to its new map cell, when it changes the cell
+			}
+			if (current.cameraIndex >= 0 && previous.cameraIndex == current.cameraIndex
+				&& MovePose(previous.camera, current.camera, alpha, pose, true))
+			{
+				Type_Mc1PlayerRecord* camera = Camera(current.cameraIndex);
+				camera->x_0x00_0 = (int16_t)pose.x;
+				camera->y_0x02_2 = (int16_t)pose.y;
+				camera->z_0x04_4 = (int16_t)pose.z;
+				camera->yaw_0x06_6 = (int16_t)pose.yaw;
+				camera->pitch_0x08_8 = (int16_t)pose.pitch;
+				camera->roll_0x0A_10 = (int16_t)pose.roll;
+			}
+		}
+
+		void Draw()
+		{
+			DrawFrame_20FB0_20FB0();
+			BlendAndBlit_30B30_30B70(); // its LockFps returns at once
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------- the common part
+
+	// the frame of a tick of the game: MC1 / HW while Mc1Main runs (its state exists), MC2 in its game loop
+	Game CurrentGame(uint8_t maxFps)
+	{
+		if (maxFps != maxGameFps)
+			return Game::None; // the menus, the movies
+		if (mc1State_AE400_AE3F0 && mc1Settings_AE408_AE3F8 && mc1Entities)
+			return Game::MC1;
+		if (g_inGameLoop)
+			return Game::MC2;
+		return Game::None;
+	}
+
+	// everything the drawing may change, put back after an extra frame
+	struct Backup
+	{
+		type_D41A0_BYTESTR_0 world;
+		type_x_D41A0_BYTEARRAY_4_struct gameState; // the help and the debug text change it (lastTurnTime_196)
+		int16_t mapEntities[65536];
+		int32_t tmapUse[504];
+		std::vector<Type_Message*> messages;
+		std::vector<int16_t> durations;
+		char redrawFrame, oldViewPortSize;
+		int dwordD41C8;
+		type_str_unk_1804B0ar helpPopup; // the help on: DrawGameFrame_2BE30 resets its items, the renderers mark them
+		std::vector<uint8_t> mc1StateBytes, mc1SettingsBytes, mc1EntityBytes;
+
+		void Save(Game game)
+		{
+			world = world_D41A0;
+			gameState = gameState_D41A4;
+			memcpy(mapEntities, mapEntityIndex_15B4E0, sizeof(mapEntities));
+			memcpy(tmapUse, tmapGroupLastUse_F5730, sizeof(tmapUse));
+			messages.clear();
+			durations.clear();
+			if (m_Messages != nullptr)
+			{
+				messages = *m_Messages;
+				for (Type_Message* message : messages)
+					durations.push_back(message->Duration);
+			}
+			redrawFrame = redrawFrame_D41C4;
+			oldViewPortSize = oldViewPortSize_D41C6;
+			dwordD41C8 = x_DWORD_D41C8;
+			helpPopup = helpPopup_1804B0;
+			if (game == Game::MC1)
+			{
+				Copy(mc1StateBytes, mc1State_AE400_AE3F0, sizeof(Type_Mc1State_AE400_AE3F0));
+				Copy(mc1SettingsBytes, mc1Settings_AE408_AE3F8, sizeof(Type_Mc1Settings_AE408_AE3F8));
+				Copy(mc1EntityBytes, mc1Entities, (size_t)mc1EntityCount * sizeof(Type_Mc1Entity));
+			}
+		}
+
+		void Restore(Game game)
+		{
+			world_D41A0 = world;
+			gameState_D41A4 = gameState;
+			memcpy(mapEntityIndex_15B4E0, mapEntities, sizeof(mapEntities));
+			memcpy(tmapGroupLastUse_F5730, tmapUse, sizeof(tmapUse));
+			if (m_Messages != nullptr)
+			{
+				*m_Messages = messages;
+				for (size_t i = 0; i < messages.size(); i++)
+					messages[i]->Duration = durations[i];
+			}
+			redrawFrame_D41C4 = redrawFrame;
+			oldViewPortSize_D41C6 = oldViewPortSize;
+			x_DWORD_D41C8 = dwordD41C8;
+			helpPopup_1804B0 = helpPopup;
+			if (game == Game::MC1)
+			{
+				memcpy(mc1State_AE400_AE3F0, mc1StateBytes.data(), mc1StateBytes.size());
+				memcpy(mc1Settings_AE408_AE3F8, mc1SettingsBytes.data(), mc1SettingsBytes.size());
+				memcpy(mc1Entities, mc1EntityBytes.data(), mc1EntityBytes.size());
+			}
+		}
+
+		static void Copy(std::vector<uint8_t>& to, const void* from, size_t size)
+		{
+			to.resize(size);
+			memcpy(to.data(), from, size);
+		}
+	};
+	Backup* s_backup = nullptr;
+
+	const char* Blocked(Game game, uint8_t maxFps)
+	{
+		if (CommandLineParams.GetSmoothFps() <= maxFps)
+			return "--smooth_fps not above maxGameFps";
+		return game == Game::MC2 ? Mc2::Blocked() : Mc1::Blocked();
+	}
+
+	void Capture(Game game, Snapshot& snapshot)
+	{
+		snapshot.valid = true;
+		snapshot.game = game;
+		snapshot.time = m_frameStart;
+		if (game == Game::MC2)
+			Mc2::Capture(snapshot);
+		else
+			Mc1::Capture(snapshot);
+	}
+
+	void DrawExtraFrame(Game game, const Snapshot& older, const Snapshot& previous, const Snapshot& current, float alpha)
+	{
+		if (s_backup == nullptr)
+			s_backup = new Backup();
+		s_backup->Save(game);
+		s_inExtraFrame = true;
+		if (game == Game::MC2)
+		{
+			Mc2::Move(older, previous, current, alpha);
+			Mc2::Draw();
+		}
+		else
+		{
+			Mc1::Move(older, previous, current, alpha);
+			Mc1::Draw();
+		}
+		s_inExtraFrame = false;
+		s_backup->Restore(game);
+	}
+
+	void WaitUntil(std::chrono::system_clock::time_point time)
+	{
+		for (;;)
+		{
+			const double left = std::chrono::duration<double, std::milli>(time - std::chrono::system_clock::now()).count();
+			if (left <= 0)
+				return;
+			if (left > 2)
+				mydelay((int)left - 1);
+			else
+				std::this_thread::yield();
+		}
+	}
+
+	// no more frames than the display shows (the blit waits for its vsync), so the count per tick stays steady
+	int DisplayRefreshRate()
+	{
+		static int refreshRate = 0;
+		if (refreshRate == 0)
+		{
+			SDL_DisplayMode mode;
+			refreshRate = (SDL_GetDesktopDisplayMode(0, &mode) == 0 && mode.refresh_rate > 0) ? mode.refresh_rate : 60;
+			Logger->info("SmoothMotion: the display refreshes {} times a second", refreshRate);
+		}
+		return refreshRate;
+	}
+
+	// the count of the extra frames per tick: what fits into the tick and --smooth_fps allows (the time of
+	// a frame includes the wait for the vsync of the display); fewer at once, the speed of the game comes
+	// first, more only after a second of the same proposal, else the motion would judder
+	void PlanFrames(uint8_t maxFps, double renderTimeMS)
+	{
+		const double tickMS = 1000.0 / maxFps;
+		const int wanted = (std::max)(0, (std::min)(CommandLineParams.GetSmoothFps(), DisplayRefreshRate()) / maxFps - 1);
+		int fits = wanted;
+		if (s_frameCostMS > 0)
+			fits = (std::max)(0, (int)((tickMS - renderTimeMS) / (s_frameCostMS * 1.25)));
+		const int proposed = (std::min)(wanted, fits);
+		if (proposed < s_extraFrames)
+		{
+			s_extraFrames = proposed;
+			s_proposedTicks = 0;
+		}
+		else if (proposed == s_extraFrames)
+			s_proposedTicks = 0;
+		else if (proposed != s_proposedFrames)
+		{
+			s_proposedFrames = proposed;
+			s_proposedTicks = 1;
+		}
+		else if (++s_proposedTicks >= maxFps || s_frameCostMS == 0)
+		{
+			s_extraFrames = proposed;
+			s_proposedTicks = 0;
+		}
+	}
+
+	void CountTick(double renderTimeMS)
+	{
+		s_stats.ticks++;
+		s_stats.frames++;
+		s_stats.tickRenderMS += renderTimeMS;
+		const double seconds = std::chrono::duration<double>(std::chrono::system_clock::now() - s_stats.start).count();
+		if (seconds < 5)
+			return;
+		const int extra = s_stats.frames - s_stats.ticks;
+		Logger->info("SmoothMotion: {:.1f} ticks/s, {:.1f} frames/s, tick (logic + drawing) {:.2f} ms, extra frame {:.2f} ms,"
+			" {} extra frames per tick, ticks late: {}, without extra frames: {} ({}), {} no previous tick",
+			s_stats.ticks / seconds, s_stats.frames / seconds, s_stats.tickRenderMS / s_stats.ticks,
+			extra > 0 ? s_stats.extraFrameMS / extra : 0.0, s_extraFrames, s_stats.late, s_stats.blocked, s_stats.blockedWhy,
+			s_stats.noMotion);
+		s_stats = Stats();
+	}
+
+	// instead of the wait of LockFps; returns false when it did not wait (the caller waits)
+	bool FillTick(uint8_t maxFps)
+	{
+		if (s_inExtraFrame)
+			return true; // the blit of an extra frame: no waiting there
+		if (CommandLineParams.GetSmoothFps() <= 0)
+			return false;
+		const Game game = CurrentGame(maxFps);
+		if (game == Game::None)
+			return false;
+		CountTick(std::chrono::duration<double, std::milli>(std::chrono::system_clock::now() - m_frameStart).count());
+
+		s_current = (s_current + 1) % 3;
+		Snapshot& current = s_snapshots[s_current];
+		const Snapshot& previous = s_snapshots[(s_current + 2) % 3];
+		const Snapshot& older = s_snapshots[(s_current + 1) % 3];
+		if (const char* blocked = Blocked(game, maxFps))
+		{
+			current.valid = false; // the next tick starts the motion again
+			s_scheduled = false;
+			s_stats.blocked++;
+			s_stats.blockedWhy = blocked;
+			return false;
+		}
+		Capture(game, current);
+		const double tickMS = 1000.0 / maxFps;
+		if (!previous.valid || previous.game != current.game || previous.level != current.level
+			|| std::chrono::duration<double, std::milli>(current.time - previous.time).count() > 2.5 * tickMS)
+		{
+			s_scheduled = false;
+			s_stats.noMotion++;
+			return false;
+		}
+
+		// the ticks on a fixed schedule: a tick that starts late (the vsync of the extra frames) ends on time,
+		// so the game keeps its speed; out of the schedule by more than a tick, it starts again
+		const auto tick = std::chrono::microseconds((int64_t)(tickMS * 1000));
+		auto tickStart = m_frameStart;
+		if (s_scheduled && tickStart - s_tickDeadline < tick && s_tickDeadline - tickStart < tick)
+			tickStart = s_tickDeadline;
+		const auto tickEnd = tickStart + tick;
+		s_tickDeadline = tickEnd;
+		s_scheduled = true;
+		const double renderTimeMS = std::chrono::duration<double, std::milli>(std::chrono::system_clock::now() - tickStart).count();
+		PlanFrames(maxFps, renderTimeMS);
+
+		const int frames = s_extraFrames;
+		for (int k = 1; k <= frames; k++)
+		{
+			const auto due = tickStart + std::chrono::microseconds((int64_t)(tickMS * 1000 * k / (frames + 1)));
+			WaitUntil(due);
+			const auto begin = std::chrono::system_clock::now();
+			if (std::chrono::duration<double, std::milli>(tickEnd - begin).count() < s_frameCostMS * 1.25 + 1)
+				break; // it would not end before the next tick
+			DrawExtraFrame(game, older, previous, current, (float)k / (frames + 1));
+			const double cost = std::chrono::duration<double, std::milli>(std::chrono::system_clock::now() - begin).count();
+			s_frameCostMS = s_frameCostMS == 0 ? cost : s_frameCostMS * 0.9 + cost * 0.1;
+			s_stats.frames++;
+			s_stats.extraFrameMS += cost;
+		}
+		if (std::chrono::system_clock::now() > tickEnd + tick / 4 && s_extraFrames > 0)
+		{
+			s_extraFrames--; // the tick ends too late for the schedule to take it back: the game would slow down
+			s_stats.late++;
+		}
+		WaitUntil(tickEnd);
+		return true;
+	}
+}
+
 void LockFps(uint8_t maxFps)
 {
 	if (maxFps <= 0)
+		return;
+	if (SmoothMotion::FillTick(maxFps))
 		return;
 
 	std::chrono::duration<double, std::milli> renderTimeMS = std::chrono::system_clock::now() - m_frameStart;
