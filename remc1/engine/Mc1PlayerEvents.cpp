@@ -1016,9 +1016,9 @@ void StampCastle_279D0_279D0(Type_Mc1Entity* entity)
 
 void SetCenterMouse_59720_59C30()
 {
-	if (*videoMode_12F02E_12F01E == 1)
+	if (*videoMode_12F02E_12F01E == 1 && !lowResScaledUi)
 		SetMousePosition_59750_59C60(0x140, 0xC8);
-	else
+	else // port: also the low res UI at another resolution (lowResScaledUi), in its doubled coordinates
 		// 140h x F0h at 640x480; port: the centre of the UI's coordinates at the other resolutions, where the flight
 		// takes its straight ahead (MouseToMove_169E0)
 		SetMousePosition_59750_59C60((int16_t)(UiScreenWidth() / 2), (int16_t)(UiScreenHeight() / 2));
@@ -1033,7 +1033,8 @@ void SetMousePosition_59750_59C60(int16_t x, int16_t y)
 	if (x == -1)
 		return;
 	// the last pixel but one: 27Eh x 18Eh / 1DEh; port: of the screen at the other resolutions (the same at 640x480)
-	const bool low = (*videoMode_12F02E_12F01E & 1) != 0;
+	// (the low res UI at another resolution, lowResScaledUi: the screen in its doubled coordinates)
+	const bool low = (*videoMode_12F02E_12F01E & 1) != 0 && !lowResScaledUi;
 	if (x > 0)
 	{
 		const int16_t maxX = low ? 0x27E : (int16_t)(UiScreenWidth() - 2);
