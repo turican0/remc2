@@ -12,6 +12,9 @@ import argparse, os, random, shutil, struct, subprocess, sys, tempfile
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(TOOLS, '..', '..'))
 DBX = r'c:\prenos\dosbox-x-remc1\bin\x64\Release'
+# --dump_from / --keep_dumps (main): the raw dumps of a window of frames instead of the reference
+DUMP_FROM = 0
+KEEP_DUMPS = None
 
 # the addresses of the dumps (linear in DOSBox): the state pointer AE400 / AE3F0 holds 1F690 and the settings pointer
 # AE408 / AE3F8 583A0 in both games; render: the 3D view (2A700 / 2A740), 'ret' written there by --no_render
@@ -191,6 +194,8 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
         env['REMC1_DUMP_EVERY'] = str(every)
         env['REMC1_DUMP_HIT'] = str(frames)
         env['REMC1_DUMP_EXIT'] = '1'
+        if DUMP_FROM:
+            env['REMC1_DUMP_FROM'] = str(DUMP_FROM)
         pokes = [fix_pokes(game)]
         if not render:
             # the original without the 3D view: the HW one overwrites its tmap cache and divides by a frame of height 0
@@ -202,6 +207,16 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
         env['REMC1_POKE'] = ';'.join(pokes)
         subprocess.run([os.path.join(DBX, 'dosbox-x.exe'), '-conf', conf], cwd=DBX, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
+        if KEEP_DUMPS:
+            # the raw dumps kept (rand, entities, players, settings, maps: each file all the dumps), no reference
+            os.makedirs(KEEP_DUMPS, exist_ok=True)
+            for name in ('rand.bin', 'entities.bin', 'players.bin', 'settings.bin', 'terrain.bin', 'height.bin', 'angle.bin'):
+                if os.path.exists(os.path.join(work, name)):
+                    shutil.copyfile(os.path.join(work, name), os.path.join(KEEP_DUMPS, name))
+            entities = os.path.join(KEEP_DUMPS, 'entities.bin')
+            dumped = os.path.getsize(entities) // 0x280A0 if os.path.exists(entities) else 0
+            print('%s level %d: %d dumps kept in %s' % (game, level, dumped, KEEP_DUMPS), flush=True)
+            return dumped > 0
         reference = os.path.join(folder, 'reference.binz')
         entities = os.path.join(work, 'entities.bin')
         dumped = os.path.getsize(entities) // 0x280A0 if os.path.exists(entities) else 0
@@ -232,7 +247,11 @@ def main():
     parser.add_argument('--spells', default=None, help='the spells of the actions input, e.g. 0-15,17')
     parser.add_argument('--as_game', action='store_true', help='the level as started from the menu (MC1)')
     parser.add_argument('--slot', default=None, help='the saved game (carpdd??.gam) loaded first (without --as_game: the classic game)')
+    parser.add_argument('--dump_from', type=int, default=0, help='no dumps before this frame (with --keep_dumps)')
+    parser.add_argument('--keep_dumps', default=None, help='the raw dumps written to this folder instead of the reference')
     args = parser.parse_args()
+    global DUMP_FROM, KEEP_DUMPS
+    DUMP_FROM, KEEP_DUMPS = args.dump_from, args.keep_dumps and os.path.abspath(args.keep_dumps)
     out_root = os.path.abspath(args.out or os.path.join(ROOT, 'remc2-regression-test', 'memimages', 'regressions-' + args.game))  # DOSBox runs in its own folder
     spells = tuple(range(24))
     if args.spells:
