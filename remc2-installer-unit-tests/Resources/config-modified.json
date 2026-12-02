@@ -120,10 +120,10 @@
 						"gameResWidth: In Game resolution. If using software render keep this low",
 						"gameUiScale: Scale of the Game Mini/Map and UI '2' recommended for HD, 3 for higher. (Max 8) Will not allow spell menu to be wider than screen width",
 						"mapEntityScale: Makes the map markings bigger on top of their normal or gameUiScale size. 1 = normal, up to 4 = 4x bigger",
-						"useHighResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
-						"useFixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
-						"useFixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
-						"useExtendedFonts: If set to true, the extendedFontsFolder path must be set as well",
+						"highResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
+						"fixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
+						"fixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
+						"extendedFonts: If set to true, the extendedFontsFolder path must be set as well",
 						"sky: Turns the sky on or off. Can be changed in-game",
 						"reflections: Turns the reflections on or off. Can be changed in-game",
 						"dynamicLighting: Turns the dynamic terrain lighting on or off. Can be changed in-game",
@@ -162,10 +162,29 @@
 					"gameResHeight": 1080,
 					"gameUiScale": 2,
 					"mapEntityScale": 1,
-					"useHighResGraphics": true,
-					"useFixedMenuGraphics": true,
-					"useFixedTmaps": true,
-					"useExtendedFonts": true,
+					"uses": [
+						{
+							"name": "MagicCarpet2",
+							"highResGraphics": true,
+							"fixedMenuGraphics": true,
+							"fixedTmaps": true,
+							"extendedFonts": true
+						},
+						{
+							"name": "MagicCarpet",
+							"highResGraphics": true,
+							"fixedMenuGraphics": true,
+							"fixedTmaps": false,
+							"extendedFonts": false
+						},
+						{
+							"name": "HiddenWorlds",
+							"highResGraphics": true,
+							"fixedMenuGraphics": true,
+							"fixedTmaps": false,
+							"extendedFonts": false
+						}
+					],
 					"sky": true,
 					"reflections": true,
 					"dynamicLighting": true,

@@ -38,6 +38,16 @@ namespace remc2_installer
 		public string value { get; set; }
 	}
 
+	// the enhanced graphics a game uses: { "name": ..., "highResGraphics": ..., ... } of graphics.gameDetail.uses
+	public class GameUses
+	{
+		public string name { get; set; }
+		public bool highResGraphics { get; set; }
+		public bool fixedMenuGraphics { get; set; }
+		public bool fixedTmaps { get; set; }
+		public bool extendedFonts { get; set; }
+	}
+
 	public class Sound
 	{
 		public string[] description { get; set; }
@@ -76,10 +86,7 @@ namespace remc2_installer
 		public int gameResHeight { get; set; }
 		public int gameUiScale { get; set; }
 		public int mapEntityScale { get; set; }
-		public bool useHighResGraphics { get; set; }
-		public bool useFixedMenuGraphics { get; set; }
-		public bool useFixedTmaps { get; set; }
-		public bool useExtendedFonts { get; set; }
+		public List<GameUses> uses { get; set; }
 		public bool sky { get; set; }
 		public bool reflections { get; set; }
 		public bool dynamicLighting { get; set; }

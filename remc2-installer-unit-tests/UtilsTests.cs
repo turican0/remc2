@@ -32,6 +32,8 @@ namespace remc2_installer_unit_tests
 			Utils.SetFixedMenuGraphics(testOutputPath, testOutputPath, true);
 			Utils.SetFixedTmaps(testOutputPath, testOutputPath, true);
 			Utils.SetExtendedFonts(testOutputPath, testOutputPath, true);
+			Utils.SetMc1HighResGraphics(testOutputPath, testOutputPath, true);
+			Utils.SetMc1FixedMenuGraphics(testOutputPath, testOutputPath, true);
 
 			var actualJson = File.ReadAllText(testOutputPath).Replace("\r\n", "\n");
 

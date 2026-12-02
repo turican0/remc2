@@ -198,6 +198,16 @@ namespace remc2_installer
 									{
 										ComponentCondition = "EXTENDEDFONTS=\"yes\""
 									}),
+								new Dir(new Id("MC1HIGHRESGRAPHICS_INSTALLDIR"), @"MC1\graphics\high-res",
+									new Files(@"..\enhancedassets\MC1\graphics\high-res\*.*")
+									{
+										ComponentCondition = "MC1HIGHTEX=\"yes\""
+									}),
+								new Dir(new Id("MC1FIXEDMENUGRAPHICS_INSTALLDIR"), @"MC1\graphics\fixed\menu",
+									new Files(@"..\enhancedassets\MC1\graphics\fixed\menu\*.*")
+									{
+										ComponentCondition = "MC1FIXEDMENUGRAPHICS=\"yes\""
+									}),
 								new Dir(new Id("SPEECH_INSTALLDIR"), @"MC2\CD_Files\SPEECH",
 									new Files(@"..\enhancedassets\MC2\sound\speech\*.*")
 									{
@@ -220,10 +230,14 @@ namespace remc2_installer
 							new Property(new Id("FIXEDTMAPS_PROPERTY"), "FIXEDTMAPS", "yes"),
 							new Property(new Id("EXTENDEDFONTS_PROPERTY"), "EXTENDEDFONTS", "yes"),
 							new Property(new Id("SPEECH_PROPERTY"), "SPEECH", "yes"),
+							new Property(new Id("MC1HIGHTEX_PROPERTY"), "MC1HIGHTEX", "yes"),
+							new Property(new Id("MC1FIXEDMENUGRAPHICS_PROPERTY"), "MC1FIXEDMENUGRAPHICS", "yes"),
 							new ManagedAction(new Id("MANAGED_ACTION_1"), CustomActions.SetHighResGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
 							new ManagedAction(new Id("MANAGED_ACTION_2"), CustomActions.SetFixedMenuGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
 							new ManagedAction(new Id("MANAGED_ACTION_3"), CustomActions.SetFixedTmaps, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
-							new ManagedAction(new Id("MANAGED_ACTION_4"), CustomActions.SetExtendedFonts, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed));
+							new ManagedAction(new Id("MANAGED_ACTION_4"), CustomActions.SetExtendedFonts, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
+							new ManagedAction(new Id("MANAGED_ACTION_5"), CustomActions.SetMc1HighResGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
+							new ManagedAction(new Id("MANAGED_ACTION_6"), CustomActions.SetMc1FixedMenuGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed));
 
 #if WIN64
             project.Platform = Platform.x64;
@@ -245,6 +259,7 @@ namespace remc2_installer
                                             .Add(Dialogs.Licence)
                                             .Add(Dialogs.InstallDir)
                                             .Add<EnhancedDataDialog>()
+                                            .Add<EnhancedDataMc1Dialog>()
                                             .Add(Dialogs.Progress)
                                             .Add<GameDataMc1Dialog>()
                                             .Add<GameDataMc2Dialog>()
@@ -253,6 +268,7 @@ namespace remc2_installer
 
             project.ManagedUI.ModifyDialogs.Add(Dialogs.MaintenanceType)
                                            .Add<EnhancedDataDialog>()
+                                           .Add<EnhancedDataMc1Dialog>()
                                            .Add(Dialogs.Progress)
 										   .Add<GameDataMc1Dialog>()
 										   .Add<GameDataMc2Dialog>()

@@ -1,5 +1,7 @@
 using Newtonsoft.Json;
 using remc2_installer;
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -80,6 +82,52 @@ public static class Utils
 		return keepBaseDir;
 	}
 
+	// the uses of a game ("name" of graphics.gameDetail.uses), added when the config has none
+	private static GameUses GameUsesOf(GameDetail gameDetail, string name)
+	{
+		if (gameDetail.uses == null)
+			gameDetail.uses = new List<GameUses>();
+		var uses = gameDetail.uses.Find(u => u.name == name);
+		if (uses == null)
+		{
+			uses = new GameUses { name = name };
+			gameDetail.uses.Add(uses);
+		}
+		return uses;
+	}
+
+	// the uses of Magic Carpet 2, whose graphics the MC2 options install
+	private static GameUses MagicCarpet2Uses(GameDetail gameDetail)
+	{
+		return GameUsesOf(gameDetail, "MagicCarpet2");
+	}
+
+	// changes the uses of Magic Carpet 1 and Hidden Worlds (they share the MC1 graphics) in the active settings
+	private static bool SetMc1Uses(string inputFile, string outputFilePath, Action<GameUses> set)
+	{
+		var json = File.ReadAllText(inputFile);
+		if (json == null)
+			return false;
+		var config = JsonConvert.DeserializeObject<Config>(json);
+		var setting = config.settings.FirstOrDefault(s => s.isActive);
+		if (setting == null)
+			return false;
+		set(GameUsesOf(setting.graphics.gameDetail, "MagicCarpet"));
+		set(GameUsesOf(setting.graphics.gameDetail, "HiddenWorlds"));
+		File.WriteAllText(outputFilePath, SerializeObject<Config>(config));
+		return true;
+	}
+
+	public static bool SetMc1HighResGraphics(string inputFile, string outputFilePath, bool useHighResGraphics)
+	{
+		return SetMc1Uses(inputFile, outputFilePath, uses => uses.highResGraphics = useHighResGraphics);
+	}
+
+	public static bool SetMc1FixedMenuGraphics(string inputFile, string outputFilePath, bool useFixedMenuGraphics)
+	{
+		return SetMc1Uses(inputFile, outputFilePath, uses => uses.fixedMenuGraphics = useFixedMenuGraphics);
+	}
+
 	public static bool SetHighResGraphics(string inputFile, string outputFilePath, bool useHighResGraphics)
 	{
 		var json = File.ReadAllText(inputFile);
@@ -93,7 +141,7 @@ public static class Utils
 			{
 				if (setting.isActive)
 				{
-					setting.graphics.gameDetail.useHighResGraphics = useHighResGraphics;
+					MagicCarpet2Uses(setting.graphics.gameDetail).highResGraphics = useHighResGraphics;
 					updated = true;
 					break;
 				}
@@ -122,7 +170,7 @@ public static class Utils
 			{
 				if (setting.isActive)
 				{
-					setting.graphics.gameDetail.useFixedMenuGraphics = useFixedMenuGraphics;
+					MagicCarpet2Uses(setting.graphics.gameDetail).fixedMenuGraphics = useFixedMenuGraphics;
 					updated = true;
 					break;
 				}
@@ -151,7 +199,7 @@ public static class Utils
 			{
 				if (setting.isActive)
 				{
-					setting.graphics.gameDetail.useFixedTmaps = useFixedTmaps;
+					MagicCarpet2Uses(setting.graphics.gameDetail).fixedTmaps = useFixedTmaps;
 					updated = true;
 					break;
 				}
@@ -180,7 +228,7 @@ public static class Utils
 			{
 				if (setting.isActive)
 				{
-					setting.graphics.gameDetail.useExtendedFonts = useExtendedFonts;
+					MagicCarpet2Uses(setting.graphics.gameDetail).extendedFonts = useExtendedFonts;
 					updated = true;
 					break;
 				}
