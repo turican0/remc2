@@ -15,6 +15,8 @@ import os, subprocess, sys
 # with the fixes of mkregression.py fix_pokes. --resume <play.rec> <frames>: the level (loaded by the player) replayed
 # by the first <frames> of the recording without the 3D view, then the player has the input in the same level (the 3D
 # view back) and records the rest; <out> = the replayed part + the rest (kept as <out>_part1.rec, <out>_part2.rec).
+# --show <frame> (with play): the recording replayed fast, muted and without the 3D view up to the frame, then as
+# played (watching a spot of the recording).
 SCR = os.path.dirname(os.path.abspath(__file__))
 DBX = r"c:\prenos\dosbox-x-remc1\bin\x64\Release"
 # at the call of 34B40 (340D9) the start of -custom patched: jnz 34113 -> nop nop (InitMenu 4A980 called), jmp 3411A ->
@@ -43,6 +45,10 @@ if "--resume" in args:
     at = args.index("--resume")
     resume = (os.path.abspath(args[at + 1]), int(args[at + 2]))
     del args[at:at + 3]
+show = None
+if "--show" in args:
+    show = int(args[args.index("--show") + 1])
+    del args[args.index("--show"):args.index("--show") + 2]
 level, out = args[0], os.path.abspath(args[1])
 final = out
 if resume:
@@ -67,6 +73,10 @@ if scale:
     open(conf, "w").write(text + "\n")
 env = dict(os.environ)
 env[mode] = "20D9D0,26C400,7413,A,%s" % out
+if show is not None:
+    env["REMC1_PLAY_NORENDER"] = "1FB700"
+    env["REMC1_PLAY_FAST"] = "1"
+    env["REMC1_PLAY_SHOW"] = str(show)
 if replay:
     env["REMC1_PLAY"] = "20D9D0,26C400,7413,A,%s" % replay
     if not render:
