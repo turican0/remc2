@@ -174,7 +174,7 @@ class CommandLineParser {
         std::string m_config_file_path;
         uint16_t m_set_level;
 		uint32_t m_max_regressions_steps;
-		int m_smooth_fps; // --smooth_fps: frames per second drawn in the game, the ticks stay at maxGameFps (0 = off)
+		int m_smooth_fps; // --smooth_fps: frames per second drawn in the game, the ticks stay at maxGameFps (0 = off, -1 = the display refresh rate)
         std::string m_custom_level_path;
 		std::string m_log_level_str;
 		std::string m_record_file;

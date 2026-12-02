@@ -309,8 +309,10 @@ void CommandLineParser::InterpretParams() {
 			}
 		}
 		else if (param == "--smooth_fps") {
-			std::string fpsStr = (p + 1 != params.cend()) ? *(++p) : "0";
-			m_smooth_fps = std::max(0, std::atoi(fpsStr.c_str()));
+			// the number only when the next parameter is one, else -1: the refresh rate of the display
+			m_smooth_fps = -1;
+			if (p + 1 != params.cend() && !(p + 1)->empty() && (p + 1)->find_first_not_of("0123456789") == std::string::npos)
+				m_smooth_fps = std::atoi((++p)->c_str());
 		}
 		else if (param == "--custom_level") {
 			m_custom_level_path = *(++p);

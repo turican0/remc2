@@ -2106,9 +2106,18 @@ namespace SmoothMotion
 	};
 	Backup* s_backup = nullptr;
 
+	int DisplayRefreshRate();
+
+	// --smooth_fps: its number, without it (-1) the refresh rate of the display
+	int SmoothFps()
+	{
+		const int fps = CommandLineParams.GetSmoothFps();
+		return fps < 0 ? DisplayRefreshRate() : fps;
+	}
+
 	const char* Blocked(Game game, uint8_t maxFps)
 	{
-		if (CommandLineParams.GetSmoothFps() <= maxFps)
+		if (SmoothFps() <= maxFps)
 			return "--smooth_fps not above maxGameFps";
 		return game == Game::MC2 ? Mc2::Blocked() : Mc1::Blocked();
 	}
@@ -2239,7 +2248,7 @@ namespace SmoothMotion
 	{
 		if (s_inFrame)
 			return true; // the blit of a frame in between: no waiting there
-		if (CommandLineParams.GetSmoothFps() <= 0)
+		if (CommandLineParams.GetSmoothFps() == 0)
 			return false;
 		VGA_HoldFrame = HoldFrame;
 		const Game game = CurrentGame(maxFps);
@@ -2286,7 +2295,7 @@ namespace SmoothMotion
 		// allows, not a fixed count: each shows the world at the time it gets on the screen (alpha by the time from
 		// the start of the tick, the picture is a tick behind), so an uneven count per tick (2 and 3 at 60 Hz and
 		// 24 ticks) still moves evenly. The frame at the end of the tick is the one the game drew, held back.
-		const double intervalMS = 1000.0 / (std::min)(CommandLineParams.GetSmoothFps(), DisplayRefreshRate());
+		const double intervalMS = 1000.0 / (std::min)(SmoothFps(), DisplayRefreshRate());
 		const auto minInterval = std::chrono::microseconds((int64_t)(intervalMS * 900)); // a bit less: the vsync paces them
 		for (;;)
 		{
