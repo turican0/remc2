@@ -117,13 +117,13 @@ static bool levelScreen = false;
 
 bool Mc1LowResScaledUiResolution()
 {
-	// not in the regression tests: they compare with the original, whose levels run at 320x200 (as MC2 UseLowResScaledUi)
-	return CommandLineParams.ModeRegressionsTestType() == -1 && !IsDefaultResolution(gameResWidth, gameResHeight);
+	return CommandLineParams.ModeRegressionsTestType() == -1 && !IsDefaultResolution(gameResWidth, gameResHeight)
+		&& gameResWidth < 640;
 }
 
 bool Mc1LowResOnlyResolution()
 {
-	return Mc1LowResScaledUiResolution() && gameResWidth < 640;
+	return Mc1LowResScaledUiResolution();
 }
 
 void Mc1UpdateLowResScaledUi()

@@ -17,8 +17,8 @@ void FreeCursorBuffers();
 bool UsesGameResolutionScreen();
 void SetGameVideoMode320x200AndPalette(uint8_t* palette);
 void SetGameVideoMode640AndPalette(uint8_t* palette);
-bool Mc1LowResScaledUiResolution(); // the game resolution isn't 320x200 / 640x480 (not in the regression tests)
-bool Mc1LowResOnlyResolution();     // ... and is narrower than 640
+bool Mc1LowResScaledUiResolution(); // the game resolution isn't 320x200 / 640x480 and is narrower than 640 (as MC2; not in the regression tests)
+bool Mc1LowResOnlyResolution();     // the same: no high res UI to change to
 void Mc1UpdateLowResScaledUi();     // lowResScaledUi for the mode, in a level (after the mode toggled)
 void Mc1BeginLevelScreen();         // before the level: lowResScaledUi in the 320x200 mode at such a resolution
 void Mc1EndLevelScreen();           // after the level: back to 320x200 for the menus
