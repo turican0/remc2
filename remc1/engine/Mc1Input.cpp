@@ -295,7 +295,7 @@ void MouseToMove_169E0_169E0()
 		moveX = joystickYaw * 0x7F / 0x7FFF;
 		moveY = -joystickPitch * 0x7F / 0x7FFF;
 	}
-	else if (*videoMode_12F02E_12F01E == 1)
+	else if (*videoMode_12F02E_12F01E == 1 && !lowResScaledUi) // port: else the centre of the screen (in the UI's coordinates)
 	{
 		moveX = (mousePos_9AD90_9AD90->x * 0x80 - 0xA000) / 0x140;
 		moveY = -(mousePos_9AD90_9AD90->y * 0x80 - 0x6400) / 0xC8;

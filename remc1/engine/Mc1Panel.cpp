@@ -45,11 +45,24 @@ static bool LowRes()
 	return (*videoMode_12F02E_12F01E & 1) != 0;
 }
 
-// port: the layout and scale of the MC2 UI (GameUI.cpp), only in the 640 UI: the low res UI (320x200) stays the
-// original, as its bitmaps are not scaled
+// port: the low res UI at another game resolution (MC2 lowResScaledUi): laid out to the screen in its doubled
+// coordinates, not scaled
+static bool LowResScaled()
+{
+	return LowRes() && lowResScaledUi;
+}
+
+// port: the layout and scale of the MC2 UI (GameUI.cpp), in the 640 UI and the low res UI at another game resolution:
+// the low res UI at 320x200 stays the original. The low res UI's bitmaps are not scaled (Mc1UiScale 1)
 static bool LaidOutUi()
 {
-	return !LowRes() && UseInGameUiLayout();
+	return (!LowRes() || LowResScaled()) && UseInGameUiLayout();
+}
+
+// a margin of the config (screen pixels) in the UI's coordinates: doubled in the low res UI (MC2 UiMargin)
+static int UiMargin(int pixels)
+{
+	return LowRes() ? 2 * pixels : pixels;
 }
 
 uint8_t Mc1UiScale()
@@ -73,13 +86,13 @@ int Mc1GetTopBarWidth(uint8_t scale)
 
 void Mc1GetTopBarPosition(int16_t* posX, int16_t* posY)
 {
-	// MC2 GetTopBarPosition with the MC1 top bar (its margin as is: only the 640 UI is laid out)
+	// MC2 GetTopBarPosition with the MC1 top bar (the margin doubled in the low res UI)
 	*posX = 0;
 	*posY = 0;
 	if (LaidOutUi())
 	{
 		*posX = (int16_t)GetUiElementPosX(topBarLayout, Mc1GetTopBarWidth(Mc1UiScale()));
-		*posY = (int16_t)(std::clamp)(topBarLayout.marginY, 0, UiScreenHeight());   // down from the top
+		*posY = (int16_t)(std::clamp)(UiMargin(topBarLayout.marginY), 0, UiScreenHeight());   // down from the top
 	}
 }
 
@@ -95,7 +108,7 @@ void Mc1SpellIconsPosition(int16_t* leftPosX, int16_t* rightPosX, int16_t* posY)
 	const int32_t posX = GetUiElementPosX(spellIconsLayout, 132 * scale);
 	*leftPosX = (int16_t)(posX + 2 * scale);
 	*rightPosX = (int16_t)(posX + 66 * scale);
-	*posY = (int16_t)(2 * scale + (std::clamp)(spellIconsLayout.marginY, 0, UiScreenHeight()));
+	*posY = (int16_t)(2 * scale + (std::clamp)(UiMargin(spellIconsLayout.marginY), 0, UiScreenHeight()));
 }
 
 // the spells table: 4 x 6 cells of 40h and the height of the cell sprite (3)
@@ -113,6 +126,14 @@ void Mc1SpellTablePosition(int16_t* posX, int16_t* posY, uint8_t scale)
 {
 	*posX = 0x180;
 	*posY = 0xA2;
+	if (LowResScaled())
+	{
+		// port: the low res UI at another game resolution: against the right edge and as far up from the bottom as the
+		// original A2h of its 640x400 (doubled) coordinates
+		*posX = (int16_t)(std::max)(UiScreenWidth() - Mc1SpellTableWidth(scale), 0);
+		*posY = (int16_t)(std::max)(UiScreenHeight() - (0x190 - 0xA2), 0);
+		return;
+	}
 	if (LowRes())
 		return;
 	// port: against the right edge of the screen and as far up from the bottom as the original C2h at 640x480 (scaled),
@@ -132,15 +153,15 @@ void Mc1MapSize(int32_t* width, int32_t* height, uint8_t scale)
 }
 
 // the edges the UI is clipped to: 640x400 (the low res UI's doubled coordinates) or 640x480 in the original, the
-// screen at the other resolutions
+// screen at the other resolutions (doubled in the low res UI there)
 static int32_t UiWidth()
 {
-	return LowRes() ? 0x280 : UiScreenWidth();
+	return (LowRes() && !LowResScaled()) ? 0x280 : UiScreenWidth();
 }
 
 static int32_t UiHeight()
 {
-	return LowRes() ? 0x190 : UiScreenHeight();
+	return (LowRes() && !LowResScaled()) ? 0x190 : UiScreenHeight();
 }
 
 static void DrawSprite(int32_t x, int32_t y, const bitmap_pos_struct_t& sprite, uint8_t scale = 1)
@@ -269,7 +290,7 @@ static void PutPixel(int32_t x, int32_t y, uint8_t color)
 	const uint32_t pitch = *screenWidth_12EFF0_12EFE0;
 	if (LowRes())
 	{
-		if ((uint16_t)x >= 0x280 || (uint16_t)y >= 0x190)
+		if ((uint16_t)x >= UiWidth() || (uint16_t)y >= UiHeight()) // 640x400, the doubled screen with lowResScaledUi
 			return;
 		(*workScreen_12EFF4_12EFE4)[pitch * ((uint16_t)y >> 1) + ((uint16_t)x >> 1)] = color;
 	}
@@ -524,7 +545,7 @@ void DrawSpellCell_24230_24230(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 // 24D20 / 24DA0 (61740 / 61810): the frame of the rectangle within 640x400 or 640x480 by four lines
 static void FrameRect(int32_t x, int32_t y, int32_t width, int32_t height, uint16_t color, bool low)
 {
-	if (width < 2 || height < 2 || x < 0 || x + width >= UiWidth() || y < 0 || y + height >= (low ? 0x190 : UiHeight()))
+	if (width < 2 || height < 2 || x < 0 || x + width >= UiWidth() || y < 0 || y + height >= ((low && !LowResScaled()) ? 0x190 : UiHeight()))
 		return;
 	auto line = low ? DrawLine320_6B260_6B770 : DrawLine640_6B378_6B888;
 	width--;

@@ -187,6 +187,19 @@ void Mc1HwAlphaAfterBlit()
 	hwWorldDrawn = false;
 }
 
+void Mc1HwEndLevel()
+{
+	// port: MC2 deletes its renderer after the level (~GameRenderHW disposes the polygons), MC1 keeps it: without this
+	// the GPU goes on drawing the last view of the level behind the screens after it (the results, the menus), mapped
+	// from the level's screen to theirs (the low res UI at another resolution: around the 320x200 screen)
+	if (!pdwScreenAlphaBuffer)
+		return;
+	memset(pdwScreenAlphaBuffer, ALPHA_VISIBLE, GAME_RES_MAX_WIDTH * GAME_RES_MAX_HEIGHT);
+	hwWorldDrawn = false;
+	hwView[0] = hwView[1] = 0xFFFF; // sent again by the next level
+	EventDispatcher::I->DispatchEvent<ResourceType, RenderViews*>(EventType::E_RESOURCE_CHANGE, ResourceType::POLYGONS_DISPOSED, nullptr);
+}
+
 void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int16_t posZ, int16_t pitch, int16_t roll, int16_t fov)
 {
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
