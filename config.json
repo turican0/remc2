@@ -108,10 +108,11 @@
 						"gameResWidth: In Game resolution. If using software render keep this low",
 						"gameUiScale: Scale of the Game Mini/Map and UI '2' recommended for HD, 3 for higher. (Max 8) Will not allow spell menu to be wider than screen width",
 						"mapEntityScale: Makes the map markings bigger on top of their normal or gameUiScale size. 1 = normal, up to 4 = 4x bigger",
-						"useHighResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
-						"useFixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
-						"useFixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
-						"useExtendedFonts: If set to true, the extendedFontsFolder path must be set as well",
+						"uses: the enhanced graphics each game (name) uses. Magic Carpet 1 / Hidden Worlds only have highResGraphics and fixedMenuGraphics",
+						"highResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
+						"fixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
+						"fixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
+						"extendedFonts: If set to true, the extendedFontsFolder path must be set as well",
 						"sky: Turns the sky on or off. Can be changed in-game",
 						"reflections: Turns the reflections on or off. Can be changed in-game",
 						"dynamicLighting: Turns the dynamic terrain lighting on or off. Can be changed in-game",
@@ -127,13 +128,15 @@
 						{
 							"name": "MagicCarpet",
 							"path": [
-								{ "key": "highResGraphicsFolder", "value": "MC1/graphics/high-res" }
+								{ "key": "highResGraphicsFolder", "value": "MC1/graphics/high-res" },
+								{ "key": "fixedMenuGraphicsFolder", "value": "MC1/graphics/fixed/menu" }
 							]
 						},
 						{
 							"name": "HiddenWorlds",
 							"path": [
-								{ "key": "highResGraphicsFolder", "value": "MC1/graphics/high-res" }
+								{ "key": "highResGraphicsFolder", "value": "MC1/graphics/high-res" },
+								{ "key": "fixedMenuGraphicsFolder", "value": "MC1/graphics/fixed/menu" }
 							]
 						},
 						{
@@ -150,10 +153,29 @@
 					"gameResHeight": 1080,
 					"gameUiScale": 2,
 					"mapEntityScale": 1,
-					"useHighResGraphics": false,
-					"useFixedMenuGraphics": false,
-					"useFixedTmaps": true,
-					"useExtendedFonts": true,
+					"uses": [
+						{
+							"name": "MagicCarpet",
+							"highResGraphics": false,
+							"fixedMenuGraphics": false,
+							"fixedTmaps": true,
+							"extendedFonts": true
+						},
+						{
+							"name": "HiddenWorlds",
+							"highResGraphics": false,
+							"fixedMenuGraphics": false,
+							"fixedTmaps": true,
+							"extendedFonts": true
+						},
+						{
+							"name": "MagicCarpet2",
+							"highResGraphics": false,
+							"fixedMenuGraphics": false,
+							"fixedTmaps": true,
+							"extendedFonts": true
+						}
+					],
 					"sky": true,
 					"reflections": true,
 					"dynamicLighting": true,

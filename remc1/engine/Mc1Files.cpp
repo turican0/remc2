@@ -15,6 +15,12 @@
 #include "../../remc2/engine/engine_support.h"
 #include "../../remc2/engine/CommandLineParser.h"
 #include "../../remc2/engine/read_config.h"
+#include "../../remc2/engine/Level.h"
+
+#if defined(__linux__) || defined(__APPLE__)
+#include <strings.h>
+#define _stricmp strcasecmp
+#endif
 
 std::string mc1DataPath;
 std::string mc1InstallPath;
@@ -142,23 +148,125 @@ std::string Mc1DataFilePath(const char* path)
 
 std::string mc1HighResPath;
 
-void InitMc1HighRes()
+// a folder of the config (relative to the exe, or absolute) as a path; empty when it is not there
+static std::string ResolveMc1Folder(const std::string& folder)
 {
-	mc1HighResPath.clear();
-	// as MC2 (sub_main): -disable_graphics_enhance switches them off; the regression tests run without
-	if (!useHighResGraphics || CommandLineParams.DoDisableGraphicsEnhance() || PackedGameData())
-		return;
-	const std::string& folder = mc1Variant == MC1_VARIANT_HW ? hiddenWorldsHighResGraphicsFolder : magicCarpetHighResGraphicsFolder;
 	std::string path = folder.empty() ? std::string() : GetSubDirectoryPath(folder.c_str());
 	if (path.empty() && std::filesystem::path(folder).is_absolute())
 		path = folder;
 	if (path.empty() || !std::filesystem::is_directory(path))
+		return std::string();
+	return path;
+}
+
+void InitMc1HighRes()
+{
+	mc1HighResPath.clear();
+	// as MC2 (sub_main): -disable_graphics_enhance switches them off; the regression tests run without
+	if (!(mc1Variant == MC1_VARIANT_HW ? hiddenWorldsUses : magicCarpetUses).m_HighResGraphics || CommandLineParams.DoDisableGraphicsEnhance() || PackedGameData())
+		return;
+	const std::string& folder = mc1Variant == MC1_VARIANT_HW ? hiddenWorldsHighResGraphicsFolder : magicCarpetHighResGraphicsFolder;
+	const std::string path = ResolveMc1Folder(folder);
+	if (path.empty())
 	{
 		Logger->info("MC1 high-res graphics: folder {} not found, the original graphics", folder);
 		return;
 	}
 	mc1HighResPath = path;
 	Logger->info("MC1 high-res graphics: {}", mc1HighResPath);
+}
+
+void LoadMc1FixedMenuGraphics()
+{
+	// as MC2 (Level.cpp LoadFixedMenuGraphics): only the 640x480 sprites, off with -disable_graphics_enhance and in the
+	// regression tests
+	if (!(mc1Variant == MC1_VARIANT_HW ? hiddenWorldsUses : magicCarpetUses).m_FixedMenuGraphics || CommandLineParams.DoDisableGraphicsEnhance() || PackedGameData())
+		return;
+	if (!spritesData_AE444_AE434 || !spritesTab_AE42C_AE41C || !spritesTabEnd_AE434_AE424)
+		return;
+	const std::string& folder = mc1Variant == MC1_VARIANT_HW ? hiddenWorldsFixedMenuGraphicsFolder : magicCarpetFixedMenuGraphicsFolder;
+	const std::string dir = ResolveMc1Folder(folder);
+	if (dir.empty())
+	{
+		Logger->info("MC1 fixed menu graphics: folder {} not found, the original sprites", folder);
+		return;
+	}
+
+	// the palette of the sprites, read again: palette_AE428_AE418 may hold another one (e.g. the title's) by now
+	const std::string palettePath = Mc1DataFilePath(Mc1HighResName("data/pal0-0.dat", "data/pal1-0.dat"));
+	const int paletteFileSize = DataFileIO::GetFileUnpackSize_AB9E1(palettePath.c_str());
+	if (paletteFileSize < 0x300)
+	{
+		Logger->warn("MC1 fixed menu graphics: palette {} not read, the original sprites", palettePath);
+		return;
+	}
+	std::vector<uint8_t> palette(paletteFileSize);
+	uint8_t* paletteData = palette.data();
+	if (DataFileIO::ReadFileAndDecompress(palettePath.c_str(), &paletteData) < 0x300)
+	{
+		Logger->warn("MC1 fixed menu graphics: palette {} not read, the original sprites", palettePath);
+		return;
+	}
+
+	// the PNGs <HSPR0-0 | HSPR1-0>.DAT_<sprite>.png (enhancedassets/MC1/graphics/scripts/fix_ui.py)
+	bitmap_pos_struct2_t* tab = (bitmap_pos_struct2_t*)spritesTab_AE42C_AE41C;
+	const int spriteCount = (int)((bitmap_pos_struct2_t*)spritesTabEnd_AE434_AE424 - tab);
+	const std::string prefix = Mc1HighResName("HSPR0-0.DAT_", "HSPR1-0.DAT_");
+	struct Patch
+	{
+		int sprite;
+		std::vector<uint8_t> rle;
+		uint8_t width, height;
+	};
+	std::vector<Patch> patches;
+	size_t extra = 0;
+	std::error_code error;
+	for (const auto& file : std::filesystem::directory_iterator(dir, error))
+	{
+		const std::string name = file.path().filename().string();
+		if (name.size() <= prefix.size() + 4 || _strnicmp(name.c_str(), prefix.c_str(), prefix.size())
+			|| _stricmp(name.c_str() + name.size() - 4, ".png"))
+			continue;
+		const std::string number = name.substr(prefix.size(), name.size() - prefix.size() - 4);
+		char* end = nullptr;
+		const long sprite = strtol(number.c_str(), &end, 10);
+		if (number.empty() || *end || sprite < 0 || sprite >= spriteCount)
+		{
+			Logger->warn("MC1 fixed menu graphics: {} is not a sprite of the {} sprites, skipped", name, spriteCount);
+			continue;
+		}
+		Patch patch{ (int)sprite };
+		if (!EncodeFixedMenuSprite(file.path().string().c_str(), (const TColor*)palette.data(), 256, patch.rle, patch.width, patch.height))
+			continue;
+		extra += patch.rle.size();
+		patches.push_back(std::move(patch));
+	}
+	if (patches.empty())
+		return;
+
+	// the new sprites after the data of the file, in a bigger block; the entry of the file frees it
+	Type_Mc1FileEntry& dataEntry = screenFilesHires_99898_99898[2];
+	const size_t used = dataEntry.size_0x24;
+	uint8_t* data = (uint8_t*)Malloc_42540_42880((uint32_t)(used + extra));
+	if (!data)
+	{
+		Logger->error("MC1 fixed menu graphics: no memory for {} bytes, the original sprites", used + extra);
+		return;
+	}
+	memcpy(data, spritesData_AE444_AE434, used);
+	Free_426E0_42A20(spritesData_AE444_AE434);
+	spritesData_AE444_AE434 = data;
+	size_t offset = used;
+	for (const Patch& patch : patches)
+	{
+		memcpy(data + offset, patch.rle.data(), patch.rle.size());
+		tab[patch.sprite].data_0 = (uint32_t)offset;
+		tab[patch.sprite].width_4 = patch.width;
+		tab[patch.sprite].height_5 = patch.height;
+		offset += patch.rle.size();
+	}
+	dataEntry.size_0x24 = (uint32_t)offset;
+	Logger->info("MC1 fixed menu graphics: {} sprite(s) from {}", patches.size(), dir);
 }
 
 std::vector<uint8_t> ReadMc1HighResFile(const std::string& name, size_t size)

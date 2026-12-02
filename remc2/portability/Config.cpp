@@ -364,10 +364,7 @@ Config::Settings::GameDetail Config::GetGameDetail(const json& graphics)
 		gameDetailValues.m_GameResHeight = ReadIntValue(gameDetail, "gameResHeight");
 		gameDetailValues.m_GameUiScale = ReadIntValue(gameDetail, "gameUiScale");
 		gameDetailValues.m_MapEntityScale = std::clamp(gameDetail.contains("mapEntityScale") ? ReadIntValue(gameDetail, "mapEntityScale") : 1, 1, 4);
-		gameDetailValues.m_UseHighResGraphics = ReadBoolValue(gameDetail, "useHighResGraphics");
-		gameDetailValues.m_UseFixedMenuGraphics = ReadBoolValue(gameDetail, "useFixedMenuGraphics");
-		gameDetailValues.m_UseFixedTmaps = ReadBoolValue(gameDetail, "useFixedTmaps");
-		gameDetailValues.m_UseExtendedFonts = ReadBoolValue(gameDetail, "useExtendedFonts");
+		gameDetailValues.m_Uses = GetUses(gameDetail);
 		gameDetailValues.m_Sky = ReadBoolValue(gameDetail, "sky");
 		gameDetailValues.m_Reflections = ReadBoolValue(gameDetail, "reflections");
 		gameDetailValues.m_DynamicLighting = ReadBoolValue(gameDetail, "dynamicLighting");
@@ -555,6 +552,60 @@ void Config::Settings::Paths::Set(const std::string& name, const std::string& ke
 	entry->m_Path.push_back({ key, value });
 }
 
+Config::Settings::Uses Config::Settings::UsesList::Get(const std::string& name) const
+{
+	for (const auto& entry : m_Entries)
+		if (entry.m_Name == name)
+			return entry.m_Uses;
+	return Uses();
+}
+
+void Config::Settings::UsesList::Set(const std::string& name, const Uses& uses)
+{
+	for (auto& entry : m_Entries)
+		if (entry.m_Name == name)
+		{
+			entry.m_Uses = uses;
+			return;
+		}
+	m_Entries.push_back({ name, uses });
+}
+
+// "uses": [ { "name": "<game>", "highResGraphics": <bool>, "fixedMenuGraphics": <bool>, "fixedTmaps": <bool>,
+// "extendedFonts": <bool> }, ... ]. Older configs had one useHighResGraphics, useFixedMenuGraphics, useFixedTmaps and
+// useExtendedFonts for every game: those for each of the games then.
+Config::Settings::UsesList Config::GetUses(const json& gameDetail)
+{
+	Config::Settings::UsesList usesValues;
+	if (gameDetail.contains("uses") && gameDetail["uses"].is_array())
+	{
+		for (const auto& entry : gameDetail["uses"])
+		{
+			if (!entry.is_object())
+				continue;
+			const std::string name = ReadStringValue(entry, "name");
+			if (name.empty())
+				continue;
+			Settings::Uses uses;
+			uses.m_HighResGraphics = ReadBoolValue(entry, "highResGraphics");
+			uses.m_FixedMenuGraphics = ReadBoolValue(entry, "fixedMenuGraphics");
+			uses.m_FixedTmaps = ReadBoolValue(entry, "fixedTmaps");
+			uses.m_ExtendedFonts = ReadBoolValue(entry, "extendedFonts");
+			usesValues.Set(name, uses);
+		}
+		return usesValues;
+	}
+
+	Settings::Uses uses;
+	uses.m_HighResGraphics = ReadBoolValue(gameDetail, "useHighResGraphics");
+	uses.m_FixedMenuGraphics = ReadBoolValue(gameDetail, "useFixedMenuGraphics");
+	uses.m_FixedTmaps = ReadBoolValue(gameDetail, "useFixedTmaps");
+	uses.m_ExtendedFonts = ReadBoolValue(gameDetail, "useExtendedFonts");
+	for (const char* name : { Settings::GameName::MagicCarpet, Settings::GameName::HiddenWorlds, Settings::GameName::MagicCarpet2 })
+		usesValues.Set(name, uses);
+	return usesValues;
+}
+
 // "paths": [ { "name": "<game>", "path": [ { "key": "<key>", "value": "<value>" }, ... ] }, ... ]
 Config::Settings::Paths Config::GetPaths(const json& parent)
 {
@@ -690,6 +741,22 @@ void Config::SetPaths(json& parent, const Config::Settings::Paths& paths)
 	parent["paths"] = entries;
 }
 
+void Config::SetUses(json& gameDetail, const Config::Settings::UsesList& uses)
+{
+	json entries = json::array();
+	for (const auto& namedUses : uses.m_Entries)
+	{
+		json entry = json::object();
+		entry["name"] = namedUses.m_Name;
+		entry["highResGraphics"] = namedUses.m_Uses.m_HighResGraphics;
+		entry["fixedMenuGraphics"] = namedUses.m_Uses.m_FixedMenuGraphics;
+		entry["fixedTmaps"] = namedUses.m_Uses.m_FixedTmaps;
+		entry["extendedFonts"] = namedUses.m_Uses.m_ExtendedFonts;
+		entries.push_back(entry);
+	}
+	gameDetail["uses"] = entries;
+}
+
 void Config::SaveMultiplayerToDoc(Config::Settings::Multiplayer multiplayerSettings)
 {
 	auto& settingsEntry = GetOrCreateActiveSettingsEntry();
@@ -749,10 +816,10 @@ void Config::SaveGameDetailToDoc(Config::Settings::GameDetail gameDetail)
 	SetInt(gd, "gameResHeight", gameDetail.m_GameResHeight);
 	SetInt(gd, "gameUiScale", gameDetail.m_GameUiScale);
 	SetInt(gd, "mapEntityScale", gameDetail.m_MapEntityScale);
-	SetBool(gd, "useHighResGraphics", gameDetail.m_UseHighResGraphics);
-	SetBool(gd, "useFixedMenuGraphics", gameDetail.m_UseFixedMenuGraphics);
-	SetBool(gd, "useFixedTmaps", gameDetail.m_UseFixedTmaps);
-	SetBool(gd, "useExtendedFonts", gameDetail.m_UseExtendedFonts);
+	SetUses(gd, gameDetail.m_Uses);
+	// the one setting for every game of older configs, now in the uses
+	for (const char* key : { "useHighResGraphics", "useFixedMenuGraphics", "useFixedTmaps", "useExtendedFonts" })
+		gd.erase(key);
 	SetBool(gd, "sky", gameDetail.m_Sky);
 	SetBool(gd, "reflections", gameDetail.m_Reflections);
 	SetBool(gd, "dynamicLighting", gameDetail.m_DynamicLighting);

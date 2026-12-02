@@ -89,6 +89,32 @@ public:
 			bool Has(const std::string& name, const std::string& key) const;
 		};
 
+		// which enhanced graphics a game uses: { "name": ..., "highResGraphics": ..., "fixedMenuGraphics": ..., ... }
+		struct Uses
+		{
+			bool m_HighResGraphics = false;
+			bool m_FixedMenuGraphics = false;
+			bool m_FixedTmaps = false;
+			bool m_ExtendedFonts = false;
+		};
+
+		struct NamedUses
+		{
+			std::string m_Name;
+			Uses m_Uses;
+		};
+
+		// the "uses" section of graphics.gameDetail: one entry per game
+		struct UsesList
+		{
+			std::vector<NamedUses> m_Entries;
+
+			// the uses of the game, all off if it has none
+			Uses Get(const std::string& name) const;
+			// sets the uses of the game (adds the game when it is not there yet)
+			void Set(const std::string& name, const Uses& uses);
+		};
+
 		struct Multiplayer
 		{
 			int m_ServerPort = 3030;
@@ -119,10 +145,7 @@ public:
 			int m_GameResHeight = 480;
 			int m_GameUiScale = 1;
 			int m_MapEntityScale = 1;
-			bool m_UseHighResGraphics = false;
-			bool m_UseFixedMenuGraphics = false;
-			bool m_UseFixedTmaps = false;
-			bool m_UseExtendedFonts = false;
+			UsesList m_Uses; // the enhanced graphics each game uses
 			bool m_Sky = true;
 			bool m_Reflections = true;
 			bool m_DynamicLighting = true;
@@ -316,6 +339,7 @@ public:
 	Settings::UiElement GetUiElement(const json& inGameUi, const char* name, const Settings::UiElement& defaults);
 	Settings::Sound GetSound(const json& settings);
 	Settings::Paths GetPaths(const json& parent);
+	Settings::UsesList GetUses(const json& gameDetail);
 	Settings::Paths GetSettingsPaths(const json& settings);
 	void ReadOldFolders(const json& settings, Settings& values);
 	Settings::Controls GetControls(const json& settings);
@@ -326,6 +350,7 @@ public:
 	void SaveSoundToDoc(Settings::Sound soundSettings);
 	void SavePathsToDoc(const Settings::Paths& paths); // the "paths" of the settings entry
 	void SetPaths(json& parent, const Settings::Paths& paths);
+	void SetUses(json& gameDetail, const Settings::UsesList& uses);
 	void SaveMultiplayerToDoc(Settings::Multiplayer multiplayerSettings);
 	void SaveGraphicsToDoc(Settings::Graphics graphics);
 	void SaveGameDetailToDoc(Settings::GameDetail gameDetail);
