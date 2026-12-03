@@ -18,6 +18,7 @@ made again, so the run can be stopped and started.
 """
 
 import os
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -70,6 +71,42 @@ class Game:
     # tmaps of another game whose upscaled frames can be taken when the picture is the same in RGB (Hidden Worlds:
     # the drawings of MC1 with a slightly changed palette): (its TmapSet, its cache folder)
     reuse: tuple | None = None
+    # the sprites by the method of the old MC2 high-res set (oldmethod.py): one model per object (sprite-models.csv,
+    # 4xSGI where not given); an object that is the same picture as in MC2 takes the old MC2 high-res. False: the
+    # sprites by 4x-UltraSharpV2 with the xBRZ mask (as the MC2 set of 2026-12-01 was made)
+    old_method: bool = False
+    name: str = ""
+
+    @property
+    def tmap_cache(self) -> Path:
+        """the upscaled tmaps (the terrain and the sky are in <work>/cache)"""
+        return self.work / ("cache-old" if self.old_method else "cache")
+
+
+def sprite_objects() -> list[tuple[int, str]]:
+    """(the first tmap, the name) of every MC1 / Hidden Worlds object, sorted; its rotations and frames follow up to
+    the next one (spriteDefs_99BA0_99BA0 of remc1, the same table in both games)"""
+    text = (REPO / "remc1" / "engine" / "Mc1TextureMaps.cpp").read_text(encoding="utf-8", errors="replace")
+    starts = {}
+    for index, name in re.findall(r'\{\s*(\d+),\s*"([^"]*)"', text):
+        starts.setdefault(int(index), name)
+    return sorted(starts.items())
+
+
+def object_of(index: int, objects: list[tuple[int, str]]) -> int:
+    return max([start for start, _ in objects if start <= index], default=0)
+
+
+def sprite_models(game: str) -> dict[int, str]:
+    """the model per object (its first tmap) from sprite-models.csv (game, first tmap, name, model)"""
+    path = HERE / "sprite-models.csv"
+    result = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) >= 4 and parts[0] == game:
+                result[int(parts[1])] = parts[3]
+    return result
 
 
 def game_profile(name: str) -> Game:
@@ -78,14 +115,15 @@ def game_profile(name: str) -> Game:
         return Game(out=MC1_GRAPHICS / "high-res", work=MC1_GRAPHICS / "upscale",
                     tmaps=[TmapSet(MC1_GRAPHICS / "extract" / "tmaps-mc1-data", "TMAPS0-0", raw / "PAL0-0.DAT", "TMAPS0-0")],
                     blocks=[PictureSet("BLK0-1", raw / "BLK0-1.DAT", raw / "PAL0-0.DAT", "blk0-1-128.data", "tile")],
-                    skies=[PictureSet("SKY", raw / "SKY.DAT", raw / "PAL0-0.DAT", "sky-1024.data", "tile")])
+                    skies=[PictureSet("SKY", raw / "SKY.DAT", raw / "PAL0-0.DAT", "sky-1024.data", "tile")],
+                    old_method=True, name="mc1")
     if name == "hw":  # Hidden Worlds: the same folder as MC1 (remc1 picks the files by the variant), its own work folder
         mc1 = game_profile("mc1")
         return Game(out=MC1_GRAPHICS / "high-res", work=MC1_GRAPHICS / "upscale-hw",
                     tmaps=[TmapSet(MC1_GRAPHICS / "extract" / "tmaps-mc1hw-data", "TMAPS1-0", raw / "PAL1-0.DAT", "TMAPS1-0")],
                     blocks=[PictureSet("BLK1-1", raw / "BLK1-1.DAT", raw / "PAL1-0.DAT", "blk1-1-128.data", "tile")],
                     skies=[PictureSet("SKY1-0", raw / "SKY1-0.DAT", raw / "PAL1-0.DAT", "sky1-0-1024.data", "tile")],
-                    reuse=(mc1.tmaps[0], mc1.work / "cache"))
+                    reuse=(mc1.tmaps[0], mc1.tmap_cache), old_method=True, name="hw")
     data, work = MC2_DATA, MC2_TMAPS
     return Game(out=ASSETS / "MC2" / "graphics" / "high-res", work=ASSETS / "MC2" / "graphics" / "upscale",
                 tmaps=[TmapSet(work / "tmaps-day-data", "TMAPS0-0", data / "PALD-0.DAT", "TMAPS2-0"),
@@ -147,11 +185,48 @@ def sprite_mask(up, src: np.ndarray) -> np.ndarray:
     return crop(up.xbrz(np.pad(mask_img, ((PAD, PAD), (PAD, PAD), (0, 0)))))[:, :, 0] >= 128
 
 
+def block_cache(game: Game) -> Path:
+    """the upscaled terrain tiles (the old method: its own folder, the tiles taken from MC2 among them)"""
+    path = game.work / ("cache-old-terrain" if game.old_method else "cache")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def sprite_plan(game: Game, tset: TmapSet, frames_by_index) -> dict[int, str]:
+    """old method: per object (its first tmap) "MC2" when every frame of it is the same picture as an MC2 one (the old
+    MC2 high-res is taken), else its model; written to <work>/sprite-plan.csv"""
+    import oldmethod as om
+    mc2 = game_profile("mc2")
+    pool = om.Mc2Pool(mc2.tmaps, tmap_frames, mc2.out)
+    palette = gp.load_palette(tset.palette)
+    objects = sprite_objects()
+    names = dict(objects)
+    chosen = sprite_models(game.name)
+    members = {}
+    for index in frames_by_index:
+        members.setdefault(object_of(index, objects), []).append(index)
+    plan, lines = {}, ["object,name,tmaps,method"]
+    for start, indices in sorted(members.items()):
+        takeable = all(pool.find(src, palette) is not None for i in indices for _, src in frames_by_index[i] if src.size)
+        plan[start] = "MC2" if takeable else chosen.get(start, "4xSGI")
+        lines.append(f"{start},{names.get(start, '')},{min(indices)}-{max(indices)},{plan[start]}")
+    (game.work / "sprite-plan.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return plan, pool
+
+
 def phase_gpu(game: Game) -> None:
     import upscalers as up  # torch and the models only here
-    model = up.default_model()
-    cache = game.work / "cache"
+    import oldmethod as om
+    models = {}
+
+    def model_of(name):
+        if name not in models:
+            models[name] = up.default_model() if name == "UltraSharpV2" else up.model_upscaler(HERE / "models" / om.MODELS[name])
+        return models[name]
+
+    cache = game.tmap_cache
     cache.mkdir(parents=True, exist_ok=True)
+    (game.work / "cache").mkdir(parents=True, exist_ok=True)
 
     reuse_frames, reuse_palette = {}, None
     if game.reuse:
@@ -161,8 +236,12 @@ def phase_gpu(game: Game) -> None:
 
     for tset in game.tmaps:
         palette = gp.load_palette(tset.palette)
-        done = reused = 0
-        for index, frames in tmap_frames(tset).items():
+        frames_by_index = tmap_frames(tset)
+        plan, pool = sprite_plan(game, tset, frames_by_index) if game.old_method else ({}, None)
+        objects = sprite_objects() if game.old_method else []
+        done = reused = taken = 0
+        for index, frames in frames_by_index.items():
+            method = plan.get(object_of(index, objects), "4xSGI") if game.old_method else "UltraSharpV2"
             for frame, src in frames:
                 target = cache / f"{tset.out_prefix}-{index:03d}-{frame:02d}.npz"
                 if target.exists():
@@ -175,25 +254,55 @@ def phase_gpu(game: Game) -> None:
                         target.write_bytes(source.read_bytes())
                         reused += 1
                         continue
-                rgb = gp.bleed(np.pad(palette[src].astype(np.uint8), ((PAD, PAD), (PAD, PAD), (0, 0))), np.pad(src != 0, PAD))
-                np.savez(target, rgb=crop(model(rgb)), mask=sprite_mask(up, src))
+                if method == "MC2":
+                    rgb, mask = pool.find(src, palette)
+                    np.savez(target, rgb=rgb, mask=mask, taken=True)
+                    taken += 1
+                elif game.old_method:
+                    rgb, mask = om.upscale(model_of(method), src, palette)
+                    np.savez(target, rgb=rgb, mask=mask, taken=False)
+                else:
+                    rgb = gp.bleed(np.pad(palette[src].astype(np.uint8), ((PAD, PAD), (PAD, PAD), (0, 0))), np.pad(src != 0, PAD))
+                    np.savez(target, rgb=crop(model_of(method)(rgb)), mask=sprite_mask(up, src))
                 done += 1
                 if done % 200 == 0:
                     print(f"GPU {tset.out_prefix}: {done} frames", flush=True)
         if reused:
             print(f"{tset.out_prefix}: {reused} frames taken from {game.reuse[0].out_prefix} (the same in RGB)", flush=True)
+        if taken:
+            print(f"{tset.out_prefix}: {taken} frames taken from the old MC2 high-res", flush=True)
+    model = model_of("UltraSharpV2")
+    cache = game.work / "cache"
 
+    mc2_tiles = None
+    if game.old_method and game.blocks:
+        mc2 = game_profile("mc2")
+        mc2_tiles = om.Mc2Tiles(mc2.blocks, block_image, tile_of, mc2.out)
     for pset in game.blocks:
         palette = gp.load_palette(pset.palette)
         image = block_image(pset)
         noisy = noisy_tiles(pset)
         print(f"{pset.name}: xBRZ for the noisy tiles {sorted(noisy)}", flush=True)
+        taken = 0
         for tile in range(image.shape[0] // 32 * 8):
-            target = cache / f"{pset.name}-{tile:03d}.npz"
+            target = block_cache(game) / f"{pset.name}-{tile:03d}.npz"
             if target.exists():
                 continue
+            if mc2_tiles is not None and tile not in noisy:
+                found = mc2_tiles.find(tile_of(image, tile), palette)
+                if found is not None:  # the same tile as in MC2: the old MC2 high-res in this palette
+                    np.savez(target, rgb=found)
+                    taken += 1
+                    continue
             rgb = np.pad(palette[tile_of(image, tile)].astype(np.uint8), ((PAD, PAD), (PAD, PAD), (0, 0)), mode="reflect")
-            np.savez(target, rgb=crop(up.xbrz(rgb) if tile in noisy else model(rgb)))
+            if tile in noisy:
+                np.savez(target, rgb=crop(up.xbrz(rgb)))
+            elif game.old_method:
+                np.savez(target, rgb=om.terrain_upscale(model_of(om.TERRAIN_MODEL[game.name]), palette[tile_of(image, tile)]))
+            else:
+                np.savez(target, rgb=crop(model(rgb)))
+        if taken:
+            print(f"{pset.name}: {taken} tiles taken from the old MC2 high-res", flush=True)
 
     for pset in game.skies:
         target = cache / f"{pset.name}.npz"
@@ -246,8 +355,13 @@ def convert_tmap(game: Game, tset: TmapSet, index: int, frames) -> str:
         if target.exists():
             out = np.fromfile(target, np.uint8).reshape(src.shape[0] * S, src.shape[1] * S)
         else:
-            cached = np.load(game.work / "cache" / f"{name}.npz")
-            out = convertpal(game.work, name, src, cached["rgb"], cached["mask"], tset.palette, "tile")
+            cached = np.load(game.tmap_cache / f"{name}.npz")
+            if game.old_method:  # the old MC2 method: the mask one pixel narrower (not the taken MC2 one), the whole palette
+                import oldmethod as om
+                mask = cached["mask"] if cached["taken"] else om.narrow(cached["mask"])
+                out = convertpal(game.work, name, src, cached["rgb"], mask, tset.palette, "all")
+            else:
+                out = convertpal(game.work, name, src, cached["rgb"], cached["mask"], tset.palette, "tile")
             if previous_src is not None and previous_src.shape == src.shape:  # animations: no flicker
                 out = np.where(gp.unchanged_blocks(previous_src, src), previous_out, out)
             out.tofile(target)
@@ -261,7 +375,7 @@ def convert_blocks(game: Game, pset: PictureSet, pool) -> None:
     image = block_image(pset)
     count = image.shape[0] // 32 * 8
     jobs = {tile: pool.submit(lambda t=tile: convertpal(game.work, f"{pset.name}-{t:03d}", tile_of(image, t),
-                                                        np.load(game.work / "cache" / f"{pset.name}-{t:03d}.npz")["rgb"],
+                                                        np.load(block_cache(game) / f"{pset.name}-{t:03d}.npz")["rgb"],
                                                         None, pset.palette, pset.colors))
             for tile in range(count)}
     out = np.zeros((count // 2 * 128, 256), np.uint8)
