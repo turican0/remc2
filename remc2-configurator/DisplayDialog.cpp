@@ -18,12 +18,44 @@ const DisplayDialog::ResEntry DisplayDialog::s_resolutions[] =
 	{ "3840 x 2160", 3840, 2160 },
 };
 
-int DisplayDialog::FindResIndex(int w, int h)
+// the common resolutions and every mode a connected display reports (each size once, whatever its colour depth
+// or refresh rate), smallest first; nothing below 640 x 480, the game's own resolution
+std::vector<DisplayDialog::Resolution> DisplayDialog::ListResolutions()
 {
-	for (int i = 0; i < (int)std::size(s_resolutions); ++i)
-		if (s_resolutions[i].w == w && s_resolutions[i].h == h)
+	std::vector<Resolution> list;
+	auto add = [&list](int w, int h) {
+		if (w < 640 || h < 480)
+			return;
+		for (const Resolution& r : list)
+			if (r.w == w && r.h == h)
+				return;
+		list.push_back({ w, h });
+	};
+
+	for (const auto& r : s_resolutions)
+		add(r.w, r.h);
+	for (unsigned int i = 0; i < wxDisplay::GetCount(); ++i)
+	{
+		const wxDisplay display(i);
+		const wxVideoMode current = display.GetCurrentMode();
+		add(current.GetWidth(), current.GetHeight());
+		const wxArrayVideoModes modes = display.GetModes();
+		for (size_t m = 0; m < modes.GetCount(); ++m)
+			add(modes[m].GetWidth(), modes[m].GetHeight());
+	}
+
+	std::sort(list.begin(), list.end(), [](const Resolution& a, const Resolution& b) {
+		return a.w != b.w ? a.w < b.w : a.h < b.h;
+	});
+	return list;
+}
+
+int DisplayDialog::FindResIndex(int w, int h) const
+{
+	for (int i = 0; i < (int)m_resolutions.size(); ++i)
+		if (m_resolutions[i].w == w && m_resolutions[i].h == h)
 			return i;
-	return (int)std::size(s_resolutions); // points to the "Custom..." entry
+	return CustomIndex(); // points to the "Custom..." entry
 }
 
 // ── Shared helper: show the custom-resolution sub-dialog ─────────────────────
@@ -99,11 +131,13 @@ DisplayDialog::DisplayDialog(wxWindow* parent, const Config::Settings::Graphics&
 	grid->Add(m_spinDisplay, 0, wxEXPAND);
 
 	// ── Build the shared resolution choices array once ────────────────────────
+	// the common resolutions and those the displays have
+	m_resolutions = ListResolutions();
 	wxArrayString choices;
-	for (const auto& r : s_resolutions)
-		choices.Add(r.label);
+	for (const Resolution& r : m_resolutions)
+		choices.Add(wxString::Format("%d x %d", r.w, r.h));
 	choices.Add("Custom...");
-	const int customIdx = (int)std::size(s_resolutions);
+	const int customIdx = CustomIndex();
 
 	// ── Window resolution ─────────────────────────────────────────────────────
 	grid->Add(new wxStaticText(this, wxID_ANY, "Window resolution:"),
@@ -207,7 +241,7 @@ DisplayDialog::DisplayDialog(wxWindow* parent, const Config::Settings::Graphics&
 
 void DisplayDialog::OnResolutionChanged(wxCommandEvent&)
 {
-	const int customIdx = (int)std::size(s_resolutions);
+	const int customIdx = CustomIndex();
 	if (m_choiceRes->GetSelection() != customIdx)
 		return;
 
@@ -219,7 +253,7 @@ void DisplayDialog::OnResolutionChanged(wxCommandEvent&)
 
 void DisplayDialog::OnInGameResolutionChanged(wxCommandEvent&)
 {
-	const int customIdx = (int)std::size(s_resolutions);
+	const int customIdx = CustomIndex();
 	if (m_choiceInGame->GetSelection() == customIdx)
 	{
 		if (ShowCustomResDlg(this, m_choiceInGame, customIdx, m_customIGWidth, m_customIGHeight))
@@ -244,10 +278,10 @@ int DisplayDialog::MaxUiScale(int gameWidth)
 
 int DisplayDialog::GetInGameWidth() const
 {
-	const int customIdx = (int)std::size(s_resolutions);
+	const int customIdx = CustomIndex();
 	const int sel = m_choiceInGame->GetSelection();
 	if (sel >= 0 && sel < customIdx)
-		return s_resolutions[sel].w;
+		return m_resolutions[sel].w;
 	return m_customIGWidth;
 }
 
@@ -271,7 +305,7 @@ Config::Settings::Graphics DisplayDialog::GetSettings() const
 
 	cfg.m_DisplayIndex = m_spinDisplay->GetValue();
 
-	const int customIdx = (int)std::size(s_resolutions);
+	const int customIdx = CustomIndex();
 
 	// Window resolution
 	{
@@ -281,8 +315,8 @@ Config::Settings::Graphics DisplayDialog::GetSettings() const
 			cfg.m_WindowResHeight = m_customHeight;
 		}
 		else if (sel >= 0 && sel < customIdx) {
-			cfg.m_WindowResWidth = s_resolutions[sel].w;
-			cfg.m_WindowResHeight = s_resolutions[sel].h;
+			cfg.m_WindowResWidth = m_resolutions[sel].w;
+			cfg.m_WindowResHeight = m_resolutions[sel].h;
 		}
 	}
 
@@ -294,8 +328,8 @@ Config::Settings::Graphics DisplayDialog::GetSettings() const
 			cfg.m_GameDetail.m_GameResHeight = m_customIGHeight;
 		}
 		else if (sel >= 0 && sel < customIdx) {
-			cfg.m_GameDetail.m_GameResWidth = s_resolutions[sel].w;
-			cfg.m_GameDetail.m_GameResHeight = s_resolutions[sel].h;
+			cfg.m_GameDetail.m_GameResWidth = m_resolutions[sel].w;
+			cfg.m_GameDetail.m_GameResHeight = m_resolutions[sel].h;
 		}
 	}
 
