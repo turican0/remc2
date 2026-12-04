@@ -146,7 +146,7 @@ const wxColour AnaglyphDialog::s_defaultRightColour(0x00, 0xA8, 0xA8);
 
 // ── AnaglyphDialog ────────────────────────────────────────────────────────────
 AnaglyphDialog::AnaglyphDialog(wxWindow* parent, const Config::Settings::Anaglyph& cfg)
-	: wxDialog(parent, wxID_ANY, "Anaglyph 3D Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Anaglyph 3D Settings",
 		wxDefaultPosition, wxSize(675, 650),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {

@@ -5,7 +5,7 @@
 #include <wx/statbox.h>
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
-	: wxDialog(parent, wxID_ANY, "Game Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Game Settings",
 		wxDefaultPosition, wxSize(300, 250), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);

@@ -73,7 +73,7 @@ static bool ShowCustomResDlg(wxWindow* parent, wxChoice* choice, int customIdx,
 
 // ── DisplayDialog ────────────────────────────────────────────────────────────
 DisplayDialog::DisplayDialog(wxWindow* parent, const Config::Settings::Graphics& cfg)
-	: wxDialog(parent, wxID_ANY, "Display Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Display Settings",
 		wxDefaultPosition, wxSize(270, 350),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
@@ -160,7 +160,11 @@ DisplayDialog::DisplayDialog(wxWindow* parent, const Config::Settings::Graphics&
 	btnUiAlignment->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
 		UiAlignmentDialog dlg(this, m_cfg.m_InGameUi);
 		if (dlg.ShowModal() == wxID_OK)
+		{
 			m_cfg.m_InGameUi = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+		}
 	});
 	grid->Add(btnUiAlignment, 0, wxEXPAND);
 
@@ -207,7 +211,9 @@ void DisplayDialog::OnResolutionChanged(wxCommandEvent&)
 	if (m_choiceRes->GetSelection() != customIdx)
 		return;
 
-	if (!ShowCustomResDlg(this, m_choiceRes, customIdx, m_customWidth, m_customHeight))
+	if (ShowCustomResDlg(this, m_choiceRes, customIdx, m_customWidth, m_customHeight))
+		MarkChanged(); // the custom size is not in the controls
+	else
 		m_choiceRes->SetSelection(FindResIndex(m_customWidth, m_customHeight));
 }
 
@@ -216,7 +222,9 @@ void DisplayDialog::OnInGameResolutionChanged(wxCommandEvent&)
 	const int customIdx = (int)std::size(s_resolutions);
 	if (m_choiceInGame->GetSelection() == customIdx)
 	{
-		if (!ShowCustomResDlg(this, m_choiceInGame, customIdx, m_customIGWidth, m_customIGHeight))
+		if (ShowCustomResDlg(this, m_choiceInGame, customIdx, m_customIGWidth, m_customIGHeight))
+			MarkChanged(); // the custom size is not in the controls
+		else
 			m_choiceInGame->SetSelection(FindResIndex(m_customIGWidth, m_customIGHeight));
 	}
 

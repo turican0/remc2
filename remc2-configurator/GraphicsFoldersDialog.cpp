@@ -9,7 +9,7 @@ const char* const GraphicsFoldersDialog::kGameNames[kGameCount] = {
 const char* const GraphicsFoldersDialog::kGameLabels[kGameCount] = { "Magic Carpet 1", "Hidden Worlds", "Magic Carpet 2" };
 
 GraphicsFoldersDialog::GraphicsFoldersDialog(wxWindow* parent, const Config::Settings::GameDetail& d)
-	: wxDialog(parent, wxID_ANY, "Select Graphics Files Folders", wxDefaultPosition, wxSize(600, 300),
+	: SaveCancelDialog(parent, wxID_ANY, "Select Graphics Files Folders", wxDefaultPosition, wxSize(600, 300),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(d.m_Paths), m_uses(d.m_Uses), m_initialDetail(d)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
@@ -100,6 +100,7 @@ GraphicsFoldersDialog::GraphicsFoldersDialog(wxWindow* parent, const Config::Set
 	Bind(wxEVT_BUTTON, &GraphicsFoldersDialog::OnBrowse, this, ID_BTN_GRAPHICS_BROWSE, ID_BTN_FONTS_BROWSE);
 	Bind(wxEVT_CHECKBOX, &GraphicsFoldersDialog::OnCheckChanged, this, ID_CHK_GRAPHICS, ID_CHK_FONTS);
 	m_gameChoice->Bind(wxEVT_CHOICE, &GraphicsFoldersDialog::OnGameChanged, this);
+	IgnoreChanges(m_gameChoice); // only picks the game shown
 
 	Centre();
 }
@@ -154,9 +155,11 @@ void GraphicsFoldersDialog::OnGameChanged(wxCommandEvent& evt)
 	const int game = evt.GetSelection();
 	if (game < 0 || game >= kGameCount || game == m_currentGame)
 		return;
+	NoteShownChanges(); // the controls are about to show the other game
 	StoreGame(m_paths, m_uses, m_currentGame);
 	m_currentGame = game;
 	LoadGame(game);
+	SnapshotShown();
 }
 
 void GraphicsFoldersDialog::LoadGame(int game)

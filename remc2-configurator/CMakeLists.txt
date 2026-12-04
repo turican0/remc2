@@ -32,6 +32,7 @@ set(SOURCE_FILES_CONFIGURATOR
     "MainFrame.h"
     "PathHelpers.cpp"
     "PathHelpers.h"
+    "SaveCancelDialog.h"
     "SoundDialog.cpp"
     "SoundDialog.h"
     "ThreadingDialog.cpp"

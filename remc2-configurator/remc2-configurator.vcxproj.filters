@@ -110,6 +110,9 @@
     <ClInclude Include="GraphicsFoldersDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="SaveCancelDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="GraphicsDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
