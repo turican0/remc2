@@ -96,6 +96,8 @@ public static class Utils
 		{ "extendedFontsFolder", "MC2/graphics/fixed/fonts" },
 	};
 
+	private static readonly string[] GameOrder = { "MagicCarpet", "HiddenWorlds", "MagicCarpet2" };
+
 	// the path of a game in graphics.gameDetail.paths, added (with the installer's folder) when the config has none
 	private static PathEntry GraphicsPathOf(GameDetail gameDetail, string game, string name)
 	{
@@ -104,8 +106,11 @@ public static class Utils
 		var gamePaths = gameDetail.paths.Find(p => p.game == game);
 		if (gamePaths == null)
 		{
+			// in the order of the games (Magic Carpet 1, Hidden Worlds, Magic Carpet 2): before the first game that comes later
 			gamePaths = new GamePaths { game = game, path = new List<PathEntry>() };
-			gameDetail.paths.Add(gamePaths);
+			int order = Array.IndexOf(GameOrder, game);
+			int at = gameDetail.paths.FindIndex(p => Array.IndexOf(GameOrder, p.game) > order);
+			gameDetail.paths.Insert(at < 0 ? gameDetail.paths.Count : at, gamePaths);
 		}
 		if (gamePaths.path == null)
 			gamePaths.path = new List<PathEntry>();

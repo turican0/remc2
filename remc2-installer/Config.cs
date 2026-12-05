@@ -146,6 +146,8 @@ namespace remc2_installer
 	{
 		public string[] description { get; set; }
 		public int maxGameFps { get; set; }
+		public int mc1EntityLimit { get; set; } = 32767;   // MC1 / HW entities, 1000 as the original
+		public bool mc1SpellMenu { get; set; } = true;     // MC1 / HW: Ctrl in flight shows the spell menu
 	}
 
 	public class Controls

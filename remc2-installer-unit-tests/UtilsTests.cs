@@ -28,12 +28,12 @@ namespace remc2_installer_unit_tests
 			var expectedJson = File.ReadAllText(afterPath).Replace("\r\n", "\n");
 
 			var testOutputPath = @"Resources\test-output.json";
-			Utils.SetHighResGraphics(beforePath, testOutputPath, true);
+			Utils.SetMc1HighResGraphics(beforePath, testOutputPath, true);
+			Utils.SetMc1FixedMenuGraphics(testOutputPath, testOutputPath, true);
+			Utils.SetHighResGraphics(testOutputPath, testOutputPath, true);
 			Utils.SetFixedMenuGraphics(testOutputPath, testOutputPath, true);
 			Utils.SetFixedTmaps(testOutputPath, testOutputPath, true);
 			Utils.SetExtendedFonts(testOutputPath, testOutputPath, true);
-			Utils.SetMc1HighResGraphics(testOutputPath, testOutputPath, true);
-			Utils.SetMc1FixedMenuGraphics(testOutputPath, testOutputPath, true);
 
 			var actualJson = File.ReadAllText(testOutputPath).Replace("\r\n", "\n");
 

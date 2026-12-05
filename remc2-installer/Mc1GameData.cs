@@ -132,14 +132,18 @@ namespace remc2_installer
 			return files;
 		}
 
-		// copies the folder recursively, leaving out the CD image
+		// copies the folder recursively, leaving out the CD image (some GOG files are read only: the copies are not, so a
+		// reinstall can overwrite them)
 		private static void CopyGameFiles(string sourceDir, string destinationDir)
 		{
 			Directory.CreateDirectory(destinationDir);
 			foreach (var file in new DirectoryInfo(sourceDir).GetFiles())
 			{
-				if (!file.Name.Equals(GogImageName, StringComparison.OrdinalIgnoreCase))
-					file.CopyTo(Path.Combine(destinationDir, file.Name), true);
+				if (file.Name.Equals(GogImageName, StringComparison.OrdinalIgnoreCase))
+					continue;
+				string target = Path.Combine(destinationDir, file.Name);
+				file.CopyTo(target, true);
+				File.SetAttributes(target, File.GetAttributes(target) & ~FileAttributes.ReadOnly);
 			}
 			foreach (var dir in new DirectoryInfo(sourceDir).GetDirectories())
 				CopyGameFiles(dir.FullName, Path.Combine(destinationDir, dir.Name));

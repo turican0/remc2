@@ -232,12 +232,12 @@ namespace remc2_installer
 							new Property(new Id("SPEECH_PROPERTY"), "SPEECH", "yes"),
 							new Property(new Id("MC1HIGHTEX_PROPERTY"), "MC1HIGHTEX", "yes"),
 							new Property(new Id("MC1FIXEDMENUGRAPHICS_PROPERTY"), "MC1FIXEDMENUGRAPHICS", "yes"),
+							new ManagedAction(new Id("MANAGED_ACTION_5"), CustomActions.SetMc1HighResGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
+							new ManagedAction(new Id("MANAGED_ACTION_6"), CustomActions.SetMc1FixedMenuGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
 							new ManagedAction(new Id("MANAGED_ACTION_1"), CustomActions.SetHighResGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
 							new ManagedAction(new Id("MANAGED_ACTION_2"), CustomActions.SetFixedMenuGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
 							new ManagedAction(new Id("MANAGED_ACTION_3"), CustomActions.SetFixedTmaps, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
-							new ManagedAction(new Id("MANAGED_ACTION_4"), CustomActions.SetExtendedFonts, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
-							new ManagedAction(new Id("MANAGED_ACTION_5"), CustomActions.SetMc1HighResGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed),
-							new ManagedAction(new Id("MANAGED_ACTION_6"), CustomActions.SetMc1FixedMenuGraphics, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed));
+							new ManagedAction(new Id("MANAGED_ACTION_4"), CustomActions.SetExtendedFonts, Return.check, When.After, Step.InstallFinalize, Condition.NOT_Installed));
 
 #if WIN64
             project.Platform = Platform.x64;
@@ -258,8 +258,8 @@ namespace remc2_installer
             project.ManagedUI.InstallDialogs.Add(Dialogs.Welcome)
                                             .Add(Dialogs.Licence)
                                             .Add(Dialogs.InstallDir)
-                                            .Add<EnhancedDataDialog>()
                                             .Add<EnhancedDataMc1Dialog>()
+                                            .Add<EnhancedDataDialog>()
                                             .Add(Dialogs.Progress)
                                             .Add<GameDataMc1Dialog>()
                                             .Add<GameDataMc2Dialog>()
@@ -267,8 +267,8 @@ namespace remc2_installer
 											.Add(Dialogs.Exit);
 
             project.ManagedUI.ModifyDialogs.Add(Dialogs.MaintenanceType)
-                                           .Add<EnhancedDataDialog>()
                                            .Add<EnhancedDataMc1Dialog>()
+                                           .Add<EnhancedDataDialog>()
                                            .Add(Dialogs.Progress)
 										   .Add<GameDataMc1Dialog>()
 										   .Add<GameDataMc2Dialog>()
