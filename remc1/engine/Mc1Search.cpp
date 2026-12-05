@@ -1,9 +1,27 @@
 #include "Mc1Search.h"
 
 #include "Mc1Files.h"
+#include "Mc1Graphics.h"
 
 Type_Mc1SearchRing searchRings_AD008_ACFF8[32];
 Type_Mc1SearchState searchStates_AC5F0_AC5E0[101];
+
+// ORIGINAL BUG: a ring index past the 32 rings (the volcano 25EC0 writes FAh to word_0x1A of the previous volcano, its
+// entity may be a fire ring by then) reads the DOS memory after AD008: zeros to 160h, then the color lookup AD168.
+// Its start pointer goes past the DOS memory, so every offset reads FFh (-1, -1)
+static Type_Mc1SearchRing searchRingOutside;
+
+static uint16_t OutsideRingCount(int32_t index)
+{
+	uint8_t record[6] = {};
+	for (int32_t i = 0; i < 6; i++)
+	{
+		const int32_t offset = index * 6 + i - 0x160;
+		if (offset >= 0 && offset < 0x1000)
+			record[i] = colorLookup_AD168_AD158[offset];
+	}
+	return (uint16_t)(record[4] | (record[5] << 8));
+}
 
 void InitSearchRings_11540_11540()
 {
@@ -53,6 +71,12 @@ int32_t StartSearch_11410_11410(int32_t first, int32_t last)
 	state.index_8 = first;
 	state.counter_0xC = 0;
 	state.last_4 = last;
+	if (first < 0 || first >= 32)
+	{
+		state.ring_0x10 = &searchRingOutside;
+		state.data_0x14 = nullptr;
+		return search;
+	}
 	state.ring_0x10 = &searchRings_AD008_ACFF8[state.index_8];
 	state.data_0x14 = state.ring_0x10->start_0;
 	return search;
@@ -68,6 +92,19 @@ int32_t GetNextSearchOffset_114B0_114B0(int32_t search, int32_t* dx, int32_t* dy
 {
 	// 1 an offset, 2 after the last ring
 	Type_Mc1SearchState& state = searchStates_AC5F0_AC5E0[search];
+	if (state.ring_0x10 == &searchRingOutside)
+	{
+		*dx = -1;
+		*dy = -1;
+		state.counter_0xC++;
+		if (OutsideRingCount(state.index_8) > state.counter_0xC)
+			return 1;
+		state.counter_0xC = 0;
+		state.index_8++;
+		if (state.index_8 > state.last_4)
+			return 2;
+		return 1;
+	}
 	*dx = (int8_t)state.data_0x14[0];
 	*dy = (int8_t)state.data_0x14[1];
 	state.data_0x14 += 4;
