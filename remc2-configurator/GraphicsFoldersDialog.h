@@ -18,8 +18,7 @@ private:
 
 	wxChoice* m_gameChoice;
 	int m_currentGame = kMagicCarpet2;
-	Config::Settings::Paths m_paths; // the edited paths of all the games
-	Config::Settings::UsesList m_uses; // the edited uses of all the games
+	Config::Settings::Paths m_paths; // the edited paths of all the games (folder and enabled)
 
 	wxCheckBox* m_chkHighRes;
 	wxTextCtrl* m_graphicsFolderCtrl;
@@ -62,7 +61,7 @@ private:
 	void OnCheckChanged(wxCommandEvent& evt);
 	void OnGameChanged(wxCommandEvent& evt);
 
-	void LoadGame(int game); // the uses and folders of the game to the controls; hides the rows the game does not use
-	void StoreGame(Config::Settings::Paths& paths, Config::Settings::UsesList& uses, int game) const; // the controls to the game
-	static void SetPath(Config::Settings::Paths& paths, int game, const char* key, const wxString& value);
+	void LoadGame(int game); // the folders of the game (and whether they are enabled) to the controls; hides the rows the game does not use
+	void StoreGame(Config::Settings::Paths& paths, int game) const; // the controls to the game
+	static void SetPath(Config::Settings::Paths& paths, int game, const char* key, const wxString& value, bool enabled);
 };

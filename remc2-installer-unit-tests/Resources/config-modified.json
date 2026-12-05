@@ -2,7 +2,7 @@
 	"settings": [
 		{
 			"name": "Main",
-			"version": "2.0",
+			"version": "3.0",
 			"isActive": true,
 			"launchArguments": "",
 			"description": [
@@ -12,41 +12,47 @@
 			],
 			"paths": [
 				{
-					"name": "MagicCarpet",
+					"game": "MagicCarpet",
 					"path": [
 						{
-							"key": "gameFolder",
-							"value": "MC1/CARPET.CD"
+							"name": "gameFolder",
+							"value": "MC1/CARPET.CD",
+							"enabled": true
 						},
 						{
-							"key": "cdFolder",
-							"value": "MC1/CD_Files"
+							"name": "cdFolder",
+							"value": "MC1/CD_Files",
+							"enabled": true
 						}
 					]
 				},
 				{
-					"name": "HiddenWorlds",
+					"game": "HiddenWorlds",
 					"path": [
 						{
-							"key": "gameFolder",
-							"value": "MC1/CARPET.CD"
+							"name": "gameFolder",
+							"value": "MC1/CARPET.CD",
+							"enabled": true
 						},
 						{
-							"key": "cdFolder",
-							"value": "MC1/CD_Files"
+							"name": "cdFolder",
+							"value": "MC1/CD_Files",
+							"enabled": true
 						}
 					]
 				},
 				{
-					"name": "MagicCarpet2",
+					"game": "MagicCarpet2",
 					"path": [
 						{
-							"key": "gameFolder",
-							"value": "MC2/NETHERW"
+							"name": "gameFolder",
+							"value": "MC2/NETHERW",
+							"enabled": true
 						},
 						{
-							"key": "cdFolder",
-							"value": "MC2/CD_Files"
+							"name": "cdFolder",
+							"value": "MC2/CD_Files",
+							"enabled": true
 						}
 					]
 				}
@@ -75,19 +81,22 @@
 				],
 				"paths": [
 					{
-						"name": "MagicCarpet2",
+						"game": "MagicCarpet2",
 						"path": [
 							{
-								"key": "speechFolder",
-								"value": "MC2/CD_Files/SPEECH"
+								"name": "speechFolder",
+								"value": "MC2/CD_Files/SPEECH",
+								"enabled": true
 							},
 							{
-								"key": "oggFolder",
-								"value": "MC2/music-ogg"
+								"name": "oggFolder",
+								"value": "MC2/music-ogg",
+								"enabled": true
 							},
 							{
-								"key": "awe32RomFolder",
-								"value": "MC2/awe32data"
+								"name": "awe32RomFolder",
+								"value": "MC2/awe32data",
+								"enabled": true
 							}
 						]
 					}
@@ -120,16 +129,12 @@
 						"gameResWidth: In Game resolution. If using software render keep this low",
 						"gameUiScale: Scale of the Game Mini/Map and UI '2' recommended for HD, 3 for higher. (Max 8) Will not allow spell menu to be wider than screen width",
 						"mapEntityScale: Makes the map markings bigger on top of their normal or gameUiScale size. 1 = normal, up to 4 = 4x bigger",
-						"highResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
-						"fixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
-						"fixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
-						"extendedFonts: If set to true, the extendedFontsFolder path must be set as well",
 						"sky: Turns the sky on or off. Can be changed in-game",
 						"reflections: Turns the reflections on or off. Can be changed in-game",
 						"dynamicLighting: Turns the dynamic terrain lighting on or off. Can be changed in-game",
 						"viewDistanceScale: Increases the view distance (will effect performance). '1' = Original distance, '2' = 2x, ... (NG renderer: over '6' the map repeats)",
 						"fogScale: Moves the fog (NG renderer). '1.0' = Original, '2.0' = twice as far (up to the view distance), '0.5' = closer",
-						"paths: the folders of each game (name), path: the graphics folders below (key, value)",
+						"paths: the folders of each game (game), path: the graphics folders below (name, value, enabled: true = the game uses the folder)",
 						"highResGraphicsFolder: Directory with 128x128 textures. Path is relative to .exe",
 						"fixedMenuGraphicsFolder: Directory with fixed menu graphics. Path is relative to .exe",
 						"fixedTmapsFolder: Directory with fixed tmaps. Path is relative to .exe",
@@ -137,23 +142,57 @@
 					],
 					"paths": [
 						{
-							"name": "MagicCarpet2",
+							"game": "MagicCarpet2",
 							"path": [
 								{
-									"key": "highResGraphicsFolder",
-									"value": "MC2/graphics/high-res"
+									"name": "highResGraphicsFolder",
+									"value": "MC2/graphics/high-res",
+									"enabled": true
 								},
 								{
-									"key": "fixedMenuGraphicsFolder",
-									"value": "MC2/graphics/fixed/menu"
+									"name": "fixedMenuGraphicsFolder",
+									"value": "MC2/graphics/fixed/menu",
+									"enabled": true
 								},
 								{
-									"key": "fixedTmapsFolder",
-									"value": "MC2/graphics/fixed/tmaps"
+									"name": "fixedTmapsFolder",
+									"value": "MC2/graphics/fixed/tmaps",
+									"enabled": true
 								},
 								{
-									"key": "extendedFontsFolder",
-									"value": "MC2/graphics/fixed/fonts"
+									"name": "extendedFontsFolder",
+									"value": "MC2/graphics/fixed/fonts",
+									"enabled": true
+								}
+							]
+						},
+						{
+							"game": "MagicCarpet",
+							"path": [
+								{
+									"name": "highResGraphicsFolder",
+									"value": "MC1/graphics/high-res",
+									"enabled": true
+								},
+								{
+									"name": "fixedMenuGraphicsFolder",
+									"value": "MC1/graphics/fixed/menu",
+									"enabled": true
+								}
+							]
+						},
+						{
+							"game": "HiddenWorlds",
+							"path": [
+								{
+									"name": "highResGraphicsFolder",
+									"value": "MC1/graphics/high-res",
+									"enabled": true
+								},
+								{
+									"name": "fixedMenuGraphicsFolder",
+									"value": "MC1/graphics/fixed/menu",
+									"enabled": true
 								}
 							]
 						}
@@ -162,29 +201,6 @@
 					"gameResHeight": 1080,
 					"gameUiScale": 2,
 					"mapEntityScale": 1,
-					"uses": [
-						{
-							"name": "MagicCarpet2",
-							"highResGraphics": true,
-							"fixedMenuGraphics": true,
-							"fixedTmaps": true,
-							"extendedFonts": true
-						},
-						{
-							"name": "MagicCarpet",
-							"highResGraphics": true,
-							"fixedMenuGraphics": true,
-							"fixedTmaps": false,
-							"extendedFonts": false
-						},
-						{
-							"name": "HiddenWorlds",
-							"highResGraphics": true,
-							"fixedMenuGraphics": true,
-							"fixedTmaps": false,
-							"extendedFonts": false
-						}
-					],
 					"sky": true,
 					"reflections": true,
 					"dynamicLighting": true,

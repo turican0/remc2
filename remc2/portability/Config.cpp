@@ -364,7 +364,6 @@ Config::Settings::GameDetail Config::GetGameDetail(const json& graphics)
 		gameDetailValues.m_GameResHeight = ReadIntValue(gameDetail, "gameResHeight");
 		gameDetailValues.m_GameUiScale = ReadIntValue(gameDetail, "gameUiScale");
 		gameDetailValues.m_MapEntityScale = std::clamp(gameDetail.contains("mapEntityScale") ? ReadIntValue(gameDetail, "mapEntityScale") : 1, 1, 4);
-		gameDetailValues.m_Uses = GetUses(gameDetail);
 		gameDetailValues.m_Sky = ReadBoolValue(gameDetail, "sky");
 		gameDetailValues.m_Reflections = ReadBoolValue(gameDetail, "reflections");
 		gameDetailValues.m_DynamicLighting = ReadBoolValue(gameDetail, "dynamicLighting");
@@ -513,100 +512,64 @@ void Config::SetDefaultSoundPaths(Settings::Paths& paths)
 		}
 }
 
-std::string Config::Settings::Paths::Get(const std::string& name, const std::string& key) const
+const Config::Settings::Path* Config::Settings::Paths::Find(const std::string& game, const std::string& name) const
 {
 	for (const auto& entry : m_Entries)
-		if (entry.m_Name == name)
+		if (entry.m_Game == game)
 			for (const auto& path : entry.m_Path)
-				if (path.m_Key == key)
-					return path.m_Value;
-	return "";
+				if (path.m_Name == name)
+					return &path;
+	return nullptr;
 }
 
-bool Config::Settings::Paths::Has(const std::string& name, const std::string& key) const
+Config::Settings::Path* Config::Settings::Paths::Find(const std::string& game, const std::string& name)
 {
-	for (const auto& entry : m_Entries)
-		if (entry.m_Name == name)
-			for (const auto& path : entry.m_Path)
-				if (path.m_Key == key)
-					return true;
-	return false;
+	return const_cast<Path*>(static_cast<const Paths*>(this)->Find(game, name));
 }
 
-void Config::Settings::Paths::Set(const std::string& name, const std::string& key, const std::string& value)
+Config::Settings::Path& Config::Settings::Paths::FindOrAdd(const std::string& game, const std::string& name)
 {
-	auto entry = std::find_if(m_Entries.begin(), m_Entries.end(), [&name](const NamedPaths& e) { return e.m_Name == name; });
+	if (Path* path = Find(game, name))
+		return *path;
+	auto entry = std::find_if(m_Entries.begin(), m_Entries.end(), [&game](const GamePaths& e) { return e.m_Game == game; });
 	if (entry == m_Entries.end())
 	{
-		m_Entries.push_back({ name, {} });
+		m_Entries.push_back({ game, {} });
 		entry = m_Entries.end() - 1;
 	}
-	for (auto& path : entry->m_Path)
-	{
-		if (path.m_Key == key)
-		{
-			path.m_Value = value;
-			return;
-		}
-	}
-	entry->m_Path.push_back({ key, value });
+	entry->m_Path.push_back({ name, "", true });
+	return entry->m_Path.back();
 }
 
-Config::Settings::Uses Config::Settings::UsesList::Get(const std::string& name) const
+std::string Config::Settings::Paths::Get(const std::string& game, const std::string& name) const
 {
-	for (const auto& entry : m_Entries)
-		if (entry.m_Name == name)
-			return entry.m_Uses;
-	return Uses();
+	const Path* path = Find(game, name);
+	return path ? path->m_Value : "";
 }
 
-void Config::Settings::UsesList::Set(const std::string& name, const Uses& uses)
+bool Config::Settings::Paths::Has(const std::string& game, const std::string& name) const
 {
-	for (auto& entry : m_Entries)
-		if (entry.m_Name == name)
-		{
-			entry.m_Uses = uses;
-			return;
-		}
-	m_Entries.push_back({ name, uses });
+	return Find(game, name) != nullptr;
 }
 
-// "uses": [ { "name": "<game>", "highResGraphics": <bool>, "fixedMenuGraphics": <bool>, "fixedTmaps": <bool>,
-// "extendedFonts": <bool> }, ... ]. Older configs had one useHighResGraphics, useFixedMenuGraphics, useFixedTmaps and
-// useExtendedFonts for every game: those for each of the games then.
-Config::Settings::UsesList Config::GetUses(const json& gameDetail)
+void Config::Settings::Paths::Set(const std::string& game, const std::string& name, const std::string& value)
 {
-	Config::Settings::UsesList usesValues;
-	if (gameDetail.contains("uses") && gameDetail["uses"].is_array())
-	{
-		for (const auto& entry : gameDetail["uses"])
-		{
-			if (!entry.is_object())
-				continue;
-			const std::string name = ReadStringValue(entry, "name");
-			if (name.empty())
-				continue;
-			Settings::Uses uses;
-			uses.m_HighResGraphics = ReadBoolValue(entry, "highResGraphics");
-			uses.m_FixedMenuGraphics = ReadBoolValue(entry, "fixedMenuGraphics");
-			uses.m_FixedTmaps = ReadBoolValue(entry, "fixedTmaps");
-			uses.m_ExtendedFonts = ReadBoolValue(entry, "extendedFonts");
-			usesValues.Set(name, uses);
-		}
-		return usesValues;
-	}
-
-	Settings::Uses uses;
-	uses.m_HighResGraphics = ReadBoolValue(gameDetail, "useHighResGraphics");
-	uses.m_FixedMenuGraphics = ReadBoolValue(gameDetail, "useFixedMenuGraphics");
-	uses.m_FixedTmaps = ReadBoolValue(gameDetail, "useFixedTmaps");
-	uses.m_ExtendedFonts = ReadBoolValue(gameDetail, "useExtendedFonts");
-	for (const char* name : { Settings::GameName::MagicCarpet, Settings::GameName::HiddenWorlds, Settings::GameName::MagicCarpet2 })
-		usesValues.Set(name, uses);
-	return usesValues;
+	FindOrAdd(game, name).m_Value = value;
 }
 
-// "paths": [ { "name": "<game>", "path": [ { "key": "<key>", "value": "<value>" }, ... ] }, ... ]
+bool Config::Settings::Paths::IsEnabled(const std::string& game, const std::string& name) const
+{
+	const Path* path = Find(game, name);
+	return path && path->m_Enabled;
+}
+
+void Config::Settings::Paths::SetEnabled(const std::string& game, const std::string& name, bool enabled)
+{
+	FindOrAdd(game, name).m_Enabled = enabled;
+}
+
+// "paths": [ { "game": "<game>", "path": [ { "name": "<name>", "value": "<value>", "enabled": <bool> }, ... ] }, ... ]
+// (no "enabled": true)
 Config::Settings::Paths Config::GetPaths(const json& parent)
 {
 	Config::Settings::Paths pathsValues;
@@ -616,17 +579,19 @@ Config::Settings::Paths Config::GetPaths(const json& parent)
 	{
 		if (!entry.is_object())
 			continue;
-		const std::string name = ReadStringValue(entry, "name");
-		if (name.empty() || !entry.contains("path") || !entry["path"].is_array())
+		const std::string game = ReadStringValue(entry, "game");
+		if (game.empty() || !entry.contains("path") || !entry["path"].is_array())
 			continue;
 		for (const auto& path : entry["path"])
 		{
-			if (path.is_object())
-			{
-				const std::string key = ReadStringValue(path, "key");
-				if (!key.empty())
-					pathsValues.Set(name, key, ReadStringValue(path, "value"));
-			}
+			if (!path.is_object())
+				continue;
+			const std::string name = ReadStringValue(path, "name");
+			if (name.empty())
+				continue;
+			pathsValues.Set(game, name, ReadStringValue(path, "value"));
+			if (path.contains("enabled") && path["enabled"].is_boolean())
+				pathsValues.SetEnabled(game, name, path["enabled"].get<bool>());
 		}
 	}
 	return pathsValues;
@@ -723,38 +688,23 @@ void Config::SavePathsToDoc(const Config::Settings::Paths& paths)
 void Config::SetPaths(json& parent, const Config::Settings::Paths& paths)
 {
 	json entries = json::array();
-	for (const auto& namedPaths : paths.m_Entries)
+	for (const auto& gamePaths : paths.m_Entries)
 	{
 		json entry = json::object();
-		entry["name"] = namedPaths.m_Name;
+		entry["game"] = gamePaths.m_Game;
 		json pathArray = json::array();
-		for (const auto& path : namedPaths.m_Path)
+		for (const auto& path : gamePaths.m_Path)
 		{
 			json pathEntry = json::object();
-			pathEntry["key"] = path.m_Key;
+			pathEntry["name"] = path.m_Name;
 			pathEntry["value"] = path.m_Value;
+			pathEntry["enabled"] = path.m_Enabled;
 			pathArray.push_back(pathEntry);
 		}
 		entry["path"] = pathArray;
 		entries.push_back(entry);
 	}
 	parent["paths"] = entries;
-}
-
-void Config::SetUses(json& gameDetail, const Config::Settings::UsesList& uses)
-{
-	json entries = json::array();
-	for (const auto& namedUses : uses.m_Entries)
-	{
-		json entry = json::object();
-		entry["name"] = namedUses.m_Name;
-		entry["highResGraphics"] = namedUses.m_Uses.m_HighResGraphics;
-		entry["fixedMenuGraphics"] = namedUses.m_Uses.m_FixedMenuGraphics;
-		entry["fixedTmaps"] = namedUses.m_Uses.m_FixedTmaps;
-		entry["extendedFonts"] = namedUses.m_Uses.m_ExtendedFonts;
-		entries.push_back(entry);
-	}
-	gameDetail["uses"] = entries;
 }
 
 void Config::SaveMultiplayerToDoc(Config::Settings::Multiplayer multiplayerSettings)
@@ -816,10 +766,6 @@ void Config::SaveGameDetailToDoc(Config::Settings::GameDetail gameDetail)
 	SetInt(gd, "gameResHeight", gameDetail.m_GameResHeight);
 	SetInt(gd, "gameUiScale", gameDetail.m_GameUiScale);
 	SetInt(gd, "mapEntityScale", gameDetail.m_MapEntityScale);
-	SetUses(gd, gameDetail.m_Uses);
-	// the one setting for every game of older configs, now in the uses
-	for (const char* key : { "useHighResGraphics", "useFixedMenuGraphics", "useFixedTmaps", "useExtendedFonts" })
-		gd.erase(key);
 	SetBool(gd, "sky", gameDetail.m_Sky);
 	SetBool(gd, "reflections", gameDetail.m_Reflections);
 	SetBool(gd, "dynamicLighting", gameDetail.m_DynamicLighting);

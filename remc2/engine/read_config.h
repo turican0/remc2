@@ -58,8 +58,14 @@ struct GamePaths
 bool SetConfig();
 extern GamePaths magicCarpetPaths;
 extern GamePaths hiddenWorldsPaths;
-extern Config::Settings::Uses magicCarpetUses;  // MC1 / HW: the "uses" of the game in the config (highResGraphics, fixedMenuGraphics)
-extern Config::Settings::Uses hiddenWorldsUses;
+// MC1 / HW: whether the game uses its graphics folders (the "enabled" of its paths in the config)
+struct Mc1GraphicsUses
+{
+	bool m_HighResGraphics = false;
+	bool m_FixedMenuGraphics = false;
+};
+extern Mc1GraphicsUses magicCarpetUses;
+extern Mc1GraphicsUses hiddenWorldsUses;
 extern std::string magicCarpetHighResGraphicsFolder;  // MC1 / HW: highResGraphicsFolder of the game in the config
 extern std::string hiddenWorldsHighResGraphicsFolder;
 extern std::string magicCarpetFixedMenuGraphicsFolder;  // MC1 / HW: fixedMenuGraphicsFolder of the game in the config

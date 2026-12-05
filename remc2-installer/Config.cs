@@ -9,7 +9,7 @@ namespace remc2_installer
 		public bool isActive { get; set; }
 		public string launchArguments { get; set; }
 		public string[] description { get; set; }
-		public List<NamedPaths> paths { get; set; }
+		public List<GamePaths> paths { get; set; }
 		public Multiplayer multiplayer { get; set; }
 		public Sound sound { get; set; }
 		public Graphics graphics { get; set; }
@@ -25,33 +25,26 @@ namespace remc2_installer
 		public string clientServerIp { get; set; }
 	}
 
-	// a "paths" section: per game ("name") its path entries
-	public class NamedPaths
+	// a "paths" section: per game ("game") its path entries
+	public class GamePaths
 	{
-		public string name { get; set; }
+		public string game { get; set; }
 		public List<PathEntry> path { get; set; }
 	}
 
+	// a folder of a game; enabled: the game uses it (the enhanced graphics of graphics.gameDetail; the other folders
+	// are always used)
 	public class PathEntry
 	{
-		public string key { get; set; }
-		public string value { get; set; }
-	}
-
-	// the enhanced graphics a game uses: { "name": ..., "highResGraphics": ..., ... } of graphics.gameDetail.uses
-	public class GameUses
-	{
 		public string name { get; set; }
-		public bool highResGraphics { get; set; }
-		public bool fixedMenuGraphics { get; set; }
-		public bool fixedTmaps { get; set; }
-		public bool extendedFonts { get; set; }
+		public string value { get; set; }
+		public bool enabled { get; set; } = true;
 	}
 
 	public class Sound
 	{
 		public string[] description { get; set; }
-		public List<NamedPaths> paths { get; set; }
+		public List<GamePaths> paths { get; set; }
 		public bool hqSound { get; set; }
 		public bool fixSpeedSound { get; set; }
 		public int maxSimultaniousSounds { get; set; }
@@ -81,12 +74,11 @@ namespace remc2_installer
 	public class GameDetail
 	{
 		public string[] description { get; set; }
-		public List<NamedPaths> paths { get; set; }
+		public List<GamePaths> paths { get; set; }
 		public int gameResWidth { get; set; }
 		public int gameResHeight { get; set; }
 		public int gameUiScale { get; set; }
 		public int mapEntityScale { get; set; }
-		public List<GameUses> uses { get; set; }
 		public bool sky { get; set; }
 		public bool reflections { get; set; }
 		public bool dynamicLighting { get; set; }

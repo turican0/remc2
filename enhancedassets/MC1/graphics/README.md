@@ -1,7 +1,7 @@
 # MC1 / Hidden Worlds graphics
 
-High resolution graphics of Magic Carpet 1 and Hidden Worlds for the HW renderer of remc1 (`useHighResGraphics`,
-`highResGraphicsFolder` of `MagicCarpet` / `HiddenWorlds` in `config.json`), and the scripts that make them. The MC2
+High resolution graphics of Magic Carpet 1 and Hidden Worlds for the HW renderer of remc1 (the `highResGraphicsFolder`
+path of `MagicCarpet` / `HiddenWorlds` in `config.json`, with `enabled` true), and the scripts that make them. The MC2
 high-res graphics (`enhancedassets/MC2/graphics/high-res`) are the old set of 2019-2022 (its skies made again by these
 scripts); how it was made, and the models compared, is in `enhancedassets/MC2/graphics/METHODS.md`.
 

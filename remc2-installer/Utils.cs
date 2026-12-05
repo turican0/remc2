@@ -82,166 +82,91 @@ public static class Utils
 		return keepBaseDir;
 	}
 
-	// the uses of a game ("name" of graphics.gameDetail.uses), added when the config has none
-	private static GameUses GameUsesOf(GameDetail gameDetail, string name)
+	// the folders the installer puts the enhanced graphics in (relative to the exe), per game and path name
+	private static readonly Dictionary<string, string> Mc1GraphicsFolders = new Dictionary<string, string>
 	{
-		if (gameDetail.uses == null)
-			gameDetail.uses = new List<GameUses>();
-		var uses = gameDetail.uses.Find(u => u.name == name);
-		if (uses == null)
+		{ "highResGraphicsFolder", "MC1/graphics/high-res" },
+		{ "fixedMenuGraphicsFolder", "MC1/graphics/fixed/menu" },
+	};
+	private static readonly Dictionary<string, string> Mc2GraphicsFolders = new Dictionary<string, string>
+	{
+		{ "highResGraphicsFolder", "MC2/graphics/high-res" },
+		{ "fixedMenuGraphicsFolder", "MC2/graphics/fixed/menu" },
+		{ "fixedTmapsFolder", "MC2/graphics/fixed/tmaps" },
+		{ "extendedFontsFolder", "MC2/graphics/fixed/fonts" },
+	};
+
+	// the path of a game in graphics.gameDetail.paths, added (with the installer's folder) when the config has none
+	private static PathEntry GraphicsPathOf(GameDetail gameDetail, string game, string name)
+	{
+		if (gameDetail.paths == null)
+			gameDetail.paths = new List<GamePaths>();
+		var gamePaths = gameDetail.paths.Find(p => p.game == game);
+		if (gamePaths == null)
 		{
-			uses = new GameUses { name = name };
-			gameDetail.uses.Add(uses);
+			gamePaths = new GamePaths { game = game, path = new List<PathEntry>() };
+			gameDetail.paths.Add(gamePaths);
 		}
-		return uses;
+		if (gamePaths.path == null)
+			gamePaths.path = new List<PathEntry>();
+		var path = gamePaths.path.Find(p => p.name == name);
+		if (path == null)
+		{
+			var folders = game == "MagicCarpet2" ? Mc2GraphicsFolders : Mc1GraphicsFolders;
+			path = new PathEntry { name = name, value = folders.TryGetValue(name, out var folder) ? folder : "" };
+			gamePaths.path.Add(path);
+		}
+		return path;
 	}
 
-	// the uses of Magic Carpet 2, whose graphics the MC2 options install
-	private static GameUses MagicCarpet2Uses(GameDetail gameDetail)
-	{
-		return GameUsesOf(gameDetail, "MagicCarpet2");
-	}
-
-	// changes the uses of Magic Carpet 1 and Hidden Worlds (they share the MC1 graphics) in the active settings
-	private static bool SetMc1Uses(string inputFile, string outputFilePath, Action<GameUses> set)
+	// whether the games use the graphics folder (the "enabled" of its path) in the active settings
+	private static bool SetGraphicsEnabled(string inputFile, string outputFilePath, string[] games, string name, bool enabled)
 	{
 		var json = File.ReadAllText(inputFile);
 		if (json == null)
 			return false;
 		var config = JsonConvert.DeserializeObject<Config>(json);
 		var setting = config.settings.FirstOrDefault(s => s.isActive);
-		if (setting == null)
+		if (setting?.graphics?.gameDetail == null)
 			return false;
-		set(GameUsesOf(setting.graphics.gameDetail, "MagicCarpet"));
-		set(GameUsesOf(setting.graphics.gameDetail, "HiddenWorlds"));
+		foreach (var game in games)
+			GraphicsPathOf(setting.graphics.gameDetail, game, name).enabled = enabled;
 		File.WriteAllText(outputFilePath, SerializeObject<Config>(config));
 		return true;
 	}
 
+	// Magic Carpet 1 and Hidden Worlds share the MC1 graphics
+	private static readonly string[] Mc1Games = { "MagicCarpet", "HiddenWorlds" };
+	private static readonly string[] Mc2Games = { "MagicCarpet2" };
+
 	public static bool SetMc1HighResGraphics(string inputFile, string outputFilePath, bool useHighResGraphics)
 	{
-		return SetMc1Uses(inputFile, outputFilePath, uses => uses.highResGraphics = useHighResGraphics);
+		return SetGraphicsEnabled(inputFile, outputFilePath, Mc1Games, "highResGraphicsFolder", useHighResGraphics);
 	}
 
 	public static bool SetMc1FixedMenuGraphics(string inputFile, string outputFilePath, bool useFixedMenuGraphics)
 	{
-		return SetMc1Uses(inputFile, outputFilePath, uses => uses.fixedMenuGraphics = useFixedMenuGraphics);
+		return SetGraphicsEnabled(inputFile, outputFilePath, Mc1Games, "fixedMenuGraphicsFolder", useFixedMenuGraphics);
 	}
 
 	public static bool SetHighResGraphics(string inputFile, string outputFilePath, bool useHighResGraphics)
 	{
-		var json = File.ReadAllText(inputFile);
-		if (json != null)
-		{
-			bool updated = false;
-
-			var config = JsonConvert.DeserializeObject<Config>(json);
-
-			foreach (var setting in config.settings)
-			{
-				if (setting.isActive)
-				{
-					MagicCarpet2Uses(setting.graphics.gameDetail).highResGraphics = useHighResGraphics;
-					updated = true;
-					break;
-				}
-			}
-
-			if (updated)
-			{
-				json = SerializeObject<Config>(config);
-				File.WriteAllText(outputFilePath, json);
-				return true;
-			}
-		}
-		return false;
+		return SetGraphicsEnabled(inputFile, outputFilePath, Mc2Games, "highResGraphicsFolder", useHighResGraphics);
 	}
 
 	public static bool SetFixedMenuGraphics(string inputFile, string outputFilePath, bool useFixedMenuGraphics)
 	{
-		var json = File.ReadAllText(inputFile);
-		if (json != null)
-		{
-			bool updated = false;
-
-			var config = JsonConvert.DeserializeObject<Config>(json);
-
-			foreach (var setting in config.settings)
-			{
-				if (setting.isActive)
-				{
-					MagicCarpet2Uses(setting.graphics.gameDetail).fixedMenuGraphics = useFixedMenuGraphics;
-					updated = true;
-					break;
-				}
-			}
-
-			if (updated)
-			{
-				json = SerializeObject<Config>(config);
-				File.WriteAllText(outputFilePath, json);
-				return true;
-			}
-		}
-		return false;
+		return SetGraphicsEnabled(inputFile, outputFilePath, Mc2Games, "fixedMenuGraphicsFolder", useFixedMenuGraphics);
 	}
 
 	public static bool SetFixedTmaps(string inputFile, string outputFilePath, bool useFixedTmaps)
 	{
-		var json = File.ReadAllText(inputFile);
-		if (json != null)
-		{
-			bool updated = false;
-
-			var config = JsonConvert.DeserializeObject<Config>(json);
-
-			foreach (var setting in config.settings)
-			{
-				if (setting.isActive)
-				{
-					MagicCarpet2Uses(setting.graphics.gameDetail).fixedTmaps = useFixedTmaps;
-					updated = true;
-					break;
-				}
-			}
-
-			if (updated)
-			{
-				json = SerializeObject<Config>(config);
-				File.WriteAllText(outputFilePath, json);
-				return true;
-			}
-		}
-		return false;
+		return SetGraphicsEnabled(inputFile, outputFilePath, Mc2Games, "fixedTmapsFolder", useFixedTmaps);
 	}
 
 	public static bool SetExtendedFonts(string inputFile, string outputFilePath, bool useExtendedFonts)
 	{
-		var json = File.ReadAllText(inputFile);
-		if (json != null)
-		{
-			bool updated = false;
-
-			var config = JsonConvert.DeserializeObject<Config>(json);
-
-			foreach (var setting in config.settings)
-			{
-				if (setting.isActive)
-				{
-					MagicCarpet2Uses(setting.graphics.gameDetail).extendedFonts = useExtendedFonts;
-					updated = true;
-					break;
-				}
-			}
-
-			if (updated)
-			{
-				json = SerializeObject<Config>(config);
-				File.WriteAllText(outputFilePath, json);
-				return true;
-			}
-		}
-		return false;
+		return SetGraphicsEnabled(inputFile, outputFilePath, Mc2Games, "extendedFontsFolder", useExtendedFonts);
 	}
 
 	public static string SerializeObject<t>(t arg)

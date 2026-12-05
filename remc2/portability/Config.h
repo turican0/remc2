@@ -34,11 +34,11 @@ private:
 public:
 
 	// the version of the config file format ("version" of a settings entry)
-	static constexpr const char* ConfigVersion = "2.0";
+	static constexpr const char* ConfigVersion = "3.0";
 
 	struct Settings
 	{
-		// the names of the games, the "name" of a paths entry
+		// the names of the games, the "game" of a paths entry
 		struct GameName
 		{
 			static constexpr const char* MagicCarpet = "MagicCarpet";
@@ -46,7 +46,7 @@ public:
 			static constexpr const char* MagicCarpet2 = "MagicCarpet2";
 		};
 
-		// the keys of the path entries
+		// the names of the path entries
 		struct PathKey
 		{
 			// "paths" of the settings entry
@@ -63,56 +63,41 @@ public:
 			static constexpr const char* ExtendedFontsFolder = "extendedFontsFolder";
 		};
 
-		// one path of a game: { "key": ..., "value": ... }
+		// one path of a game: { "name": ..., "value": ..., "enabled": ... }; enabled is whether the game uses the
+		// folder (the enhanced graphics of graphics.gameDetail; the other folders are always used)
 		struct Path
 		{
-			std::string m_Key;
+			std::string m_Name;
 			std::string m_Value;
+			bool m_Enabled = true;
 		};
 
-		// the paths of one game: { "name": ..., "path": [ ... ] }
-		struct NamedPaths
+		// the paths of one game: { "game": ..., "path": [ ... ] }
+		struct GamePaths
 		{
-			std::string m_Name;
+			std::string m_Game;
 			std::vector<Path> m_Path;
 		};
 
 		// a "paths" section: one entry per game
 		struct Paths
 		{
-			std::vector<NamedPaths> m_Entries;
+			std::vector<GamePaths> m_Entries;
 
-			// the value of the key of the game, empty if there is none
-			std::string Get(const std::string& name, const std::string& key) const;
-			// sets the value (adds the game and the key when they are not there yet)
-			void Set(const std::string& name, const std::string& key, const std::string& value);
-			bool Has(const std::string& name, const std::string& key) const;
-		};
+			// the value of the path of the game, empty if there is none
+			std::string Get(const std::string& game, const std::string& name) const;
+			// sets the value (adds the game and the path, enabled, when they are not there yet)
+			void Set(const std::string& game, const std::string& name, const std::string& value);
+			bool Has(const std::string& game, const std::string& name) const;
+			// whether the game uses the path; false if there is none
+			bool IsEnabled(const std::string& game, const std::string& name) const;
+			// (adds the game and the path, with no value, when they are not there yet)
+			void SetEnabled(const std::string& game, const std::string& name, bool enabled);
 
-		// which enhanced graphics a game uses: { "name": ..., "highResGraphics": ..., "fixedMenuGraphics": ..., ... }
-		struct Uses
-		{
-			bool m_HighResGraphics = false;
-			bool m_FixedMenuGraphics = false;
-			bool m_FixedTmaps = false;
-			bool m_ExtendedFonts = false;
-		};
-
-		struct NamedUses
-		{
-			std::string m_Name;
-			Uses m_Uses;
-		};
-
-		// the "uses" section of graphics.gameDetail: one entry per game
-		struct UsesList
-		{
-			std::vector<NamedUses> m_Entries;
-
-			// the uses of the game, all off if it has none
-			Uses Get(const std::string& name) const;
-			// sets the uses of the game (adds the game when it is not there yet)
-			void Set(const std::string& name, const Uses& uses);
+		private:
+			Path* Find(const std::string& game, const std::string& name);
+			const Path* Find(const std::string& game, const std::string& name) const;
+			Path& FindOrAdd(const std::string& game, const std::string& name);
 		};
 
 		struct Multiplayer
@@ -145,13 +130,14 @@ public:
 			int m_GameResHeight = 480;
 			int m_GameUiScale = 1;
 			int m_MapEntityScale = 1;
-			UsesList m_Uses; // the enhanced graphics each game uses
 			bool m_Sky = true;
 			bool m_Reflections = true;
 			bool m_DynamicLighting = true;
 			int m_ViewDistanceScale = 2;
 			float m_FogScale = 1.0f;
-			Paths m_Paths; // the graphics folders: highResGraphicsFolder, fixedMenuGraphicsFolder, fixedTmapsFolder, extendedFontsFolder
+			// the graphics folders: highResGraphicsFolder, fixedMenuGraphicsFolder, fixedTmapsFolder, extendedFontsFolder;
+			// enabled = the game uses them
+			Paths m_Paths;
 		};
 
 		struct Threading
@@ -339,7 +325,6 @@ public:
 	Settings::UiElement GetUiElement(const json& inGameUi, const char* name, const Settings::UiElement& defaults);
 	Settings::Sound GetSound(const json& settings);
 	Settings::Paths GetPaths(const json& parent);
-	Settings::UsesList GetUses(const json& gameDetail);
 	Settings::Paths GetSettingsPaths(const json& settings);
 	void ReadOldFolders(const json& settings, Settings& values);
 	Settings::Controls GetControls(const json& settings);
@@ -350,7 +335,6 @@ public:
 	void SaveSoundToDoc(Settings::Sound soundSettings);
 	void SavePathsToDoc(const Settings::Paths& paths); // the "paths" of the settings entry
 	void SetPaths(json& parent, const Settings::Paths& paths);
-	void SetUses(json& gameDetail, const Settings::UsesList& uses);
 	void SaveMultiplayerToDoc(Settings::Multiplayer multiplayerSettings);
 	void SaveGraphicsToDoc(Settings::Graphics graphics);
 	void SaveGameDetailToDoc(Settings::GameDetail gameDetail);

@@ -25,8 +25,8 @@
 
 GamePaths magicCarpetPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
 GamePaths hiddenWorldsPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
-Config::Settings::Uses magicCarpetUses;
-Config::Settings::Uses hiddenWorldsUses;
+Mc1GraphicsUses magicCarpetUses;
+Mc1GraphicsUses hiddenWorldsUses;
 std::string magicCarpetHighResGraphicsFolder = "MC1/graphics/high-res";
 std::string hiddenWorldsHighResGraphicsFolder = "MC1/graphics/high-res";
 std::string magicCarpetFixedMenuGraphicsFolder = "MC1/graphics/fixed/menu";
@@ -355,10 +355,12 @@ bool SetConfig() {
 		}
 	}
 	mapEntityScale = std::clamp(settingsValue.m_Graphics.m_GameDetail.m_MapEntityScale, 1, 4);
-	const Config::Settings::UsesList& uses = settingsValue.m_Graphics.m_GameDetail.m_Uses;
-	magicCarpetUses = uses.Get(GameName::MagicCarpet);
-	hiddenWorldsUses = uses.Get(GameName::HiddenWorlds);
-	const Config::Settings::Uses magicCarpet2Uses = uses.Get(GameName::MagicCarpet2);
+	// whether each game uses its graphics folders: the enabled of its paths
+	magicCarpetUses.m_HighResGraphics = graphicsPaths.IsEnabled(GameName::MagicCarpet, PathKey::HighResGraphicsFolder);
+	magicCarpetUses.m_FixedMenuGraphics = graphicsPaths.IsEnabled(GameName::MagicCarpet, PathKey::FixedMenuGraphicsFolder);
+	hiddenWorldsUses.m_HighResGraphics = graphicsPaths.IsEnabled(GameName::HiddenWorlds, PathKey::HighResGraphicsFolder);
+	hiddenWorldsUses.m_FixedMenuGraphics = graphicsPaths.IsEnabled(GameName::HiddenWorlds, PathKey::FixedMenuGraphicsFolder);
+	auto magicCarpet2Uses = [&](const char* key) { return graphicsPaths.IsEnabled(GameName::MagicCarpet2, key); };
 	// MC1 / HW: their own folders (remc1 checks them when the game is chosen), the defaults when the config has none
 	if (const std::string folder = graphicsPaths.Get(GameName::MagicCarpet, PathKey::HighResGraphicsFolder); !folder.empty())
 		magicCarpetHighResGraphicsFolder = folder;
@@ -370,7 +372,7 @@ bool SetConfig() {
 		hiddenWorldsFixedMenuGraphicsFolder = folder;
 
 	highResGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::HighResGraphicsFolder);
-	if (magicCarpet2Uses.m_HighResGraphics && strlen(highResGraphicsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::HighResGraphicsFolder) && strlen(highResGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(highResGraphicsFolder.c_str())))
 	{
 		bigSprites = true;
@@ -383,21 +385,21 @@ bool SetConfig() {
 	}
 
 	fixedMenuGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::FixedMenuGraphicsFolder);
-	if (magicCarpet2Uses.m_FixedMenuGraphics && strlen(fixedMenuGraphicsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::FixedMenuGraphicsFolder) && strlen(fixedMenuGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(fixedMenuGraphicsFolder.c_str())))
 	{
 		fixedMenuGraphics = true;
 	}
 
 	fixedTmapsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::FixedTmapsFolder);
-	if (magicCarpet2Uses.m_FixedTmaps && strlen(fixedTmapsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::FixedTmapsFolder) && strlen(fixedTmapsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(fixedTmapsFolder.c_str())))
 	{
 		fixedTmaps = true;
 	}
 
 	extendedFontsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::ExtendedFontsFolder);
-	if (magicCarpet2Uses.m_ExtendedFonts && strlen(extendedFontsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::ExtendedFontsFolder) && strlen(extendedFontsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(extendedFontsFolder.c_str())))
 	{
 		extendedFonts = true;

@@ -156,7 +156,6 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		if (dlg.ShowModal() == wxID_OK)
 		{
 			auto folderSettings = dlg.GetFolders();
-			m_cfg.m_GameDetail.m_Uses = folderSettings.m_Uses;
 			m_cfg.m_GameDetail.m_Paths = folderSettings.m_Paths;
 			if (dlg.HasChanges()) // Save with nothing changed is no change
 				MarkChanged();

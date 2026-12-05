@@ -10,7 +10,7 @@ const char* const GraphicsFoldersDialog::kGameLabels[kGameCount] = { "Magic Carp
 
 GraphicsFoldersDialog::GraphicsFoldersDialog(wxWindow* parent, const Config::Settings::GameDetail& d)
 	: SaveCancelDialog(parent, wxID_ANY, "Select Graphics Files Folders", wxDefaultPosition, wxSize(600, 300),
-		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(d.m_Paths), m_uses(d.m_Uses), m_initialDetail(d)
+		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(d.m_Paths), m_initialDetail(d)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 	m_panel = panel;
@@ -145,8 +145,7 @@ Config::Settings::GameDetail GraphicsFoldersDialog::GetFolders() const
 {
 	Config::Settings::GameDetail d = m_initialDetail;
 	d.m_Paths = m_paths;
-	d.m_Uses = m_uses;
-	StoreGame(d.m_Paths, d.m_Uses, m_currentGame); // the game shown: its fields may not be stored yet
+	StoreGame(d.m_Paths, m_currentGame); // the game shown: its fields may not be stored yet
 	return d;
 }
 
@@ -156,7 +155,7 @@ void GraphicsFoldersDialog::OnGameChanged(wxCommandEvent& evt)
 	if (game < 0 || game >= kGameCount || game == m_currentGame)
 		return;
 	NoteShownChanges(); // the controls are about to show the other game
-	StoreGame(m_paths, m_uses, m_currentGame);
+	StoreGame(m_paths, m_currentGame);
 	m_currentGame = game;
 	LoadGame(game);
 	SnapshotShown();
@@ -164,12 +163,12 @@ void GraphicsFoldersDialog::OnGameChanged(wxCommandEvent& evt)
 
 void GraphicsFoldersDialog::LoadGame(int game)
 {
+	using PathKey = Config::Settings::PathKey;
 	const char* name = kGameNames[game];
-	const Config::Settings::Uses uses = m_uses.Get(name);
-	m_chkHighRes->SetValue(uses.m_HighResGraphics);
-	m_chkFixedMenu->SetValue(uses.m_FixedMenuGraphics);
-	m_chkFixedTmaps->SetValue(uses.m_FixedTmaps);
-	m_chkFonts->SetValue(uses.m_ExtendedFonts);
+	m_chkHighRes->SetValue(m_paths.IsEnabled(name, PathKey::HighResGraphicsFolder));
+	m_chkFixedMenu->SetValue(m_paths.IsEnabled(name, PathKey::FixedMenuGraphicsFolder));
+	m_chkFixedTmaps->SetValue(m_paths.IsEnabled(name, PathKey::FixedTmapsFolder));
+	m_chkFonts->SetValue(m_paths.IsEnabled(name, PathKey::ExtendedFontsFolder));
 	for (auto& row : m_rows)
 	{
 		row.ctrl->Enable(row.chk->GetValue());
@@ -188,32 +187,26 @@ void GraphicsFoldersDialog::LoadGame(int game)
 	m_panel->Layout();
 }
 
-void GraphicsFoldersDialog::StoreGame(Config::Settings::Paths& paths, Config::Settings::UsesList& usesList, int game) const
+void GraphicsFoldersDialog::StoreGame(Config::Settings::Paths& paths, int game) const
 {
 	// MC1 / HW keep the fixed tmaps and extended fonts they had (their rows are hidden)
-	Config::Settings::Uses uses = usesList.Get(kGameNames[game]);
-	uses.m_HighResGraphics = m_chkHighRes->GetValue();
-	uses.m_FixedMenuGraphics = m_chkFixedMenu->GetValue();
+	using PathKey = Config::Settings::PathKey;
+	SetPath(paths, game, PathKey::HighResGraphicsFolder, m_graphicsFolderCtrl->GetValue(), m_chkHighRes->GetValue());
+	SetPath(paths, game, PathKey::FixedMenuGraphicsFolder, m_menuFolderCtrl->GetValue(), m_chkFixedMenu->GetValue());
 	if (game == kMagicCarpet2)
 	{
-		uses.m_FixedTmaps = m_chkFixedTmaps->GetValue();
-		uses.m_ExtendedFonts = m_chkFonts->GetValue();
-	}
-	usesList.Set(kGameNames[game], uses);
-
-	SetPath(paths, game, Config::Settings::PathKey::HighResGraphicsFolder, m_graphicsFolderCtrl->GetValue());
-	SetPath(paths, game, Config::Settings::PathKey::FixedMenuGraphicsFolder, m_menuFolderCtrl->GetValue());
-	if (game == kMagicCarpet2)
-	{
-		SetPath(paths, game, Config::Settings::PathKey::FixedTmapsFolder, m_tmapsFolderCtrl->GetValue());
-		SetPath(paths, game, Config::Settings::PathKey::ExtendedFontsFolder, m_fontFolderCtrl->GetValue());
+		SetPath(paths, game, PathKey::FixedTmapsFolder, m_tmapsFolderCtrl->GetValue(), m_chkFixedTmaps->GetValue());
+		SetPath(paths, game, PathKey::ExtendedFontsFolder, m_fontFolderCtrl->GetValue(), m_chkFonts->GetValue());
 	}
 }
 
-// an empty folder is only written when the game already has the key, so a config gets no empty entries it did not have
-void GraphicsFoldersDialog::SetPath(Config::Settings::Paths& paths, int game, const char* key, const wxString& value)
+// the folder and whether the game uses it; a path the game has not got is only added when it has a folder or is
+// used (with no folder: the game's default folder), so a config gets no empty entries it did not have
+void GraphicsFoldersDialog::SetPath(Config::Settings::Paths& paths, int game, const char* key, const wxString& value, bool enabled)
 {
 	const std::string folder = value.ToStdString();
-	if (!folder.empty() || paths.Has(kGameNames[game], key))
-		paths.Set(kGameNames[game], key, folder);
+	if (folder.empty() && !enabled && !paths.Has(kGameNames[game], key))
+		return;
+	paths.Set(kGameNames[game], key, folder);
+	paths.SetEnabled(kGameNames[game], key, enabled);
 }
