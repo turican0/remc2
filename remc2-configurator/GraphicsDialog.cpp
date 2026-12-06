@@ -88,11 +88,8 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 				m_cfg.m_GameDetail.m_MapEntityScale = VrDialog::kMapEntityScale;
 				MarkChanged();
 			}
-			const Config::Settings::OpenXR before = m_cfg.m_Hardware.m_OpenXR;
 			m_cfg.m_Hardware.m_OpenXR = dlg.GetSettings();
-			if (before.m_Enabled != m_cfg.m_Hardware.m_OpenXR.m_Enabled
-				|| before.m_EyeWidth != m_cfg.m_Hardware.m_OpenXR.m_EyeWidth
-				|| before.m_EyeHeight != m_cfg.m_Hardware.m_OpenXR.m_EyeHeight)
+			if (dlg.HasChanges()) // Save with nothing changed is no change
 				MarkChanged();
 			// One or the other: a VR headset turns Looking Glass off
 			if (m_cfg.m_Hardware.m_OpenXR.m_Enabled)
