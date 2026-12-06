@@ -10,6 +10,7 @@
 #include "Mc1Graphics.h"
 #include "Mc1Level.h"
 #include "Mc1Minimap.h"
+#include "Mc1Render.h"
 #include "Mc1Screen.h"
 #include "Mc1Shared.h"
 #include "../../remc2/engine/read_config.h"
@@ -502,11 +503,14 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
 	// the rest of the mana of the owner to the next cast as the bar, the casts as the dots (two in a column)
 	FillRect(x + 4 * s, y + 0x24 * s, owner->mana_0x8C_140 % spell->dword_0x88_136 * 0x38 / spell->dword_0x88_136 * s, 4 * s, bar);
+	const bool solidDots = Mc1HwVr();
 	int32_t casts = owner->mana_0x8C_140 / spell->dword_0x88_136;
 	for (int32_t column = 0; column < 0x1B && casts; column++)
 		for (int32_t i = 0; i < 2 && casts; i++, casts--)
 		{
-			if (s == 1)
+			if (solidDots)
+				FillRect(x + (4 + column * 2) * s, y + (0x24 + i * 2) * s, 2 * s, 2 * s, dot);
+			else if (s == 1)
 				PutPixel(x + 4 + column * 2, y + 0x24 + i * 2, dot);
 			else
 				FillRect(x + (4 + column * 2) * s, y + (0x24 + i * 2) * s, s, s, dot);

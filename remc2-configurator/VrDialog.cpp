@@ -132,15 +132,21 @@ void VrDialog::UpdateEnabled()
 void VrDialog::OnEnabledChanged(wxCommandEvent&)
 {
 	UpdateEnabled();
-	if (!TurnedOn() || m_mapEntityScale >= kMapEntityScale)
+	if (!TurnedOn())
 		return;
 
-	wxMessageBox(wxString::Format(
-		"For the VR headset, this display setting has been auto-changed:\n"
-		"-Map marking scale: %dx\n"
-		"It is applied when you press Save in the VR Headset Settings Dialog",
-		kMapEntityScale),
-		"Display Settings auto changed!", wxOK | wxICON_INFORMATION, this);
+	wxString changes;
+	if (m_mapEntityScale < kMapEntityScale)
+		changes << wxString::Format("-Map marking scale: %dx\n", kMapEntityScale);
+	changes << wxString::Format(
+		"-Top bar: %d pixels down from the top\n"
+		"-Spell icons: %d pixels down from the top\n"
+		"-Spell menu: centred, %d pixels up from the bottom\n",
+		kUiMarginTop, kUiMarginTop, kSpellMenuMarginBottom);
+	wxMessageBox(
+		"For the VR headset, these settings have been auto-changed:\n" + changes +
+		"They are applied when you press Save in the VR Headset Settings Dialog",
+		"Settings auto changed!", wxOK | wxICON_INFORMATION, this);
 }
 
 void VrDialog::OnOK(wxCommandEvent&)
