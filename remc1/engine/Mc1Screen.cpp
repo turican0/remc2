@@ -373,7 +373,15 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 {
 	// the view port in the top right corner: size * 8 x size * 5 (320), size * 16 x size * 12 (640)
 	uint16_t width, height;
-	if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi)
+	if (Mc1HwVr())
+	{
+		// port (VR headset): the whole screen, the normal view of the eyes; the map and the spells go over it
+		(void)size;
+		*viewPortOffset_B5CA0_B5C90 = 0;
+		width = (uint16_t)*screenWidth_12EFF0_12EFE0;
+		height = (uint16_t)*screenHeight_12EFF8_12EFE8;
+	}
+	else if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi)
 	{
 		*viewPortOffset_B5CA0_B5C90 = *screenWidth_12EFF0_12EFE0 - size * 8;
 		width = (uint16_t)(size * 8);
@@ -381,12 +389,10 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 	}
 	else
 	{
-		// port: from the right edge of the map (17Eh wide, 2231E) to the right of the screen, from the top down to the
-		// spells table (Mc1SpellTablePosition) less the original gap of 2; the original size * 16 x size * 12 at 180h
-		// (256 x 192 at 640x480, as here). Rounded to 4 pixels as the renderers draw groups of 4: the left edge up (180h
-		// as the original), the width and height down, so the view port stays within the screen and clear of the map and
-		// the table
-		// the table. With lowResScaledUi the layout is in the low res UI's doubled coordinates: halved to the pixels
+		// port: from the top right of the map (Mc1MapSize at 0, 0: map x + width, map y) to the right of the spells table
+		// at its top (Mc1SpellTablePosition: table x + width, table y). Rounded to 4 pixels as the renderers draw groups
+		// of 4: the left edge up, the width and height down, so it stays clear of the map and the table. With
+		// lowResScaledUi the layout is in the low res UI's doubled coordinates: halved to the pixels
 		(void)size;
 		const uint8_t scale = Mc1UiScale();
 		const int32_t uiFactor = (*videoMode_12F02E_12F01E & 1) ? 2 : 1;
@@ -394,10 +400,11 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 		Mc1SpellTablePosition(&tableX, &tableY, scale);
 		int32_t mapWidth, mapHeight;
 		Mc1MapSize(&mapWidth, &mapHeight, scale);
-		const int32_t left = (std::min)((mapWidth / uiFactor + 3) & ~3, (int32_t)*screenWidth_12EFF0_12EFE0);
+		const int32_t left = (mapWidth / uiFactor + 3) & ~3;
+		const int32_t right = (tableX + Mc1SpellTableWidth(scale)) / uiFactor;
 		*viewPortOffset_B5CA0_B5C90 = left;
-		width = (uint16_t)((std::max)((int32_t)*screenWidth_12EFF0_12EFE0 - left, 0) & ~3);
-		height = (uint16_t)((std::max)((tableY - 2 * scale) / uiFactor, 0) & ~3);
+		width = (uint16_t)((std::max)(right - left, 0) & ~3);
+		height = (uint16_t)((std::max)(tableY / uiFactor, 0) & ~3);
 	}
 	viewPort.SetRenderViewPortSize_BCD45(*workScreen_12EFF4_12EFE4 + *viewPortOffset_B5CA0_B5C90, *screenWidth_12EFF0_12EFE0, width, height);
 }
