@@ -221,6 +221,8 @@ bool SetConfig() {
 	mc1EntityLimit = settingsValue.m_Game.m_Mc1EntityLimit;
 	mc1SpellMenu = settingsValue.m_Game.m_Mc1SpellMenu;
 	mc1FollowFix = settingsValue.m_Game.m_Mc1FollowFix;
+	if (CommandLineParams.GetMc1FollowFix() >= 0)
+		mc1FollowFix = CommandLineParams.GetMc1FollowFix() != 0; // --mc1_follow_fix / --no_mc1_follow_fix
 	if (settingsValue.m_Game.m_SkipIntro)
 		config_skip_screen = 1;
 	else
