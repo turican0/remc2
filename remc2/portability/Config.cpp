@@ -191,6 +191,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 		gameValues.m_SkipIntro = ReadBoolValue(game, "skipIntro");
 		if (game.contains("mc1EntityLimit") && game["mc1EntityLimit"].is_number())
 			gameValues.m_Mc1EntityLimit = game["mc1EntityLimit"].get<int>();
+		if (game.contains("mc1FollowFix") && game["mc1FollowFix"].is_boolean())
+			gameValues.m_Mc1FollowFix = game["mc1FollowFix"].get<bool>();
 	}
 	return gameValues;
 }
@@ -789,6 +791,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetInt(game, "maxGameFps", gameSettings.m_MaxGameFps);
 	SetBool(game, "skipIntro", gameSettings.m_SkipIntro);
 	SetInt(game, "mc1EntityLimit", gameSettings.m_Mc1EntityLimit);
+	SetBool(game, "mc1FollowFix", gameSettings.m_Mc1FollowFix);
 }
 
 void Config::SaveControlsToDoc(Config::Settings::Controls controlSettings)

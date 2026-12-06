@@ -204,6 +204,7 @@ public:
 			int m_MaxGameFps = 0;
 			bool m_SkipIntro = false;
 			int m_Mc1EntityLimit = 32767; // MC1 / HW: 1000 the original, up to 32767
+			bool m_Mc1FollowFix = true; // MC1 / HW: the fixed creature chain (dragon segments)
 		};
 
 		struct Mouse

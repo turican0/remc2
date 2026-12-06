@@ -29,6 +29,11 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	entityRow->Add(entityLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
 	entityRow->Add(m_mc1EntityLimit, wxSizerFlags(0));
 
+	// ── MC1 creature chain fix checkbox ─────────────────────────────────────
+	m_mc1FollowFix = new wxCheckBox(panel, wxID_ANY, "Magic Carpet 1: fixed creature chains");
+	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
+	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain).");
+
 	// ── Skip Intro checkbox ──────────────────────────────────────────────────
 	m_skipIntro = new wxCheckBox(panel, wxID_ANY, "Skip Intro");
 	m_skipIntro->SetValue(g.m_SkipIntro);
@@ -45,6 +50,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
 	mainSizer->Add(maxRow, rowFlags);
 	mainSizer->Add(entityRow, rowFlags);
+	mainSizer->Add(m_mc1FollowFix, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
 	mainSizer->AddStretchSpacer(1);
 	mainSizer->Add(btnSizer, wxSizerFlags(0).Expand().Border(wxALL, 8));
@@ -62,5 +68,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_MaxGameFps = m_maxGameFps->GetValue();
 	g.m_SkipIntro = m_skipIntro->GetValue();
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
+	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
 	return g;
 }
