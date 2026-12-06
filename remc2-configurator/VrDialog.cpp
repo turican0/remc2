@@ -19,12 +19,13 @@ const VrDialog::Preset VrDialog::s_presets[] = {
 static constexpr int kMaxEyeWidth = 3840;    // the game's largest resolution
 static constexpr int kMaxEyeHeight = 2160;
 
-VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg)
-	: wxDialog(parent, wxID_ANY, "VR Headset Settings",
+VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg, int mapEntityScale)
+	: SaveCancelDialog(parent, wxID_ANY, "VR Headset Settings",
 		wxDefaultPosition, wxSize(460, 300),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	m_cfg = cfg;
+	m_mapEntityScale = mapEntityScale;
 
 	auto* main = new wxBoxSizer(wxVERTICAL);
 
@@ -39,7 +40,7 @@ VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg)
 	m_chkEnabled->SetValue(cfg.m_Enabled);
 	m_chkEnabled->SetToolTip("Draws the game for a VR headset when one is found.");
 	main->Add(m_chkEnabled, 0, wxLEFT | wxRIGHT | wxTOP, 14);
-	m_chkEnabled->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) { UpdateEnabled(); });
+	m_chkEnabled->Bind(wxEVT_CHECKBOX, &VrDialog::OnEnabledChanged, this);
 
 	// ── Eye resolution ────────────────────────────────────────────────────────
 	auto* grid = new wxFlexGridSizer(/*rows*/3, /*cols*/2, /*vgap*/10, /*hgap*/12);
@@ -53,6 +54,7 @@ VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg)
 	m_choicePreset->SetToolTip("Sets the eye resolution for a headset.");
 	grid->Add(m_choicePreset, 0, wxEXPAND);
 	m_choicePreset->Bind(wxEVT_CHOICE, &VrDialog::OnPreset, this);
+	IgnoreChanges(m_choicePreset);   // it only fills in the eye sizes, which are the setting
 
 	grid->Add(new wxStaticText(this, wxID_ANY, "Eye width:"), 0, wxALIGN_CENTER_VERTICAL);
 	m_spinEyeWidth = new wxSpinCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(80, -1),
@@ -124,6 +126,21 @@ void VrDialog::UpdateEnabled()
 	const bool enabled = m_chkEnabled->GetValue();
 	for (wxWindow* control : std::initializer_list<wxWindow*>{ m_choicePreset, m_spinEyeWidth, m_spinEyeHeight })
 		control->Enable(enabled);
+}
+
+// Ticked when it was off: says what turning it on also sets (applied when this dialog is OK'd)
+void VrDialog::OnEnabledChanged(wxCommandEvent&)
+{
+	UpdateEnabled();
+	if (!TurnedOn() || m_mapEntityScale >= kMapEntityScale)
+		return;
+
+	wxMessageBox(wxString::Format(
+		"For the VR headset, this display setting has been auto-changed:\n"
+		"-Map marking scale: %dx\n"
+		"It is applied when you press Save in the VR Headset Settings Dialog",
+		kMapEntityScale),
+		"Display Settings auto changed!", wxOK | wxICON_INFORMATION, this);
 }
 
 void VrDialog::OnOK(wxCommandEvent&)

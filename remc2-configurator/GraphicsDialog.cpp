@@ -79,9 +79,15 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	m_btnVr->SetToolTip("VR headset output through OpenXR, and the eye resolution. Hardware renderer only.");
 	main->Add(m_btnVr, 0, wxALIGN_CENTER | wxLEFT | wxBOTTOM, 10);
 	m_btnVr->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-		VrDialog dlg(this, m_cfg.m_Hardware.m_OpenXR);
+		VrDialog dlg(this, m_cfg.m_Hardware.m_OpenXR, m_cfg.m_GameDetail.m_MapEntityScale);
 		if (dlg.ShowModal() == wxID_OK)
 		{
+			// Turned on: the map markings it needs (the dialog told the user when it was ticked)
+			if (dlg.TurnedOn() && m_cfg.m_GameDetail.m_MapEntityScale < VrDialog::kMapEntityScale)
+			{
+				m_cfg.m_GameDetail.m_MapEntityScale = VrDialog::kMapEntityScale;
+				MarkChanged();
+			}
 			const Config::Settings::OpenXR before = m_cfg.m_Hardware.m_OpenXR;
 			m_cfg.m_Hardware.m_OpenXR = dlg.GetSettings();
 			if (before.m_Enabled != m_cfg.m_Hardware.m_OpenXR.m_Enabled
