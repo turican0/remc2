@@ -20,6 +20,9 @@ extern Type_Mc1Settings_AE408_AE3F8* mc1Settings_AE408_AE3F8;
 // indexes: 32767 at most)
 extern Type_Mc1Entity* mc1Entities;
 extern int32_t mc1EntityCount;
+// port: the fixed creature chain (CreatureFollow_19550_19550), mc1FollowFix of config.json, off as the original
+// in the regression tests and with the input recorded in DOSBox
+extern bool mc1FollowFixActive;
 extern uint8_t* textPointers_AE238_AE228[80];
 // the video mode is videoMode_12F02E_12F01E (Mc1Shared.h)
 extern uint8_t byte_939CC_939CC;

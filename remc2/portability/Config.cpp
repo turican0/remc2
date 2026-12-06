@@ -195,6 +195,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1EntityLimit = game["mc1EntityLimit"].get<int>();
 		if (game.contains("mc1SpellMenu"))
 			gameValues.m_Mc1SpellMenu = ReadBoolValue(game, "mc1SpellMenu");
+		if (game.contains("mc1FollowFix"))
+			gameValues.m_Mc1FollowFix = ReadBoolValue(game, "mc1FollowFix");
 	}
 	return gameValues;
 }
@@ -873,6 +875,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetBool(game, "skipIntro", gameSettings.m_SkipIntro);
 	SetInt(game, "mc1EntityLimit", gameSettings.m_Mc1EntityLimit);
 	SetBool(game, "mc1SpellMenu", gameSettings.m_Mc1SpellMenu);
+	SetBool(game, "mc1FollowFix", gameSettings.m_Mc1FollowFix);
 }
 
 void Config::SaveControlsToDoc(Config::Settings::Controls controlSettings)

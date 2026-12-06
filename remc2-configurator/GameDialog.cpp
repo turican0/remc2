@@ -42,9 +42,14 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_mc1SpellMenu->SetValue(g.m_Mc1SpellMenu);
 	m_mc1SpellMenu->SetToolTip("Magic Carpet 1 and Hidden Worlds: holding Ctrl in flight shows a spell menu");
 
+	m_mc1FollowFix = new wxCheckBox(mc1Parent, wxID_ANY, "Fixed creature chains");
+	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
+	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain).");
+
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
 	mc1Box->Add(entityRow, innerFlags);
 	mc1Box->Add(m_mc1SpellMenu, innerFlags);
+	mc1Box->Add(m_mc1FollowFix, innerFlags);
 
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
@@ -75,5 +80,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_SkipIntro = m_skipIntro->GetValue();
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
+	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
 	return g;
 }

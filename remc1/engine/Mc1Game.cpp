@@ -42,6 +42,7 @@ Type_Mc1State_AE400_AE3F0* mc1State_AE400_AE3F0 = nullptr;
 Type_Mc1Settings_AE408_AE3F8* mc1Settings_AE408_AE3F8 = nullptr;
 Type_Mc1Entity* mc1Entities = nullptr;
 int32_t mc1EntityCount = 1000;
+bool mc1FollowFixActive = false;
 uint8_t* textPointers_AE238_AE228[80];
 uint8_t byte_939CC_939CC = 1;
 uint8_t byte_939CD_939CD = 1;
@@ -521,6 +522,7 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 	// port: the regression tests and the input recorded in DOSBox (REMC1_PLAY) always with the 1000 entities of the original
 	const bool asOriginal = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
 	mc1EntityCount = asOriginal ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
+	mc1FollowFixActive = !asOriginal && mc1FollowFix;
 	// port: and only with the recorded input, the real keyboard, mouse and joystick ignored
 	sdlInputLocked = asOriginal;
 	// port: 10000h of them, so the index of a missing entity (FC3Ah) reads a zero entity as in DOS
