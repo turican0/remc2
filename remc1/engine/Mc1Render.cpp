@@ -17,6 +17,7 @@
 #include "../../remc2/engine/globals.h"
 #include "../../remc2/engine/ReadAndDecompress.h"
 #include "../../remc2/engine/read_config.h"
+#include "../../remc2/engine/Vr.h"
 #include "../../remc2/portability/port_filesystem.h"
 #include "../../remc2/shared/EventDispatcher.h"
 
@@ -178,6 +179,11 @@ bool Mc1HwAnaglyphStereo()
 	return m_render == "HW";
 }
 
+bool Mc1HwVr()
+{
+	return m_render == "HW" && IsVrHeadsetActive();
+}
+
 // the screens without the world (the menus) are shown whole
 void Mc1HwAlphaAfterBlit()
 {
@@ -237,6 +243,13 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 		hwView[0] = hwView[1] = 0xFFFF;
 	}
 	renderGame = RenderGame::MC1;
+
+	// port (VR headset): the full view only, the screen modes of F10 / Alt+H (on before the headset was found) off
+	if (Mc1HwVr())
+	{
+		state->screenSize_0x219B_8603 = 0;
+		state->vfx_0x219E_8606 = 0;
+	}
 
 	// 31311: the blur switched on for this frame (state +219Ch kept and put back at 3159E) when the wizard of the game
 	// flies faster than 50h in the full view of 320x200, not in the views of 30D90 that return before it (VFX in 640,
@@ -301,6 +314,15 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 
 	(void)screen; // the work screen, as pdwScreenBuffer_351628 in remc2
 	HwBeginWorld();
+	// port (VR headset): the head looks around, the view only (as MC2 adds its head tracker to the camera). The carpet
+	// still flies and aims where the mouse steers it; the head's roll is added by GameRenderHW
+	if (Mc1HwVr())
+	{
+		int32_t headYaw, headPitch;
+		GetVrHeadsetAxes(headYaw, headPitch);
+		yaw = (int16_t)((yaw + headYaw) & 0x7FF);
+		pitch = (int16_t)(pitch + headPitch);
+	}
 	mc1Renderer->DrawWorld_411A0(posX, posY, yaw, posZ, pitch, roll, fov);
 
 	smalltitBuffer_E9C38 = savedScratch;

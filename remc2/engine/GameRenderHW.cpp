@@ -346,7 +346,7 @@ void GameRenderHW::DrawWorld_411A0(int posX, int posY, int16_t yaw, int16_t posZ
 // 640x480). The red-blue (screen size 1) is the GPU's anaglyph (Mc1AnaglyphStereo)
 bool GameRenderHW::Mc1SoftwareMode()
 {
-	if (!RenderMc1())
+	if (!RenderMc1() || IsVrHeadsetActive())   // VR: the headset's eyes, not MC1's screen modes
 		return false;
 	const auto& settings = world_D41A0.m_GameSettings;
 	if (settings.graphics_0x2192.xxxx_0x2193)
@@ -358,7 +358,7 @@ bool GameRenderHW::Mc1SoftwareMode()
 // the join of the eyes in 30B30 with this renderer)
 bool GameRenderHW::Mc1AnaglyphStereo()
 {
-	if (!RenderMc1())
+	if (!RenderMc1() || IsVrHeadsetActive())
 		return false;
 	const auto& settings = world_D41A0.m_GameSettings;
 	return !settings.graphics_0x2192.xxxx_0x2193 && settings.m_Display.m_uiScreenSize == 1;

@@ -37,6 +37,7 @@ void InitGraphics_44730_44A70()
 		return;
 	graphicsInitialized_93A84_93A84 = 1;
 	// port: opens the window, the first palette call does it in MC2
+	vrCarpetDayOnly = true; // the VR carpet: MC1 has the day one only
 	VGA_Init(windowResWidth, windowResHeight, gameResWidth, gameResHeight, maintainAspectRatio, displayIndex);
 	// port: the gamepad of remc2 as the mouse and the keys (MC2 sub_main)
 	gamepad_init(gameResWidth, gameResHeight);

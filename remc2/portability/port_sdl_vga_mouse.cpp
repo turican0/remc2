@@ -1241,11 +1241,14 @@ void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer) {
 	SOUND_UPDATE();
 }
 
+bool vrCarpetDayOnly = false;
+
 void SubVulkanBlit(SDL_Surface* palettisedSurface, const uint8_t* alphaBuffer, SDL_Rect srcRect, SDL_Rect destRect)
 {
-	// The VR carpet matches the level: day, night or cave
+	// The VR carpet matches the level: day, night or cave (MC1: always day)
 	if (auto* openXRRenderer = dynamic_cast<OpenXRRenderer*>(m_vulkanRenderer))
-		openXRRenderer->SetCarpetLevelType(static_cast<int>(world_D41A0.terrain_2FECE.MapType));
+		openXRRenderer->SetCarpetLevelType(vrCarpetDayOnly ? static_cast<int>(MapType_t::Day)
+			: static_cast<int>(world_D41A0.terrain_2FECE.MapType));
 	if (m_vulkanRenderer->BeginFrame(palettisedSurface, alphaBuffer, srcRect, destRect))
 	{
 		m_vulkanRenderer->EndFrame();
