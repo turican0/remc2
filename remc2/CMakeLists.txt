@@ -42,6 +42,7 @@ set(SOURCE_FILES_ENGINE
     "shared/EventDispatcher.h"
     "shared/Event.h"
     "shared/EventType.h"
+    "shared/VrHeadPose.h"
     "shared/IEvent.h"
     "shared/ResourceType.h"
     "engine/GameBitmap.cpp"
@@ -235,6 +236,8 @@ set(SOURCE_FILES__portability
     "portability/LookingGlassRenderer.h"
     "portability/AnaglyphRenderer.cpp"
     "portability/AnaglyphRenderer.h"
+    "portability/OpenXRRenderer.cpp"
+    "portability/OpenXRRenderer.h"
     "portability/RenderPolygon.h"
     "portability/port_sdl_joystick.cpp"
     "portability/port_sdl_joystick.h"
@@ -395,6 +398,11 @@ install(
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/high-res
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/fixed
     DESTINATION bin/MC1/graphics
+)
+install(
+    DIRECTORY
+    ${CMAKE_SOURCE_DIR}/enhancedassets/vr
+    DESTINATION bin
 )
 
 if (WIN32)

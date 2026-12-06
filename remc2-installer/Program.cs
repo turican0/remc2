@@ -219,6 +219,8 @@ namespace remc2_installer
                                     new Files(@"..\enhancedassets\MC1\music-ogg\*.*")),
 								new Dir(new Id("AWE32DATA_INSTALLDIR"), @"sound\awe32data",
                                     new Files(@"..\enhancedassets\sound\awe32data\*.*")),
+								new Dir(new Id("VR_INSTALLDIR"), @"vr",
+                                    new Files(@"..\enhancedassets\vr\*.*")),
                                 new Dir(new Id("EXTRACT_INSTALLDIR"), @"Extract",
 #if WIN64
 									new File(new Id("VC_Redist_EXE"), @"Extract\VC_redist.x64.exe"))),
