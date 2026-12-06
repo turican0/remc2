@@ -215,8 +215,21 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 		// the number of tiles from the size of the block file loaded (blk0-1.dat 32px: 8 x 19, blk0-0.dat 16px: 16 x 11)
 		const uint32_t tileSize = state->tileTextureSize_0x21A0_8608;
 		const Type_Mc1FileEntry& blocks = tileSize == 0x10 ? blockFiles16_996E0_996E0[0] : blockFiles32_99738_99738[0];
-		UpdateTileTextures(tileSize, blockData_AE3F0_AE3E0, MapType_t::Day, TileCountFromBytes(tileSize, (long)blocks.size_0x24));
-		if (skyData_AE3D8_AE3C8)
+		const uint32_t tileCount = TileCountFromBytes(tileSize, (long)blocks.size_0x24);
+		// the high-res graphics (Mc1Files.h): the 32px blocks as 128px tiles (256 wide, 2 a row, as MC2 block128.data),
+		// the sky 1024x1024; the renderer scales the texture coordinates of the game by the tile size of the atlas
+		std::vector<uint8_t> highBlocks, highSky;
+		if (!mc1HighResPath.empty() && tileSize == 0x20)
+			highBlocks = ReadMc1HighResFile(Mc1HighResName("blk0-1-128.data", "blk1-1-128.data"), (size_t)tileCount * 128 * 128);
+		if (!mc1HighResPath.empty())
+			highSky = ReadMc1HighResFile(Mc1HighResName("sky-1024.data", "sky1-0-1024.data"), 1024 * 1024);
+		if (!highBlocks.empty())
+			UpdateTileTextures(128, highBlocks.data(), MapType_t::Day, tileCount);
+		else
+			UpdateTileTextures(tileSize, blockData_AE3F0_AE3E0, MapType_t::Day, tileCount);
+		if (!highSky.empty())
+			UpdateSkyTexture(1024, highSky.data());
+		else if (skyData_AE3D8_AE3C8)
 			UpdateSkyTexture(256, skyData_AE3D8_AE3C8);
 		UploadLoadedTmapTextures();
 		if (pdwScreenAlphaBuffer)

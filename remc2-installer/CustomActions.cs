@@ -167,5 +167,40 @@ public class CustomActions
 			return ActionResult.Failure;
 		}
 	}
+
+	// the yes / no MSI property of an option to the config.json of the install folder
+	static ActionResult SetConfigOption(Session session, string property, string option, Func<string, string, bool, bool> set)
+	{
+		try
+		{
+			bool value = !string.IsNullOrWhiteSpace(session[property]) && session[property].Equals("yes", StringComparison.InvariantCultureIgnoreCase);
+			session.Log($"Setting {option} to: {value}");
+			string configFilePath = Path.Combine(session["INSTALLDIR"], "config.json");
+			if (!File.Exists(configFilePath))
+				return ActionResult.Failure;
+			session.Log($"Updating config File: {configFilePath}");
+			if (!set(configFilePath, configFilePath, value))
+				return ActionResult.Failure;
+			session.Log($"Success updating config File: {configFilePath}");
+			return ActionResult.Success;
+		}
+		catch (Exception ex)
+		{
+			session.Log($"Error Setting {option}: {ex.Message}");
+			return ActionResult.Failure;
+		}
+	}
+
+	[CustomAction]
+	public static ActionResult SetMc1HighResGraphics(Session session)
+	{
+		return SetConfigOption(session, "MC1HIGHTEX", "Magic Carpet 1 high resolution graphics", Utils.SetMc1HighResGraphics);
+	}
+
+	[CustomAction]
+	public static ActionResult SetMc1FixedMenuGraphics(Session session)
+	{
+		return SetConfigOption(session, "MC1FIXEDMENUGRAPHICS", "Magic Carpet 1 fixed menu graphics", Utils.SetMc1FixedMenuGraphics);
+	}
 }
 

@@ -2,7 +2,7 @@
 	"settings": [
 		{
 			"name": "Main",
-			"version": "2.0",
+			"version": "3.0",
 			"isActive": true,
 			"description": [
 				"paths: the folders of each game. name: MagicCarpet, HiddenWorlds or MagicCarpet2, path: the folders of the game (key, value)",
@@ -11,24 +11,24 @@
 			],
 			"paths": [
 				{
-					"name": "MagicCarpet",
+					"game": "MagicCarpet",
 					"path": [
-						{ "key": "gameFolder", "value": "MC1/CARPET.CD" },
-						{ "key": "cdFolder", "value": "MC1/CD_Files" }
+						{ "name": "gameFolder", "value": "MC1/CARPET.CD", "enabled": true },
+						{ "name": "cdFolder", "value": "MC1/CD_Files", "enabled": true }
 					]
 				},
 				{
-					"name": "HiddenWorlds",
+					"game": "HiddenWorlds",
 					"path": [
-						{ "key": "gameFolder", "value": "MC1/CARPET.CD" },
-						{ "key": "cdFolder", "value": "MC1/CD_Files" }
+						{ "name": "gameFolder", "value": "MC1/CARPET.CD", "enabled": true },
+						{ "name": "cdFolder", "value": "MC1/CD_Files", "enabled": true }
 					]
 				},
 				{
-					"name": "MagicCarpet2",
+					"game": "MagicCarpet2",
 					"path": [
-						{ "key": "gameFolder", "value": "NETHERW" },
-						{ "key": "cdFolder", "value": "CD_Files" }
+						{ "name": "gameFolder", "value": "NETHERW", "enabled": true },
+						{ "name": "cdFolder", "value": "CD_Files", "enabled": true }
 					]
 				}
 			],
@@ -45,10 +45,10 @@
 				],
 				"paths": [
 					{
-						"name": "MagicCarpet2",
+						"game": "MagicCarpet2",
 						"path": [
-							{ "key": "speechFolder", "value": "CD_Files/SPEECH" },
-							{ "key": "oggFolder", "value": "MC2/music-ogg" }
+							{ "name": "speechFolder", "value": "CD_Files/SPEECH", "enabled": true },
+							{ "name": "oggFolder", "value": "MC2/music-ogg", "enabled": true }
 						]
 					}
 				],
@@ -82,16 +82,16 @@
 						"reflections: Turns the reflections on or off. Can be changed in-game",
 						"dynamicLighting: Turns the reflections on or off. Can be changed in-game",
 						"viewDistanceScale: Increases the view distance (will effect performance). '1' = Original distance, '2' = 2x, '3' = 3x (Max)",
-						"paths: the folders of each game (name), path: the graphics folders below (key, value)",
+						"paths: the folders of each game (game), path: the graphics folders below (name, value, enabled: true = the game uses the folder)",
 						"highResGraphicsFolder: Directory with 128x128 textures. Path is relative to .exe",
 						"fixedMenuGraphicsFolder: Directory with fixed menu graphics. Path is relative to .exe"
 					],
 					"paths": [
 						{
-							"name": "MagicCarpet2",
+							"game": "MagicCarpet2",
 							"path": [
-								{ "key": "highResGraphicsFolder", "value": "MC2/graphics/high-res" },
-								{ "key": "fixedMenuGraphicsFolder", "value": "MC2/graphics/fixed/menu" }
+								{ "name": "highResGraphicsFolder", "value": "MC2/graphics/high-res", "enabled": false },
+								{ "name": "fixedMenuGraphicsFolder", "value": "MC2/graphics/fixed/menu", "enabled": false }
 							]
 						}
 					],

@@ -627,7 +627,10 @@ void LoadGameData_34B00_34EC0()
 	if (*videoMode_12F02E_12F01E == 1)
 		LoadFileGroup_40440_40780(screenFilesMcga_997BC_997BC);
 	else
+	{
 		LoadFileGroup_40440_40780(screenFilesHires_99898_99898);
+		LoadMc1FixedMenuGraphics(); // port: the repaired HUD sprites
+	}
 	RelocateTabs_59500_59A10(tabRelocations_99974_99974);
 	InitSearchRings_11540_11540();
 }
@@ -651,6 +654,7 @@ void ToggleResolution_34C80_35040()
 		FreeFileGroup_61610_61B20(screenFilesMcga_997BC_997BC);
 		*videoMode_12F02E_12F01E = 8;
 		LoadFileGroup_40440_40780(screenFilesHires_99898_99898);
+		LoadMc1FixedMenuGraphics(); // port: the repaired HUD sprites
 		blurSize = gameResWidth * gameResHeight;
 	}
 	else

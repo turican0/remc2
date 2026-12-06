@@ -25,6 +25,12 @@
 
 GamePaths magicCarpetPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
 GamePaths hiddenWorldsPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
+Mc1GraphicsUses magicCarpetUses;
+Mc1GraphicsUses hiddenWorldsUses;
+std::string magicCarpetHighResGraphicsFolder = "MC1/graphics/high-res";
+std::string hiddenWorldsHighResGraphicsFolder = "MC1/graphics/high-res";
+std::string magicCarpetFixedMenuGraphicsFolder = "MC1/graphics/fixed/menu";
+std::string hiddenWorldsFixedMenuGraphicsFolder = "MC1/graphics/fixed/menu";
 
 // the folders of a game from the "paths" of the config, the defaults for the folders it leaves out (e.g. a version 1.0 config)
 static void SetGamePaths(GamePaths& paths, const Config::Settings::Paths& configPaths, const char* name)
@@ -349,8 +355,24 @@ bool SetConfig() {
 		}
 	}
 	mapEntityScale = std::clamp(settingsValue.m_Graphics.m_GameDetail.m_MapEntityScale, 1, 4);
+	// whether each game uses its graphics folders: the enabled of its paths
+	magicCarpetUses.m_HighResGraphics = graphicsPaths.IsEnabled(GameName::MagicCarpet, PathKey::HighResGraphicsFolder);
+	magicCarpetUses.m_FixedMenuGraphics = graphicsPaths.IsEnabled(GameName::MagicCarpet, PathKey::FixedMenuGraphicsFolder);
+	hiddenWorldsUses.m_HighResGraphics = graphicsPaths.IsEnabled(GameName::HiddenWorlds, PathKey::HighResGraphicsFolder);
+	hiddenWorldsUses.m_FixedMenuGraphics = graphicsPaths.IsEnabled(GameName::HiddenWorlds, PathKey::FixedMenuGraphicsFolder);
+	auto magicCarpet2Uses = [&](const char* key) { return graphicsPaths.IsEnabled(GameName::MagicCarpet2, key); };
+	// MC1 / HW: their own folders (remc1 checks them when the game is chosen), the defaults when the config has none
+	if (const std::string folder = graphicsPaths.Get(GameName::MagicCarpet, PathKey::HighResGraphicsFolder); !folder.empty())
+		magicCarpetHighResGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::HiddenWorlds, PathKey::HighResGraphicsFolder); !folder.empty())
+		hiddenWorldsHighResGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::MagicCarpet, PathKey::FixedMenuGraphicsFolder); !folder.empty())
+		magicCarpetFixedMenuGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::HiddenWorlds, PathKey::FixedMenuGraphicsFolder); !folder.empty())
+		hiddenWorldsFixedMenuGraphicsFolder = folder;
+
 	highResGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::HighResGraphicsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseHighResGraphics && strlen(highResGraphicsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::HighResGraphicsFolder) && strlen(highResGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(highResGraphicsFolder.c_str())))
 	{
 		bigSprites = true;
@@ -363,21 +385,21 @@ bool SetConfig() {
 	}
 
 	fixedMenuGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::FixedMenuGraphicsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseFixedMenuGraphics && strlen(fixedMenuGraphicsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::FixedMenuGraphicsFolder) && strlen(fixedMenuGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(fixedMenuGraphicsFolder.c_str())))
 	{
 		fixedMenuGraphics = true;
 	}
 
 	fixedTmapsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::FixedTmapsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseFixedTmaps && strlen(fixedTmapsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::FixedTmapsFolder) && strlen(fixedTmapsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(fixedTmapsFolder.c_str())))
 	{
 		fixedTmaps = true;
 	}
 
 	extendedFontsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::ExtendedFontsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseExtendedFonts && strlen(extendedFontsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::ExtendedFontsFolder) && strlen(extendedFontsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(extendedFontsFolder.c_str())))
 	{
 		extendedFonts = true;

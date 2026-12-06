@@ -8,33 +8,33 @@
 			],
 			"paths": [
 				{
-					"name": "MagicCarpet",
+					"game": "MagicCarpet",
 					"path": [
-						{ "key": "gameFolder", "value": "MC1/CARPET.CD" },
-						{ "key": "cdFolder", "value": "MC1/CD_Files" }
+						{ "name": "gameFolder", "value": "MC1/CARPET.CD", "enabled": true },
+						{ "name": "cdFolder", "value": "MC1/CD_Files", "enabled": true }
 					]
 				},
 				{
-					"name": "HiddenWorlds",
+					"game": "HiddenWorlds",
 					"path": [
-						{ "key": "gameFolder", "value": "MC1/CARPET.CD" },
-						{ "key": "cdFolder", "value": "MC1/CD_Files" }
+						{ "name": "gameFolder", "value": "MC1/CARPET.CD", "enabled": true },
+						{ "name": "cdFolder", "value": "MC1/CD_Files", "enabled": true }
 					]
 				},
 				{
-					"name": "MagicCarpet2",
+					"game": "MagicCarpet2",
 					"path": [
-						{ "key": "gameFolder", "value": "NETHERW" },
-						{ "key": "cdFolder", "value": "CD_Files" }
+						{ "name": "gameFolder", "value": "NETHERW", "enabled": true },
+						{ "name": "cdFolder", "value": "CD_Files", "enabled": true }
 					]
 				}
 			],
 			"sound": {
 				"paths": [
 					{
-						"name": "MagicCarpet2",
+						"game": "MagicCarpet2",
 						"path": [
-							{ "key": "oggFolder", "value": "MC2/music-ogg" }
+							{ "name": "oggFolder", "value": "MC2/music-ogg", "enabled": true }
 						]
 					}
 				],

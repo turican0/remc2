@@ -1,11 +1,12 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 #include <wx/display.h>
 #include <wx/notebook.h>
 #include "ZoneEditorDialog.h"
 
-class ControlsDialog : public wxDialog
+class ControlsDialog : public SaveCancelDialog
 {
 public:
 	ControlsDialog(wxWindow* parent, const Config::Settings::Controls& cfg);

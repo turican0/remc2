@@ -82,11 +82,12 @@ namespace remc2_installer
 			return files;
 		}
 
-		// the files the DOS install puts in C:\CARPET.CD (remc1 SetupInstallFiles_3F1D0_3F510), from the CD files
 		private static void SetupInstallFolder(string cdFiles, string gameFolder)
 		{
+			Directory.CreateDirectory(Path.Combine(gameFolder, "SAVE"));
 			var installFiles = new[]
 			{
+				("DATA", "TMAPS"),
 				("DATA", "TMAPS0-0"), ("DATA", "TMAPS1-0"),   // Magic Carpet, Hidden Worlds
 				("LEVELS", "LEVELS"), ("LEVELS", "DDLEVELS"),
 			};
@@ -100,14 +101,15 @@ namespace remc2_installer
 				foreach (string extension in new[] { ".DAT", ".TAB" })
 				{
 					string file = Path.Combine(source, name + extension);
+					string targetFile = Path.Combine(target, name + extension);
 					if (File.Exists(file))
-						File.Copy(file, Path.Combine(target, name + extension), true);
+						CopyFile(file, targetFile);
 				}
 			}
 		}
 
 		// the sub folder with the name (case insensitive), null if there is none
-		private static string FindSubdirectory(string path, string name)
+		internal static string FindSubdirectory(string path, string name)
 		{
 			foreach (var dir in new DirectoryInfo(path).GetDirectories())
 				if (dir.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
@@ -116,15 +118,13 @@ namespace remc2_installer
 		}
 
 		// copies the folder recursively (files from a CD are read only: the copies are not), returns the number of files
-		private static int CopyDirectory(string sourceDir, string destinationDir)
+		internal static int CopyDirectory(string sourceDir, string destinationDir)
 		{
 			Directory.CreateDirectory(destinationDir);
 			int files = 0;
 			foreach (var file in new DirectoryInfo(sourceDir).GetFiles())
 			{
-				string target = Path.Combine(destinationDir, file.Name);
-				file.CopyTo(target, true);
-				File.SetAttributes(target, File.GetAttributes(target) & ~FileAttributes.ReadOnly);
+				CopyFile(file.FullName, Path.Combine(destinationDir, file.Name));
 				files++;
 			}
 			foreach (var dir in new DirectoryInfo(sourceDir).GetDirectories())
@@ -132,14 +132,24 @@ namespace remc2_installer
 			return files;
 		}
 
-		// copies the folder recursively, leaving out the CD image
+		internal static void CopyFile(string source, string target)
+		{
+			if (File.Exists(target))
+				File.SetAttributes(target, File.GetAttributes(target) & ~FileAttributes.ReadOnly);
+			File.Copy(source, target, true);
+			File.SetAttributes(target, File.GetAttributes(target) & ~FileAttributes.ReadOnly);
+		}
+
+		// copies the folder recursively, leaving out the CD image (some GOG files are read only: the copies are not, so a
+		// reinstall can overwrite them)
 		private static void CopyGameFiles(string sourceDir, string destinationDir)
 		{
 			Directory.CreateDirectory(destinationDir);
 			foreach (var file in new DirectoryInfo(sourceDir).GetFiles())
 			{
-				if (!file.Name.Equals(GogImageName, StringComparison.OrdinalIgnoreCase))
-					file.CopyTo(Path.Combine(destinationDir, file.Name), true);
+				if (file.Name.Equals(GogImageName, StringComparison.OrdinalIgnoreCase))
+					continue;
+				CopyFile(file.FullName, Path.Combine(destinationDir, file.Name));
 			}
 			foreach (var dir in new DirectoryInfo(sourceDir).GetDirectories())
 				CopyGameFiles(dir.FullName, Path.Combine(destinationDir, dir.Name));

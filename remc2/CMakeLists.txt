@@ -389,6 +389,13 @@ install(
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC2/graphics
     DESTINATION bin/MC2
 )
+# only the graphics the game loads: the folder also holds the scripts that make them and their (untracked) work folders
+install(
+    DIRECTORY
+    ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/high-res
+    ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/fixed
+    DESTINATION bin/MC1/graphics
+)
 
 if (WIN32)
     add_precompiled_header(${PROJECT_NAME} "stdafx.h" "stdafx.cpp")

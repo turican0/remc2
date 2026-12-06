@@ -2,7 +2,7 @@
 
 // ── GraphicsDialog ────────────────────────────────────────────────────────────
 GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphics& cfg)
-	: wxDialog(parent, wxID_ANY, "Graphics Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Graphics Settings",
 		wxDefaultPosition, wxSize(245, 440),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
@@ -84,6 +84,8 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		if (dlg.ShowModal() == wxID_OK)
 		{
 			m_cfg.m_Hardware.m_LookingGlass = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
 			// Turned on: the view distance and UI margins it needs (the dialog told the user when it was ticked)
 			if (dlg.TurnedOn())
 			{
@@ -108,7 +110,11 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		AnaglyphDialog dlg(this, m_cfg.m_Hardware.m_Anaglyph);
 		SetDialogMinSize(dlg, wxSize(675, 650));
 		if (dlg.ShowModal() == wxID_OK)
+		{
 			m_cfg.m_Hardware.m_Anaglyph = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+		}
 		});
 
 	// ── Render Threads button (software renderer only) ────────────────────────
@@ -119,7 +125,11 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		HardwareDialog dlg(this, m_cfg.m_Hardware);
 		SetDialogMinSize(dlg, wxSize(286, 170));
 		if (dlg.ShowModal() == wxID_OK)
+		{
 			m_cfg.m_Hardware = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+		}
 		});
 	m_btnRenderThreads->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
 		ThreadingDialog dlg(this, m_cfg.m_Threading);
@@ -130,6 +140,8 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 			m_cfg.m_Threading.m_IsActive = threadingSettings.m_IsActive;
 			m_cfg.m_Threading.m_NumberOfRenderThreads = threadingSettings.m_NumberOfRenderThreads;
 			m_cfg.m_Threading.m_AssignToSpecificCores = threadingSettings.m_AssignToSpecificCores;
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
 		}
 		});
 
@@ -140,15 +152,13 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	main->Add(btnEnhanced, 0, wxALIGN_CENTER | wxLEFT | wxTOP | wxBOTTOM, 10);
 	btnEnhanced->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
 		GraphicsFoldersDialog dlg(this, m_cfg.m_GameDetail);
-		SetDialogMinSize(dlg, wxSize(600, 260));
+		SetDialogMinSize(dlg, wxSize(600, 300));
 		if (dlg.ShowModal() == wxID_OK)
 		{
 			auto folderSettings = dlg.GetFolders();
-			m_cfg.m_GameDetail.m_UseHighResGraphics = folderSettings.m_UseHighResGraphics;
-			m_cfg.m_GameDetail.m_UseFixedMenuGraphics = folderSettings.m_UseFixedMenuGraphics;
-			m_cfg.m_GameDetail.m_UseFixedTmaps = folderSettings.m_UseFixedTmaps;
-			m_cfg.m_GameDetail.m_UseExtendedFonts = folderSettings.m_UseExtendedFonts;
 			m_cfg.m_GameDetail.m_Paths = folderSettings.m_Paths;
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
 		}
 		});
 

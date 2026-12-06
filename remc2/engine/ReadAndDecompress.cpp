@@ -34,6 +34,7 @@ void UpdateTileTextures(uint32_t tileSize, uint8_t* tileBuffer, MapType_t mapTyp
 {
 	if (!tileBuffer || tileCount == 0)
 		return;
+	terrainAtlasTileSize = tileSize;
 	constexpr uint32_t kTilesWide = 8;
 	const uint32_t kTilesTall = (tileCount + kTilesWide - 1) / kTilesWide;
 	// The block buffers are always 256 pixels wide (see PrepareTextures_5B7A0), so

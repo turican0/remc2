@@ -372,6 +372,7 @@ Pathstruct xadatatables = { "",(uint8_t**)&langBuffer_D41BC,&LANG_BEGIN_BUFFER,0
 
 std::vector<Type_Message*>* m_Messages = nullptr;
 std::array<uint16_t, 0x211> m_spriteFrameCount{}; // MC2 504 tmaps, MC1 211h;   // 0 = not uploaded yet
+uint32_t terrainAtlasTileSize = 0;
 
 bool IsDefaultResolution320(int width, int height)
 {

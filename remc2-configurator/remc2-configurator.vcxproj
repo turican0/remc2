@@ -193,6 +193,7 @@
     <ClInclude Include="MainFrame.h" />
     <ClInclude Include="MultiplayerDialog.h" />
     <ClInclude Include="PathHelpers.h" />
+    <ClInclude Include="SaveCancelDialog.h" />
     <ClInclude Include="SettingsDialog.h" />
     <ClInclude Include="SoundDialog.h" />
     <ClInclude Include="ThreadingDialog.h" />
