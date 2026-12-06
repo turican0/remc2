@@ -133,6 +133,9 @@ struct SavedSettings
 static const uint8_t kHwViewMark = 0xFF;
 static bool hwWorldDrawn = false;
 static uint16_t hwView[4] = { 0xFFFF, 0xFFFF, 0, 0 }; // x, y, width, height in the screen
+// VR headset: the whole screen gets the mark, so around a smaller view port only what is drawn over it is shown (as
+// MC2): the screen is the HUD panel over the eyes, its black border would frame the view inside the eyes' own
+static bool hwMarkScreen = false;
 
 static void HwBeginWorld()
 {
@@ -143,8 +146,12 @@ static void HwBeginWorld()
 	const uint32_t offset = (uint32_t)(ViewPortRenderBufferStart_DE558 - pdwScreenBuffer_351628);
 	const uint16_t view[4] = { (uint16_t)(offset % pitch), (uint16_t)(offset / pitch), (uint16_t)viewPort.Width_DE564,
 		(uint16_t)viewPort.Height_DE568 };
-	for (uint32_t row = 0; row < view[3]; row++)
-		memset(pdwScreenBuffer_351628 + offset + row * pitch, kHwViewMark, view[2]);
+	hwMarkScreen = Mc1HwVr();
+	if (hwMarkScreen)
+		memset(pdwScreenBuffer_351628, kHwViewMark, pitch * screenHeight_180624);
+	else
+		for (uint32_t row = 0; row < view[3]; row++)
+			memset(pdwScreenBuffer_351628 + offset + row * pitch, kHwViewMark, view[2]);
 	// the view port of MC1 (the map, the screen sizes) to the GPU, MC2 sends it from ViewPort
 	if (memcmp(view, hwView, sizeof(view)))
 	{
@@ -167,7 +174,7 @@ void Mc1HwAlphaBeforeBlit()
 		for (uint32_t x = 0; x < pitch; x++)
 		{
 			if (!rowInView || x < hwView[0] || x >= (uint32_t)hwView[0] + hwView[2])
-				alpha[x] = ALPHA_VISIBLE;
+				alpha[x] = hwMarkScreen && pixel[x] == kHwViewMark ? ALPHA_HIDDEN : ALPHA_VISIBLE;
 			else if (!alpha[x] && pixel[x] != kHwViewMark)
 				alpha[x] = ALPHA_VISIBLE;
 		}

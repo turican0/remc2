@@ -5494,10 +5494,17 @@ void DrawGameFrame_2BE30()//20CE30
 			204 / scale,
 			scale);
 
-		// VR headset: the view is the whole screen, the normal view of the eyes; the minimap goes over it (the HW renderer
-		// draws the world behind the screen, which shows it where the 2D has not marked its alpha)
+		// VR headset: the view of the game ([ ] sizes it), the normal view of the eyes; the minimap goes over it (the HW
+		// renderer draws the world behind the screen, which shows it where the 2D has not marked its alpha). 40BF0 takes the
+		// UI's coordinates: doubled in the low res UI
 		if (IsVrHeadsetActive())
-			viewPort.SetRenderViewPortSize_40BF0(0, 0, UiScreenWidth(), UiScreenHeight());
+		{
+			const class Rectangle view = viewPort.SetRenderViewPortSize_40C50((uint8_t)world_D41A0.m_GameSettings.m_Graphics.m_wViewPortSize,
+				screenWidth_18062C, screenHeight_180624);
+			const int uiFactor = (videoMode_180660 & 1) ? 2 : 1;
+			viewPort.SetRenderViewPortSize_40BF0(view.PosX_EA3D0 * uiFactor, view.PosY_EA3CC * uiFactor,
+				view.Width_DE564 * uiFactor, view.Height_DE568 * uiFactor);
+		}
 		else
 			viewPort.SetRenderViewPortSize_40BF0(locViewportPosx, 0, locViewportWidth, locViewportHeight);
 

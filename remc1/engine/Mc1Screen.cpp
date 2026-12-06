@@ -375,11 +375,11 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 	uint16_t width, height;
 	if (Mc1HwVr())
 	{
-		// port (VR headset): the whole screen, the normal view of the eyes; the map and the spells go over it
+		// port (VR headset): the view of the game ([ ] sizes it), the normal view of the eyes; the map and the spells go
+		// over it
 		(void)size;
-		*viewPortOffset_B5CA0_B5C90 = 0;
-		width = (uint16_t)*screenWidth_12EFF0_12EFE0;
-		height = (uint16_t)*screenHeight_12EFF8_12EFE8;
+		viewPort.SetRenderViewPortSize_40C50(mc1State_AE400_AE3F0->setting_0x2198_8600);   // sets 30A70's offset too
+		return;
 	}
 	else if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi)
 	{
