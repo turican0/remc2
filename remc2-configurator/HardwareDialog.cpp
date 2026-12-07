@@ -7,7 +7,7 @@ const int HardwareDialog::s_antiAliasingCount = sizeof(s_antiAliasingSamples) / 
 
 // ── HardwareDialog ────────────────────────────────────────────────────────────
 HardwareDialog::HardwareDialog(wxWindow* parent, const Config::Settings::Hardware& cfg)
-	: wxDialog(parent, wxID_ANY, "Hardware Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Hardware Settings",
 		wxDefaultPosition, wxSize(286, 170),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {

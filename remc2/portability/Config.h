@@ -34,11 +34,11 @@ private:
 public:
 
 	// the version of the config file format ("version" of a settings entry)
-	static constexpr const char* ConfigVersion = "2.0";
+	static constexpr const char* ConfigVersion = "3.0";
 
 	struct Settings
 	{
-		// the names of the games, the "name" of a paths entry
+		// the names of the games, the "game" of a paths entry
 		struct GameName
 		{
 			static constexpr const char* MagicCarpet = "MagicCarpet";
@@ -46,7 +46,7 @@ public:
 			static constexpr const char* MagicCarpet2 = "MagicCarpet2";
 		};
 
-		// the keys of the path entries
+		// the names of the path entries
 		struct PathKey
 		{
 			// "paths" of the settings entry
@@ -63,30 +63,41 @@ public:
 			static constexpr const char* ExtendedFontsFolder = "extendedFontsFolder";
 		};
 
-		// one path of a game: { "key": ..., "value": ... }
+		// one path of a game: { "name": ..., "value": ..., "enabled": ... }; enabled is whether the game uses the
+		// folder (the enhanced graphics of graphics.gameDetail; the other folders are always used)
 		struct Path
 		{
-			std::string m_Key;
+			std::string m_Name;
 			std::string m_Value;
+			bool m_Enabled = true;
 		};
 
-		// the paths of one game: { "name": ..., "path": [ ... ] }
-		struct NamedPaths
+		// the paths of one game: { "game": ..., "path": [ ... ] }
+		struct GamePaths
 		{
-			std::string m_Name;
+			std::string m_Game;
 			std::vector<Path> m_Path;
 		};
 
 		// a "paths" section: one entry per game
 		struct Paths
 		{
-			std::vector<NamedPaths> m_Entries;
+			std::vector<GamePaths> m_Entries;
 
-			// the value of the key of the game, empty if there is none
-			std::string Get(const std::string& name, const std::string& key) const;
-			// sets the value (adds the game and the key when they are not there yet)
-			void Set(const std::string& name, const std::string& key, const std::string& value);
-			bool Has(const std::string& name, const std::string& key) const;
+			// the value of the path of the game, empty if there is none
+			std::string Get(const std::string& game, const std::string& name) const;
+			// sets the value (adds the game and the path, enabled, when they are not there yet)
+			void Set(const std::string& game, const std::string& name, const std::string& value);
+			bool Has(const std::string& game, const std::string& name) const;
+			// whether the game uses the path; false if there is none
+			bool IsEnabled(const std::string& game, const std::string& name) const;
+			// (adds the game and the path, with no value, when they are not there yet)
+			void SetEnabled(const std::string& game, const std::string& name, bool enabled);
+
+		private:
+			Path* Find(const std::string& game, const std::string& name);
+			const Path* Find(const std::string& game, const std::string& name) const;
+			Path& FindOrAdd(const std::string& game, const std::string& name);
 		};
 
 		struct Multiplayer
@@ -119,16 +130,14 @@ public:
 			int m_GameResHeight = 480;
 			int m_GameUiScale = 1;
 			int m_MapEntityScale = 1;
-			bool m_UseHighResGraphics = false;
-			bool m_UseFixedMenuGraphics = false;
-			bool m_UseFixedTmaps = false;
-			bool m_UseExtendedFonts = false;
 			bool m_Sky = true;
 			bool m_Reflections = true;
 			bool m_DynamicLighting = true;
 			int m_ViewDistanceScale = 2;
 			float m_FogScale = 1.0f;
-			Paths m_Paths; // the graphics folders: highResGraphicsFolder, fixedMenuGraphicsFolder, fixedTmapsFolder, extendedFontsFolder
+			// the graphics folders: highResGraphicsFolder, fixedMenuGraphicsFolder, fixedTmapsFolder, extendedFontsFolder;
+			// enabled = the game uses them
+			Paths m_Paths;
 		};
 
 		struct Threading
@@ -162,12 +171,27 @@ public:
 			float m_GhostReduction = 0.1f;   // how much of the other eye each lens lets through, cancelled out (0 - 0.5; 0 = off)
 		};
 
+		// VR headset output through OpenXR: the head steers the camera, the eyes go to the headset
+		struct OpenXR
+		{
+			bool m_Enabled = false;
+			int m_EyeWidth = 1680;    // the game resolution (menus, UI and each eye) while a headset is found: a Meta Quest 3
+			int m_EyeHeight = 1760;   // eye; 0 = the headset eye's shape at the in-game resolution's height
+			int m_EyeSeparation = 10;        // the cameras apart, in map units (256 a tile); the original VR mode had 40, which makes the world look a miniature
+			float m_EyeCentreOffset = 0.0f;  // added to each eye's straight ahead (from the runtime's field of view), a fraction of the eye's width, + towards the nose
+			bool m_SwapEyes = false;         // the left eye's image to the right eye and back
+			float m_HudDistance = 2.0f;      // the HUD's panel in front of the head, in metres
+			float m_HudAngle = 40.0f;        // how wide the HUD's panel looks, in degrees
+			float m_CarpetHeight = 0.8f;     // the carpet under the player, in metres below the eyes (0: none)
+		};
+
 		struct Hardware
 		{
 			bool m_BilinearFiltering = false;
 			int m_AntiAliasing = 0;   // MSAA samples: 0 = off, 2, 4 or 8 (capped to what the GPU supports)
 			LookingGlass m_LookingGlass;
 			Anaglyph m_Anaglyph;
+			OpenXR m_OpenXR;
 		};
 
 		// Position of one element of the in-game UI on the screen (not used at the 320x200 / 640x480 default resolutions)

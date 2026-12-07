@@ -1,9 +1,11 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 #include <wx/display.h>
+#include <vector>
 
-class DisplayDialog : public wxDialog
+class DisplayDialog : public SaveCancelDialog
 {
 public:
 	DisplayDialog(wxWindow* parent, const Config::Settings::Graphics& cfg);
@@ -36,6 +38,12 @@ private:
 	// Common resolutions list  { label, width, height }
 	struct ResEntry { const char* label; int w; int h; };
 	static const ResEntry s_resolutions[];
-	static constexpr int CUSTOM_INDEX = -1;
-	static int FindResIndex(int w, int h);
+
+	// the entries of both resolution lists: the common ones and the modes of the connected displays, by width
+	// then height; "Custom..." comes after them (its index is the size of this)
+	struct Resolution { int w; int h; };
+	std::vector<Resolution> m_resolutions;
+	static std::vector<Resolution> ListResolutions();
+	int CustomIndex() const { return (int)m_resolutions.size(); }
+	int FindResIndex(int w, int h) const;
 };

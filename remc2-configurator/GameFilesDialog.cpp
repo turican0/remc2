@@ -12,7 +12,7 @@ const GameFilesDialog::GameInfo GameFilesDialog::s_games[] = {
 };
 
 GameFilesDialog::GameFilesDialog(wxWindow* parent, const Config::Settings::Paths& p)
-	: wxDialog(parent, wxID_ANY, "Select Game Files Folders",
+	: SaveCancelDialog(parent, wxID_ANY, "Select Game Files Folders",
 		wxDefaultPosition, wxSize(430, 230), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(p), m_originalPaths(p)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
@@ -55,6 +55,7 @@ GameFilesDialog::GameFilesDialog(wxWindow* parent, const Config::Settings::Paths
 	Bind(wxEVT_BUTTON, &GameFilesDialog::OnBrowseGameFiles, this, ID_BTN_GAME_BROWSE);
 	Bind(wxEVT_BUTTON, &GameFilesDialog::OnBrowseCdFiles, this, ID_BTN_CD_BROWSE);
 	m_gameChoice->Bind(wxEVT_CHOICE, &GameFilesDialog::OnGameChanged, this);
+	IgnoreChanges(m_gameChoice); // only picks the game shown
 	Bind(wxEVT_BUTTON, &GameFilesDialog::OnOK, this, wxID_OK);
 
 	m_cdFolderCtrl->SetToolTip("Path to the Contents of the CD");
@@ -109,9 +110,11 @@ void GameFilesDialog::OnGameChanged(wxCommandEvent& evt)
 	const int selected = m_gameChoice->GetSelection();
 	if (selected == wxNOT_FOUND || selected == m_shownGame)
 		return;
+	NoteShownChanges(); // the fields are about to show the other game
 	StoreGame(m_shownGame); // keeps the edits of the game left
 	m_shownGame = selected;
 	ShowGame(m_shownGame);
+	SnapshotShown();
 }
 
 void GameFilesDialog::OnBrowseGameFiles(wxCommandEvent& evt)

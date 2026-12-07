@@ -23,7 +23,7 @@ static const int kMaxCellSize = 3840;
 
 // ── LookingGlassDialog ────────────────────────────────────────────────────────
 LookingGlassDialog::LookingGlassDialog(wxWindow* parent, const Config::Settings::LookingGlass& cfg)
-	: wxDialog(parent, wxID_ANY, "Looking Glass Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Looking Glass Settings",
 		wxDefaultPosition, wxSize(455, 460),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {

@@ -58,6 +58,18 @@ struct GamePaths
 bool SetConfig();
 extern GamePaths magicCarpetPaths;
 extern GamePaths hiddenWorldsPaths;
+// MC1 / HW: whether the game uses its graphics folders (the "enabled" of its paths in the config)
+struct Mc1GraphicsUses
+{
+	bool m_HighResGraphics = false;
+	bool m_FixedMenuGraphics = false;
+};
+extern Mc1GraphicsUses magicCarpetUses;
+extern Mc1GraphicsUses hiddenWorldsUses;
+extern std::string magicCarpetHighResGraphicsFolder;  // MC1 / HW: highResGraphicsFolder of the game in the config
+extern std::string hiddenWorldsHighResGraphicsFolder;
+extern std::string magicCarpetFixedMenuGraphicsFolder;  // MC1 / HW: fixedMenuGraphicsFolder of the game in the config
+extern std::string hiddenWorldsFixedMenuGraphicsFolder;
 std::vector<Maths::Zone> ReadZones(std::vector<Maths::Zone> zonesArray);
 UiAlignment ParseUiAlignment(std::string alignment, UiAlignment defaultAlignment);
 UiElementLayout ReadUiElementLayout(const Config::Settings::UiElement& element, UiAlignment defaultAlignment);
@@ -105,6 +117,13 @@ extern uint8_t anaglyphLeftColour[3];    // the anaglyph glasses' lenses (F11 in
 extern uint8_t anaglyphRightColour[3];
 extern float anaglyphGhostReduction;   // 0 - 0.5: how much of the other eye each lens lets through, cancelled out
 bool ParseHexColour(const std::string& text, uint8_t rgb[3]);
+extern bool openXREnabled;   // a VR headset through OpenXR (OpenXRRenderer)
+extern int openXREyeSeparation;       // the eye cameras apart, in map units (256 a tile)
+extern float openXREyeCentreOffset;   // added to each eye's straight ahead, a fraction of its width, + towards the nose
+extern bool openXRSwapEyes;           // the left eye's image to the right eye and back
+extern float openXRHudDistance;       // the HUD's panel in front of the head, in metres (0.3 - 20)
+extern float openXRHudAngle;          // how wide the HUD's panel looks, in degrees (20 - 120)
+extern float openXRCarpetHeight;     // the carpet under the player, in metres below the eyes (0: none, up to 3)
 
 extern bool invertYAxis;
 extern bool invertXAxis;

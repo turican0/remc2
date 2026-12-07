@@ -630,14 +630,8 @@ static void EncodeRLE(const uint8_t* raw, const uint8_t* hasAlpha,
 	}
 }
 
-static bool PatchSprite(bitmap_pos_struct2_t* tabBase,
-	uint8_t* datBase,
-	size_t& datUsed,
-	size_t          datCapacity,   // přidaný parametr
-	int             spriteIndex,
-	const char* pngPath,
-	const TColor* palette,
-	int             paletteSize)
+bool EncodeFixedMenuSprite(const char* pngPath, const TColor* palette, int paletteSize,
+	std::vector<uint8_t>& rleData, uint8_t& width, uint8_t& height)
 {
 	RGBAImage img;
 	if (!BitmapIO::ReadImagePNG(pngPath, img))
@@ -674,19 +668,37 @@ static bool PatchSprite(bitmap_pos_struct2_t* tabBase,
 			indexed[i] = NearestPaletteIndex(r, g, b, palette, paletteSize);
 		}
 	}
-	std::vector<uint8_t> rleData;
+	rleData.clear();
 	rleData.reserve(numPixels + img.height * 2);
 	EncodeRLE(indexed.data(), opaque.data(), img.width, img.height, rleData);
+	width = (uint8_t)img.width;
+	height = (uint8_t)img.height;
+	return true;
+}
+
+static bool PatchSprite(bitmap_pos_struct2_t* tabBase,
+	uint8_t* datBase,
+	size_t& datUsed,
+	size_t          datCapacity,   // přidaný parametr
+	int             spriteIndex,
+	const char* pngPath,
+	const TColor* palette,
+	int             paletteSize)
+{
+	std::vector<uint8_t> rleData;
+	uint8_t width, height;
+	if (!EncodeFixedMenuSprite(pngPath, palette, paletteSize, rleData, width, height))
+		return false;
 	size_t newOffset = datUsed;
 	assert(datUsed + rleData.size() < datCapacity);  // místo < 3000000
 	memcpy(datBase + newOffset, rleData.data(), rleData.size());
 	datUsed += rleData.size();
 	tabBase[spriteIndex].data_0 = (uint32_t)newOffset;
-	tabBase[spriteIndex].width_4 = (uint8_t)img.width;
-	tabBase[spriteIndex].height_5 = (uint8_t)img.height;
+	tabBase[spriteIndex].width_4 = width;
+	tabBase[spriteIndex].height_5 = height;
 	Logger->debug("LoadFixedMenuGraphics: patched sprite {} from '{}' "
 		"({}x{}, {} RLE bytes at offset {}).",
-		spriteIndex, pngPath, img.width, img.height, rleData.size(), newOffset);
+		spriteIndex, pngPath, width, height, rleData.size(), newOffset);
 	return true;
 }
 

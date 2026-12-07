@@ -423,6 +423,15 @@
     <ClInclude Include="portability\AnaglyphRenderer.h">
       <Filter>Header Files\portability</Filter>
     </ClInclude>
+    <ClInclude Include="portability\OpenXRDevice.h">
+      <Filter>Header Files\portability</Filter>
+    </ClInclude>
+    <ClInclude Include="portability\OpenXRRenderer.h">
+      <Filter>Header Files\portability</Filter>
+    </ClInclude>
+    <ClInclude Include="shared\VrHeadPose.h">
+      <Filter>Header Files\shared</Filter>
+    </ClInclude>
     <ClInclude Include="portability\LookingGlassBridge.h">
       <Filter>Header Files\portability</Filter>
     </ClInclude>
@@ -968,6 +977,9 @@
     <ClCompile Include="portability\AnaglyphRenderer.cpp">
       <Filter>Source Files\portability</Filter>
     </ClCompile>
+    <ClCompile Include="portability\OpenXRRenderer.cpp">
+      <Filter>Source Files\portability</Filter>
+    </ClCompile>
     <ClCompile Include="portability\LookingGlassBridge.cpp">
       <Filter>Source Files\portability</Filter>
     </ClCompile>
@@ -1028,6 +1040,12 @@
       <Filter>Source Files\portability\shaders</Filter>
     </CustomBuild>
     <CustomBuild Include="portability\shaders\anaglyph.frag">
+      <Filter>Source Files\portability\shaders</Filter>
+    </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.vert">
+      <Filter>Source Files\portability\shaders</Filter>
+    </CustomBuild>
+    <CustomBuild Include="portability\shaders\carpet.frag">
       <Filter>Source Files\portability\shaders</Filter>
     </CustomBuild>
   </ItemGroup>

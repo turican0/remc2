@@ -444,8 +444,10 @@ void CloseSoundSetup_4BC90_4BFD0()
 	FadeInOut_61CC0_621D0(nullptr, 0x10, false, 10);
 	if (!inputDevices_90B23_90B23)
 		SetCursor_5C05C_5C56C(bitmap_pos_struct_t{});
-	if (*videoMode_12F02E_12F01E & 1)
+	if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi)
 		ClearScreen320_411D7_41517(*workScreen_12EFF4_12EFE4, 320, 200, 0);
+	else if (*videoMode_12F02E_12F01E & 1)
+		ClearScreen640_411FD_4153D(*workScreen_12EFF4_12EFE4, *screenWidth_12EFF0_12EFE0, *screenHeight_12EFF8_12EFE8, 0); // port: lowResScaledUi
 	else
 		ClearScreen640_411FD_4153D(*workScreen_12EFF4_12EFE4, 640, 480, 0);
 	BlitScreen();

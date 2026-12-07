@@ -1,8 +1,9 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/choice.h>
 
-class GameFilesDialog : public wxDialog {
+class GameFilesDialog : public SaveCancelDialog {
 public:
 	GameFilesDialog(wxWindow* parent, const Config::Settings::Paths& p);
 	Config::Settings::Paths GetPaths() const;

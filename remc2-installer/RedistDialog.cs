@@ -19,7 +19,15 @@ namespace WixSharpSetup
             InitializeComponent();
 
             this.FormClosing += RedistDialog_FormClosing;
+            this.Shown += RedistDialog_Shown;
         }
+
+		private void RedistDialog_Shown(object sender, EventArgs e)
+		{
+			// an uninstall goes from the progress to the end: nothing to install
+			if (Runtime.Session.IsUninstalling())
+				Shell.GoNext();
+		}
    
         private bool InstallRedist()
         {

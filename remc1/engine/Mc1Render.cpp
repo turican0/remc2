@@ -17,6 +17,7 @@
 #include "../../remc2/engine/globals.h"
 #include "../../remc2/engine/ReadAndDecompress.h"
 #include "../../remc2/engine/read_config.h"
+#include "../../remc2/engine/Vr.h"
 #include "../../remc2/portability/port_filesystem.h"
 #include "../../remc2/shared/EventDispatcher.h"
 
@@ -132,6 +133,9 @@ struct SavedSettings
 static const uint8_t kHwViewMark = 0xFF;
 static bool hwWorldDrawn = false;
 static uint16_t hwView[4] = { 0xFFFF, 0xFFFF, 0, 0 }; // x, y, width, height in the screen
+// VR headset: the whole screen gets the mark, so around a smaller view port only what is drawn over it is shown (as
+// MC2): the screen is the HUD panel over the eyes, its black border would frame the view inside the eyes' own
+static bool hwMarkScreen = false;
 
 static void HwBeginWorld()
 {
@@ -142,8 +146,12 @@ static void HwBeginWorld()
 	const uint32_t offset = (uint32_t)(ViewPortRenderBufferStart_DE558 - pdwScreenBuffer_351628);
 	const uint16_t view[4] = { (uint16_t)(offset % pitch), (uint16_t)(offset / pitch), (uint16_t)viewPort.Width_DE564,
 		(uint16_t)viewPort.Height_DE568 };
-	for (uint32_t row = 0; row < view[3]; row++)
-		memset(pdwScreenBuffer_351628 + offset + row * pitch, kHwViewMark, view[2]);
+	hwMarkScreen = Mc1HwVr();
+	if (hwMarkScreen)
+		memset(pdwScreenBuffer_351628, kHwViewMark, pitch * screenHeight_180624);
+	else
+		for (uint32_t row = 0; row < view[3]; row++)
+			memset(pdwScreenBuffer_351628 + offset + row * pitch, kHwViewMark, view[2]);
 	// the view port of MC1 (the map, the screen sizes) to the GPU, MC2 sends it from ViewPort
 	if (memcmp(view, hwView, sizeof(view)))
 	{
@@ -166,7 +174,7 @@ void Mc1HwAlphaBeforeBlit()
 		for (uint32_t x = 0; x < pitch; x++)
 		{
 			if (!rowInView || x < hwView[0] || x >= (uint32_t)hwView[0] + hwView[2])
-				alpha[x] = ALPHA_VISIBLE;
+				alpha[x] = hwMarkScreen && pixel[x] == kHwViewMark ? ALPHA_HIDDEN : ALPHA_VISIBLE;
 			else if (!alpha[x] && pixel[x] != kHwViewMark)
 				alpha[x] = ALPHA_VISIBLE;
 		}
@@ -178,6 +186,11 @@ bool Mc1HwAnaglyphStereo()
 	return m_render == "HW";
 }
 
+bool Mc1HwVr()
+{
+	return m_render == "HW" && IsVrHeadsetActive();
+}
+
 // the screens without the world (the menus) are shown whole
 void Mc1HwAlphaAfterBlit()
 {
@@ -185,6 +198,19 @@ void Mc1HwAlphaAfterBlit()
 		return;
 	memset(pdwScreenAlphaBuffer, ALPHA_VISIBLE, screenWidth_18062C * screenHeight_180624);
 	hwWorldDrawn = false;
+}
+
+void Mc1HwEndLevel()
+{
+	// port: MC2 deletes its renderer after the level (~GameRenderHW disposes the polygons), MC1 keeps it: without this
+	// the GPU goes on drawing the last view of the level behind the screens after it (the results, the menus), mapped
+	// from the level's screen to theirs (the low res UI at another resolution: around the 320x200 screen)
+	if (!pdwScreenAlphaBuffer)
+		return;
+	memset(pdwScreenAlphaBuffer, ALPHA_VISIBLE, GAME_RES_MAX_WIDTH * GAME_RES_MAX_HEIGHT);
+	hwWorldDrawn = false;
+	hwView[0] = hwView[1] = 0xFFFF; // sent again by the next level
+	EventDispatcher::I->DispatchEvent<ResourceType, RenderViews*>(EventType::E_RESOURCE_CHANGE, ResourceType::POLYGONS_DISPOSED, nullptr);
 }
 
 void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int16_t posZ, int16_t pitch, int16_t roll, int16_t fov)
@@ -202,8 +228,21 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 		// the number of tiles from the size of the block file loaded (blk0-1.dat 32px: 8 x 19, blk0-0.dat 16px: 16 x 11)
 		const uint32_t tileSize = state->tileTextureSize_0x21A0_8608;
 		const Type_Mc1FileEntry& blocks = tileSize == 0x10 ? blockFiles16_996E0_996E0[0] : blockFiles32_99738_99738[0];
-		UpdateTileTextures(tileSize, blockData_AE3F0_AE3E0, MapType_t::Day, TileCountFromBytes(tileSize, (long)blocks.size_0x24));
-		if (skyData_AE3D8_AE3C8)
+		const uint32_t tileCount = TileCountFromBytes(tileSize, (long)blocks.size_0x24);
+		// the high-res graphics (Mc1Files.h): the 32px blocks as 128px tiles (256 wide, 2 a row, as MC2 block128.data),
+		// the sky 1024x1024; the renderer scales the texture coordinates of the game by the tile size of the atlas
+		std::vector<uint8_t> highBlocks, highSky;
+		if (!mc1HighResPath.empty() && tileSize == 0x20)
+			highBlocks = ReadMc1HighResFile(Mc1HighResName("blk0-1-128.data", "blk1-1-128.data"), (size_t)tileCount * 128 * 128);
+		if (!mc1HighResPath.empty())
+			highSky = ReadMc1HighResFile(Mc1HighResName("sky-1024.data", "sky1-0-1024.data"), 1024 * 1024);
+		if (!highBlocks.empty())
+			UpdateTileTextures(128, highBlocks.data(), MapType_t::Day, tileCount);
+		else
+			UpdateTileTextures(tileSize, blockData_AE3F0_AE3E0, MapType_t::Day, tileCount);
+		if (!highSky.empty())
+			UpdateSkyTexture(1024, highSky.data());
+		else if (skyData_AE3D8_AE3C8)
 			UpdateSkyTexture(256, skyData_AE3D8_AE3C8);
 		UploadLoadedTmapTextures();
 		if (pdwScreenAlphaBuffer)
@@ -211,6 +250,13 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 		hwView[0] = hwView[1] = 0xFFFF;
 	}
 	renderGame = RenderGame::MC1;
+
+	// port (VR headset): the full view only, the screen modes of F10 / Alt+H (on before the headset was found) off
+	if (Mc1HwVr())
+	{
+		state->screenSize_0x219B_8603 = 0;
+		state->vfx_0x219E_8606 = 0;
+	}
 
 	// 31311: the blur switched on for this frame (state +219Ch kept and put back at 3159E) when the wizard of the game
 	// flies faster than 50h in the full view of 320x200, not in the views of 30D90 that return before it (VFX in 640,
@@ -275,6 +321,15 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 
 	(void)screen; // the work screen, as pdwScreenBuffer_351628 in remc2
 	HwBeginWorld();
+	// port (VR headset): the head looks around, the view only (as MC2 adds its head tracker to the camera). The carpet
+	// still flies and aims where the mouse steers it; the head's roll is added by GameRenderHW
+	if (Mc1HwVr())
+	{
+		int32_t headYaw, headPitch;
+		GetVrHeadsetAxes(headYaw, headPitch);
+		yaw = (int16_t)((yaw + headYaw) & 0x7FF);
+		pitch = (int16_t)(pitch + headPitch);
+	}
 	mc1Renderer->DrawWorld_411A0(posX, posY, yaw, posZ, pitch, roll, fov);
 
 	smalltitBuffer_E9C38 = savedScratch;

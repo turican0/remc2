@@ -16,7 +16,7 @@ const SoundDialog::GameInfo SoundDialog::s_games[] = {
 };
 
 SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
-	: wxDialog(parent, wxID_ANY, "Sound Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Sound Settings",
 		wxDefaultPosition, wxSize(450, 450),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_paths(s.m_Paths)
 {
@@ -34,6 +34,7 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	m_gameChoice->SetSelection(m_shownGame);
 	m_gameChoice->SetToolTip("The game whose music and speech folders are shown. Each game has its own; the other settings are for all the games.");
 	m_gameChoice->Bind(wxEVT_CHOICE, &SoundDialog::OnGameChanged, this);
+	IgnoreChanges(m_gameChoice); // only picks the game whose folders are shown
 
 	wxBoxSizer* gameRow = new wxBoxSizer(wxHORIZONTAL);
 	gameRow->Add(gameLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
@@ -227,9 +228,11 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 
 void SoundDialog::OnGameChanged(wxCommandEvent&)
 {
+	NoteShownChanges(); // the folder fields are about to show the other game
 	StoreGame(m_shownGame);
 	m_shownGame = m_gameChoice->GetSelection();
 	ShowGame(m_shownGame);
+	SnapshotShown();
 	UpdateLayout(true);
 }
 

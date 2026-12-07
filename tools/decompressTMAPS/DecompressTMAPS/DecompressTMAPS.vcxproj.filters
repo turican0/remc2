@@ -21,12 +21,18 @@
     <ClCompile Include="BitmapIO.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Rnc.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="TmapAnimation.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="DecompressTMAPS.h">
+    <ClInclude Include="Rnc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="mctypes.h">
+    <ClInclude Include="TmapAnimation.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="BitmapIO.h">
@@ -35,8 +41,5 @@
   </ItemGroup>
   <ItemGroup>
     <Text Include="ReadMe.txt" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="packages.config" />
   </ItemGroup>
 </Project>

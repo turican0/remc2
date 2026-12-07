@@ -22,7 +22,7 @@ int UiAlignmentDialog::FindAlignmentIndex(const std::string& alignment)
 
 // ── UiAlignmentDialog ─────────────────────────────────────────────────────────
 UiAlignmentDialog::UiAlignmentDialog(wxWindow* parent, const Config::Settings::InGameUi& cfg)
-	: wxDialog(parent, wxID_ANY, "UI Alignment",
+	: SaveCancelDialog(parent, wxID_ANY, "UI Alignment",
 		wxDefaultPosition, wxDefaultSize,
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {

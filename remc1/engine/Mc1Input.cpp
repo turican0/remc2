@@ -9,6 +9,7 @@
 #include "Mc1Panel.h"
 #include "Mc1PlayerEvents.h"
 #include "Mc1Menu.h"
+#include "Mc1Render.h"
 #include "Mc1MenuSound.h"
 #include "Mc1Movie.h"
 #include "Mc1Save.h"
@@ -295,7 +296,7 @@ void MouseToMove_169E0_169E0()
 		moveX = joystickYaw * 0x7F / 0x7FFF;
 		moveY = -joystickPitch * 0x7F / 0x7FFF;
 	}
-	else if (*videoMode_12F02E_12F01E == 1)
+	else if (*videoMode_12F02E_12F01E == 1 && !lowResScaledUi) // port: else the centre of the screen (in the UI's coordinates)
 	{
 		moveX = (mousePos_9AD90_9AD90->x * 0x80 - 0xA000) / 0x140;
 		moveY = -(mousePos_9AD90_9AD90->y * 0x80 - 0x6400) / 0xC8;
@@ -563,6 +564,8 @@ void FunctionKeys_16B00_16B00()
 		break;
 	case 0x44: // F10: the screen sizes: red-blue stereo, VFX1, normal
 		if (player.mode_0x44A_1098 || !state->options_0x21AD_8621[6])
+			break;
+		if (Mc1HwVr()) // port: the VR headset has the full view only
 			break;
 		switch (state->screenSize_0x219B_8603)
 		{
@@ -1215,7 +1218,8 @@ static void ProcessGameInput(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_34
 		switch (key)
 		{
 		case 0x23: // H: VFX1
-			state->vfx_0x219E_8606 ^= 1;
+			if (!Mc1HwVr()) // port: not with the VR headset
+				state->vfx_0x219E_8606 ^= 1;
 			key = 0;
 			break;
 		case 0x13: // R
