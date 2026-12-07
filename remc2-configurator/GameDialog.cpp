@@ -46,7 +46,17 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
 	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain).");
 
+	auto* mc1FpsLabel = new wxStaticText(mc1Parent, wxID_ANY, "Game Frames per Second (18 default):");
+	m_mc1MaxGameFps = new wxSpinCtrl(mc1Parent, wxID_ANY, wxEmptyString,
+		wxDefaultPosition, wxDefaultSize,
+		wxSP_ARROW_KEYS, 0, 255, g.m_Mc1MaxGameFps);
+	m_mc1MaxGameFps->SetToolTip("Frames Per Second for Magic Carpet 1 and Hidden Worlds in the game (the menus by the common setting). Set to 0 to unlock.");
+	wxBoxSizer* mc1FpsRow = new wxBoxSizer(wxHORIZONTAL);
+	mc1FpsRow->Add(mc1FpsLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	mc1FpsRow->Add(m_mc1MaxGameFps, wxSizerFlags(0));
+
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
+	mc1Box->Add(mc1FpsRow, innerFlags);
 	mc1Box->Add(entityRow, innerFlags);
 	mc1Box->Add(m_mc1SpellMenu, innerFlags);
 	mc1Box->Add(m_mc1FollowFix, innerFlags);
@@ -81,5 +91,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
 	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
+	g.m_Mc1MaxGameFps = m_mc1MaxGameFps->GetValue();
 	return g;
 }

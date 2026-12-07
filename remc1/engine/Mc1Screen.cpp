@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <chrono>
+#include <thread>
 
 #include "Mc1Files.h"
 #include "Mc1Game.h"
@@ -331,6 +333,15 @@ void BlendAndBlit_30B30_30B70()
 	Mc1HwAlphaBeforeBlit();
 	BlendAndBlit(state);
 	Mc1HwAlphaAfterBlit();
+	// port: mc1MaxGameFps for all the screen modes (LockFps of the blits needs SetFrameStart of MC2); off while the
+	// input is replayed and in the tests (0)
+	static std::chrono::steady_clock::time_point next;
+	const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+	if (mc1MaxGameFps <= 0 || sdlInputLocked || now > next + std::chrono::milliseconds(200))
+		next = now;
+	else
+		std::this_thread::sleep_until(next);
+	next += std::chrono::microseconds(mc1MaxGameFps > 0 ? 1000000 / mc1MaxGameFps : 0);
 }
 
 static void BlendAndBlit(Type_Mc1State_AE400_AE3F0* state)

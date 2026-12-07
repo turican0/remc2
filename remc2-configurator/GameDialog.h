@@ -14,4 +14,5 @@ private:
 	wxSpinCtrl* m_mc1EntityLimit = nullptr;
 	wxCheckBox* m_mc1SpellMenu = nullptr;
 	wxCheckBox* m_mc1FollowFix = nullptr;
+	wxSpinCtrl* m_mc1MaxGameFps = nullptr;
 };

@@ -197,6 +197,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1SpellMenu = ReadBoolValue(game, "mc1SpellMenu");
 		if (game.contains("mc1FollowFix"))
 			gameValues.m_Mc1FollowFix = ReadBoolValue(game, "mc1FollowFix");
+		if (game.contains("mc1MaxGameFps"))
+			gameValues.m_Mc1MaxGameFps = ReadIntValue(game, "mc1MaxGameFps");
 	}
 	return gameValues;
 }
@@ -876,6 +878,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetInt(game, "mc1EntityLimit", gameSettings.m_Mc1EntityLimit);
 	SetBool(game, "mc1SpellMenu", gameSettings.m_Mc1SpellMenu);
 	SetBool(game, "mc1FollowFix", gameSettings.m_Mc1FollowFix);
+	SetInt(game, "mc1MaxGameFps", gameSettings.m_Mc1MaxGameFps);
 }
 
 void Config::SaveControlsToDoc(Config::Settings::Controls controlSettings)

@@ -71,7 +71,8 @@
 				"loggingLevel": "Info",
 				"maxGameFps": 0,
 				"skipIntro": true,
-				"mc1SpellMenu": false
+				"mc1SpellMenu": false,
+				"mc1MaxGameFps": 0
 			},
 			"controls": {
 				"mouse": [
