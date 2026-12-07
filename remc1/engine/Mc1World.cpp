@@ -16,6 +16,7 @@
 #include "Mc1Screen.h"
 #include "Mc1Sound.h"
 #include "../../remc2/engine/Scene.h"
+#include "../../remc2/portability/port_sdl_vga_mouse.h"
 #include "../../remc2/shared/EventDispatcher.h"
 
 // MC1 game loop: the frames and the tick of the world (the actions of the entities), the same in HW
@@ -73,12 +74,29 @@ void GameFrame_34530_348F0()
 {
 	SetFrameStart(std::chrono::system_clock::now());
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
+	if (settings->flags_0x00_0 & 0x10000)
+	{
+		// port: paused (P), no frame of the game: nothing recorded or played, the world and its random numbers
+		// stand (the original goes on with the input and 41780 turns its random number)
+		FunctionKeys_16B00_16B00();
+		if (settings->flags_0x00_0 & 0x10000)
+		{
+			DrawFrame_20FB0_20FB0();
+			BlendAndBlit_30B30_30B70();
+			return;
+		}
+		SetMouseGrabbed(true);
+		SetCenterMouse_59720_59C30(); // the mouse moved in the pause is no motion
+	}
 	if (!mc1State_AE400_AE3F0->screenSize_0x219B_8603)
 		UpdatePalette_34690_34A50();
 	if (!(settings->flags_0x00_0 & 0x10000))
 		UpdateSpriteAnimations_590D0_595E0();
 	if (!(settings->flags_0x00_0 & 4))
 		ProcessInput_17C20_17C20();
+	// port: the pause of P from the next frame, this one is played whole as recorded
+	const bool pause = (settings->flags_0x00_0 & 0x10000) != 0;
+	settings->flags_0x00_0 &= ~0x10000u;
 	PlayerEvents_3C9D0_3CD10();
 	if (!(settings->flags_0x00_0 & 0x10000))
 		CheckLevelWon_415C0_41900();
@@ -113,6 +131,11 @@ void GameFrame_34530_348F0()
 		mainMenuItem_12CBCE_12CBBE = 5;
 	}
 	Mc1RegressionFrame(); // port: the regression test compares the state with DOSBox
+	if (pause)
+	{
+		settings->flags_0x00_0 |= 0x10000;
+		SetMouseGrabbed(false);
+	}
 	DrawFrame_20FB0_20FB0();
 	// the ticks of the frame for 5A560, then the time of the frame
 	settings->frameTicks_0x99_153 = timerTicks_AC5D4_AC5C4 - settings->frameTicks_0x99_153;
