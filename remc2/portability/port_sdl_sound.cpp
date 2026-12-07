@@ -1,5 +1,6 @@
 #include "../engine/engine_support.h"
 #include "port_sdl_sound.h"
+#include "port_sdl_vga_mouse.h"
 
 #include "../engine/PlayerInput.h"
 #include "awe32/Awe32Mdi.h"
@@ -726,6 +727,16 @@ uint8_t* SOUND_DosRealPointer(uint16_t segment, uint16_t offset)
 	return nullptr;
 }
 
+// the replay of the recorded input (REMC1_PLAY) runs fast: all the sound silent until the player takes over
+static void SDLCALL muteReplayPostMix(void* /*udata*/, Uint8* stream, int len)
+{
+	if (!sdlInputLocked)
+		return;
+	Uint16 format = AUDIO_S16;
+	Mix_QuerySpec(nullptr, &format, nullptr);
+	memset(stream, format == AUDIO_U8 ? 0x80 : 0, len);
+}
+
 static void SDLCALL awe32MusicHook(void* /*udata*/, Uint8* stream, int len)
 {
 	Awe32Mdi::Render((int16_t*)stream, len / 4);
@@ -1141,6 +1152,7 @@ bool init_sound()
 	Mix_AllocateChannels(maxSimultaniousSounds + 1 + 1);
 	if (awe32Music)
 		Mix_HookMusic(awe32MusicHook, nullptr);
+	Mix_SetPostMix(muteReplayPostMix, nullptr);
 
 	//Mix_SetSoundFonts("c:\\prenos\\Magic2\\sf2\\TOM-SF2.sf2");
 	//load_sound_files();
