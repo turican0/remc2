@@ -2224,7 +2224,7 @@ namespace SmoothMotion
 		const double seconds = std::chrono::duration<double>(std::chrono::system_clock::now() - s_stats.start).count();
 		if (seconds < 5)
 			return;
-		Logger->info("SmoothMotion: {:.1f} ticks/s, {:.1f} frames/s, tick (logic + drawing) {:.2f} ms,"
+		Logger->debug("SmoothMotion: {:.1f} ticks/s, {:.1f} frames/s, tick (logic + drawing) {:.2f} ms,"
 			" frame in between {:.2f} ms (with the vsync), ticks late: {}, without frames in between: {} ({}), {} no previous tick",
 			s_stats.ticks / seconds, s_stats.frames / seconds, s_stats.tickRenderMS / s_stats.ticks,
 			s_stats.drawn > 0 ? s_stats.frameMS / s_stats.drawn : 0.0, s_stats.late, s_stats.blocked, s_stats.blockedWhy,
