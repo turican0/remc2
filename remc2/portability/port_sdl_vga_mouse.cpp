@@ -986,6 +986,11 @@ void ToggleFullscreen(bool fullScreen) {
 	SDL_SetWindowGrab(m_window, m_settingWindowGrabbed ? SDL_TRUE : SDL_FALSE);
 }
 
+void SetMouseGrabbed(bool grabbed) {
+	m_settingWindowGrabbed = grabbed;
+	SDL_SetWindowGrab(m_window, m_settingWindowGrabbed ? SDL_TRUE : SDL_FALSE);
+}
+
 void ToggleMouseGrabbed() {
 	m_settingWindowGrabbed = !m_settingWindowGrabbed;
 	SDL_SetWindowGrab(m_window, m_settingWindowGrabbed ? SDL_TRUE : SDL_FALSE);
@@ -1005,6 +1010,8 @@ bool HandleSpecialKeys(const SDL_Event &event) {
 }
 
 bool sdlInputLocked = false;
+// the last position the game warped the mouse to (VGA): the mouse left there when the window loses it
+static int16_t lastWarpX = 320, lastWarpY = 240;
 
 int PollSdlEvents()
 {
@@ -1029,6 +1036,8 @@ int PollSdlEvents()
 		{
 		case SDL_WINDOWEVENT:
 		{
+			if (!sdlInputLocked && (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST || event.window.event == SDL_WINDOWEVENT_LEAVE))
+				MouseEvents(1, lastWarpX, lastWarpY); // no motion while the mouse is out
 			if (event.window.event == SDL_WINDOWEVENT_EXPOSED || event.window.event == SDL_WINDOWEVENT_RESIZED)
 			{
 				int newWidth = 0;
@@ -1141,6 +1150,8 @@ void SetMouseEvents(uint32_t buttons, int16_t x, int16_t y)
 
 void VGA_Set_mouse(int16_t x, int16_t y)
 {
+	lastWarpX = x;
+	lastWarpY = y;
 	ScaleDownMouseCoordsToVga(x, y);
 	if (!sdlInputLocked)
 		SDL_WarpMouseInWindow(m_window, x, y);

@@ -527,6 +527,8 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 	mc1FollowFixActive = !asOriginal && mc1FollowFix;
 	// port: and only with the recorded input, the real keyboard, mouse and joystick ignored
 	sdlInputLocked = replayed;
+	// port: the mouse steers the carpet, out of a window it would leave the game turning (Ctrl+F10 frees it)
+	SetMouseGrabbed(true);
 	// port: 10000h of them, so the index of a missing entity (FC3Ah) reads a zero entity as in DOS
 	mc1Entities = (Type_Mc1Entity*)Malloc_42540_42880(0x10000 * sizeof(Type_Mc1Entity));
 	ResetDosAddressZero();

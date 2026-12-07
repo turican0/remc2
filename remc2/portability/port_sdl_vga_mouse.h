@@ -93,6 +93,7 @@ SDL_Rect GetDisplayByIndex(uint8_t index);
 SDL_Rect FindDisplayByResolution(uint32_t width, uint32_t height);
 void ToggleFullscreen();
 void ToggleFullscreen(bool fullScreen);
+void SetMouseGrabbed(bool grabbed); // Ctrl+F10 toggles
 bool HandleSpecialKeys(const SDL_Event& event);
 void SetMouseKeyboardScene(const Scene sceneId);
 void SetMouseKeyboardGameState(const GameState state);
