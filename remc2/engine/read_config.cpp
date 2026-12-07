@@ -406,14 +406,6 @@ bool SetConfig() {
 	topBarLayout = ReadUiElementLayout(settingsValue.m_Graphics.m_InGameUi.m_TopBar, UiAlignment::Left);
 	spellIconsLayout = ReadUiElementLayout(settingsValue.m_Graphics.m_InGameUi.m_SpellIcons, UiAlignment::Right);
 	spellMenuLayout = ReadUiElementLayout(settingsValue.m_Graphics.m_InGameUi.m_SpellMenu, UiAlignment::Center);
-	if (openXREnabled)
-	{
-		// VR: the HUD is a panel in front of the head (OpenXRRenderer), its bottom edge low in the view: the spell menu
-		// centred and raised 200 pixels from it, nearer the middle
-		spellMenuLayout.alignment = UiAlignment::Center;
-		spellMenuLayout.marginX = 0;
-		spellMenuLayout.marginY = 200;
-	}
 	multiThreadedRender = settingsValue.m_Graphics.m_Threading.m_IsActive;
 	sizePercentToThreadRender = settingsValue.m_Graphics.m_Threading.m_SizePercentToThreadRender;
 	numberOfRenderThreads = settingsValue.m_Graphics.m_Threading.m_NumberOfRenderThreads;

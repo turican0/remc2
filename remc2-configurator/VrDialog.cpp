@@ -19,12 +19,13 @@ const VrDialog::Preset VrDialog::s_presets[] = {
 static constexpr int kMaxEyeWidth = 3840;    // the game's largest resolution
 static constexpr int kMaxEyeHeight = 2160;
 
-VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg)
+VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg, int mapEntityScale)
 	: wxDialog(parent, wxID_ANY, "VR Headset Settings",
 		wxDefaultPosition, wxSize(460, 300),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	m_cfg = cfg;
+	m_mapEntityScale = mapEntityScale;
 
 	auto* main = new wxBoxSizer(wxVERTICAL);
 
@@ -39,7 +40,7 @@ VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg)
 	m_chkEnabled->SetValue(cfg.m_Enabled);
 	m_chkEnabled->SetToolTip("Draws the game for a VR headset when one is found.");
 	main->Add(m_chkEnabled, 0, wxLEFT | wxRIGHT | wxTOP, 14);
-	m_chkEnabled->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) { UpdateEnabled(); });
+	m_chkEnabled->Bind(wxEVT_CHECKBOX, &VrDialog::OnEnabledChanged, this);
 
 	// ── Eye resolution ────────────────────────────────────────────────────────
 	auto* grid = new wxFlexGridSizer(/*rows*/3, /*cols*/2, /*vgap*/10, /*hgap*/12);
@@ -124,6 +125,27 @@ void VrDialog::UpdateEnabled()
 	const bool enabled = m_chkEnabled->GetValue();
 	for (wxWindow* control : std::initializer_list<wxWindow*>{ m_choicePreset, m_spinEyeWidth, m_spinEyeHeight })
 		control->Enable(enabled);
+}
+
+// Ticked when it was off: says what turning it on also sets (applied when this dialog is OK'd)
+void VrDialog::OnEnabledChanged(wxCommandEvent&)
+{
+	UpdateEnabled();
+	if (!TurnedOn())
+		return;
+
+	wxString changes;
+	if (m_mapEntityScale < kMapEntityScale)
+		changes << wxString::Format("-Map marking scale: %dx\n", kMapEntityScale);
+	changes << wxString::Format(
+		"-Top bar: %d pixels down from the top\n"
+		"-Spell icons: %d pixels down from the top\n"
+		"-Spell menu: centred, %d pixels up from the bottom\n",
+		kUiMarginTop, kUiMarginTop, kSpellMenuMarginBottom);
+	wxMessageBox(
+		"For the VR headset, these settings have been auto-changed:\n" + changes +
+		"They are applied when you press OK in the VR Headset Settings Dialog",
+		"Settings auto changed!", wxOK | wxICON_INFORMATION, this);
 }
 
 void VrDialog::OnOK(wxCommandEvent&)

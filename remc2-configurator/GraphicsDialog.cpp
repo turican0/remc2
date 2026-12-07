@@ -79,9 +79,21 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	m_btnVr->SetToolTip("VR headset output through OpenXR, and the eye resolution. Hardware renderer only.");
 	main->Add(m_btnVr, 0, wxALIGN_CENTER | wxLEFT | wxBOTTOM, 10);
 	m_btnVr->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-		VrDialog dlg(this, m_cfg.m_Hardware.m_OpenXR);
+		VrDialog dlg(this, m_cfg.m_Hardware.m_OpenXR, m_cfg.m_GameDetail.m_MapEntityScale);
 		if (dlg.ShowModal() == wxID_OK)
 		{
+			// Turned on: the map markings and the UI positions it needs (the dialog told the user when it was ticked)
+			if (dlg.TurnedOn())
+			{
+				if (m_cfg.m_GameDetail.m_MapEntityScale < VrDialog::kMapEntityScale)
+					m_cfg.m_GameDetail.m_MapEntityScale = VrDialog::kMapEntityScale;
+				auto& ui = m_cfg.m_InGameUi;
+				ui.m_TopBar.m_MarginY = VrDialog::kUiMarginTop;
+				ui.m_SpellIcons.m_MarginY = VrDialog::kUiMarginTop;
+				ui.m_SpellMenu.m_Alignment = "center";
+				ui.m_SpellMenu.m_MarginX = 0;
+				ui.m_SpellMenu.m_MarginY = VrDialog::kSpellMenuMarginBottom;
+			}
 			m_cfg.m_Hardware.m_OpenXR = dlg.GetSettings();
 			// One or the other: a VR headset turns Looking Glass off
 			if (m_cfg.m_Hardware.m_OpenXR.m_Enabled)
