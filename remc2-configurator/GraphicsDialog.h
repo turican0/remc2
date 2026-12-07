@@ -8,6 +8,7 @@
 #include "HardwareDialog.h"
 #include "LookingGlassDialog.h"
 #include "AnaglyphDialog.h"
+#include "VrDialog.h"
 
 class GraphicsDialog : public SaveCancelDialog
 {
@@ -26,6 +27,7 @@ private:
 	wxButton* m_btnHardwareSettings = nullptr;
 	wxButton* m_btnLookingGlass = nullptr;
 	wxButton* m_btnAnaglyph = nullptr;
+	wxButton* m_btnVr = nullptr;
 	wxButton* m_btnRenderThreads = nullptr;
 
 	Config::Settings::Graphics m_cfg;

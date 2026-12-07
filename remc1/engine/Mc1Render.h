@@ -13,3 +13,6 @@ void Mc1HwEndLevel();
 // port (HW renderer): the red-blue stereo (F10, screen size 1) is the GPU's anaglyph (as F11), not the software one
 // (no stereo palette, no join of the eyes in 30B30)
 bool Mc1HwAnaglyphStereo();
+// port (HW renderer): a VR headset (OpenXR) is tracking: the head looks around (the view only) and the screen modes of
+// F10 / Alt+H (red-blue stereo, stereogram, VFX1) are off
+bool Mc1HwVr();

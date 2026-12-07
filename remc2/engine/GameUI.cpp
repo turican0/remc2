@@ -28,6 +28,7 @@
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
+#include "Vr.h"
 
 
 char redrawFrame_D41C4 = 99; // weak
@@ -5493,7 +5494,19 @@ void DrawGameFrame_2BE30()//20CE30
 			204 / scale,
 			scale);
 
-		viewPort.SetRenderViewPortSize_40BF0(locViewportPosx, 0, locViewportWidth, locViewportHeight);
+		// VR headset: the view of the game ([ ] sizes it), the normal view of the eyes; the minimap goes over it (the HW
+		// renderer draws the world behind the screen, which shows it where the 2D has not marked its alpha). 40BF0 takes the
+		// UI's coordinates: doubled in the low res UI
+		if (IsVrHeadsetActive())
+		{
+			const class Rectangle view = viewPort.SetRenderViewPortSize_40C50((uint8_t)world_D41A0.m_GameSettings.m_Graphics.m_wViewPortSize,
+				screenWidth_18062C, screenHeight_180624);
+			const int uiFactor = (videoMode_180660 & 1) ? 2 : 1;
+			viewPort.SetRenderViewPortSize_40BF0(view.PosX_EA3D0 * uiFactor, view.PosY_EA3CC * uiFactor,
+				view.Width_DE564 * uiFactor, view.Height_DE568 * uiFactor);
+		}
+		else
+			viewPort.SetRenderViewPortSize_40BF0(locViewportPosx, 0, locViewportWidth, locViewportHeight);
 
 		m_ptrGameRender->DrawWorld_411A0(
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.x,

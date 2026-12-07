@@ -17,6 +17,7 @@
 #include "../../remc2/engine/globals.h"
 #include "../../remc2/engine/ReadAndDecompress.h"
 #include "../../remc2/engine/read_config.h"
+#include "../../remc2/engine/Vr.h"
 #include "../../remc2/portability/port_filesystem.h"
 #include "../../remc2/shared/EventDispatcher.h"
 
@@ -132,6 +133,9 @@ struct SavedSettings
 static const uint8_t kHwViewMark = 0xFF;
 static bool hwWorldDrawn = false;
 static uint16_t hwView[4] = { 0xFFFF, 0xFFFF, 0, 0 }; // x, y, width, height in the screen
+// VR headset: the whole screen gets the mark, so around a smaller view port only what is drawn over it is shown (as
+// MC2): the screen is the HUD panel over the eyes, its black border would frame the view inside the eyes' own
+static bool hwMarkScreen = false;
 
 static void HwBeginWorld()
 {
@@ -142,8 +146,12 @@ static void HwBeginWorld()
 	const uint32_t offset = (uint32_t)(ViewPortRenderBufferStart_DE558 - pdwScreenBuffer_351628);
 	const uint16_t view[4] = { (uint16_t)(offset % pitch), (uint16_t)(offset / pitch), (uint16_t)viewPort.Width_DE564,
 		(uint16_t)viewPort.Height_DE568 };
-	for (uint32_t row = 0; row < view[3]; row++)
-		memset(pdwScreenBuffer_351628 + offset + row * pitch, kHwViewMark, view[2]);
+	hwMarkScreen = Mc1HwVr();
+	if (hwMarkScreen)
+		memset(pdwScreenBuffer_351628, kHwViewMark, pitch * screenHeight_180624);
+	else
+		for (uint32_t row = 0; row < view[3]; row++)
+			memset(pdwScreenBuffer_351628 + offset + row * pitch, kHwViewMark, view[2]);
 	// the view port of MC1 (the map, the screen sizes) to the GPU, MC2 sends it from ViewPort
 	if (memcmp(view, hwView, sizeof(view)))
 	{
@@ -166,7 +174,7 @@ void Mc1HwAlphaBeforeBlit()
 		for (uint32_t x = 0; x < pitch; x++)
 		{
 			if (!rowInView || x < hwView[0] || x >= (uint32_t)hwView[0] + hwView[2])
-				alpha[x] = ALPHA_VISIBLE;
+				alpha[x] = hwMarkScreen && pixel[x] == kHwViewMark ? ALPHA_HIDDEN : ALPHA_VISIBLE;
 			else if (!alpha[x] && pixel[x] != kHwViewMark)
 				alpha[x] = ALPHA_VISIBLE;
 		}
@@ -176,6 +184,11 @@ void Mc1HwAlphaBeforeBlit()
 bool Mc1HwAnaglyphStereo()
 {
 	return m_render == "HW";
+}
+
+bool Mc1HwVr()
+{
+	return m_render == "HW" && IsVrHeadsetActive();
 }
 
 // the screens without the world (the menus) are shown whole
@@ -237,6 +250,13 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 		hwView[0] = hwView[1] = 0xFFFF;
 	}
 	renderGame = RenderGame::MC1;
+
+	// port (VR headset): the full view only, the screen modes of F10 / Alt+H (on before the headset was found) off
+	if (Mc1HwVr())
+	{
+		state->screenSize_0x219B_8603 = 0;
+		state->vfx_0x219E_8606 = 0;
+	}
 
 	// 31311: the blur switched on for this frame (state +219Ch kept and put back at 3159E) when the wizard of the game
 	// flies faster than 50h in the full view of 320x200, not in the views of 30D90 that return before it (VFX in 640,
@@ -301,6 +321,15 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 
 	(void)screen; // the work screen, as pdwScreenBuffer_351628 in remc2
 	HwBeginWorld();
+	// port (VR headset): the head looks around, the view only (as MC2 adds its head tracker to the camera). The carpet
+	// still flies and aims where the mouse steers it; the head's roll is added by GameRenderHW
+	if (Mc1HwVr())
+	{
+		int32_t headYaw, headPitch;
+		GetVrHeadsetAxes(headYaw, headPitch);
+		yaw = (int16_t)((yaw + headYaw) & 0x7FF);
+		pitch = (int16_t)(pitch + headPitch);
+	}
 	mc1Renderer->DrawWorld_411A0(posX, posY, yaw, posZ, pitch, roll, fov);
 
 	smalltitBuffer_E9C38 = savedScratch;
