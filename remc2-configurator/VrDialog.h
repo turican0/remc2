@@ -7,9 +7,14 @@
 class VrDialog : public wxDialog
 {
 public:
-	VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg);
+	VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg, int mapEntityScale);
 
 	Config::Settings::OpenXR GetSettings() const;
+
+	static constexpr int kMapEntityScale = 2;
+	static constexpr int kUiMarginTop = 50;              // pixels
+	static constexpr int kSpellMenuMarginBottom = 200;   // pixels
+	bool TurnedOn() const { return !m_cfg.m_Enabled && m_chkEnabled->GetValue(); }
 
 private:
 	struct Preset
@@ -23,6 +28,7 @@ private:
 	void OnPreset(wxCommandEvent&);
 	void SelectMatchingPreset();   // the preset with the eye size shown, or "Custom"
 	void UpdateEnabled();
+	void OnEnabledChanged(wxCommandEvent&);
 	void OnOK(wxCommandEvent&);
 
 	wxCheckBox* m_chkEnabled;
@@ -31,4 +37,5 @@ private:
 	wxSpinCtrl* m_spinEyeHeight;
 
 	Config::Settings::OpenXR m_cfg;
+	int m_mapEntityScale;
 };
