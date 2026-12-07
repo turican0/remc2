@@ -31,7 +31,8 @@ if "--scale" in args:
     del args[args.index("--scale"):args.index("--scale") + 2]
 classic = "--classic" in args
 render = "--render" in args
-args = [a for a in args if a not in ("--asgame", "--classic", "--render")]
+gl = "--gl" in args  # the window scaled by the graphics card (openglnb, --scale times 320x200), not by the CPU
+args = [a for a in args if a not in ("--asgame", "--classic", "--render", "--gl")]
 dumpStart = None
 if "--dumpstart" in args:
     dumpStart = os.path.abspath(args[args.index("--dumpstart") + 1])
@@ -69,7 +70,12 @@ conf = os.path.join(SCR, "rec%s.conf" % level)
 subprocess.run([sys.executable, os.path.join(SCR, "mkconf.py"), "CARPET.EXE" if classic else "CARPET.EXE -custom -level %s" % level, conf], check=True)
 if scale:
     text = open(conf).read()
-    text = "\n".join(("scaler=normal%dx" % scale) if line.strip().startswith("scaler=") else line for line in text.splitlines())
+    if gl:
+        swap = {"scaler=": "scaler=none", "output=": "output=openglnb",
+                "windowresolution=": "windowresolution=%dx%d" % (320 * scale, 240 * scale), "aspect=": "aspect=true"}
+    else:
+        swap = {"scaler=": "scaler=normal%dx" % scale}
+    text = "\n".join(next((v for k, v in swap.items() if line.strip().startswith(k)), line) for line in text.splitlines())
     open(conf, "w").write(text + "\n")
 env = dict(os.environ)
 env[mode] = "20D9D0,26C400,7413,A,%s" % out
