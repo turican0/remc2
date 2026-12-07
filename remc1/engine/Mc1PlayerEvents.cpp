@@ -8,6 +8,7 @@
 #include "Mc1EntityTables.h"
 #include "Mc1Files.h"
 #include "Mc1Game.h"
+#include "../../remc2/portability/port_sdl_vga_mouse.h"
 #include "Mc1TextureMaps.h"
 #include "Mc1Level.h"
 #include "Mc1MainMenu.h"
@@ -174,6 +175,8 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 	{
 		fclose(file);
 		file = nullptr;
+		if (Mc1RegressionInput().empty())
+			sdlInputLocked = false; // REMC1_PLAY: the player goes on
 		return false;
 	}
 	*input = recorded;

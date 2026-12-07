@@ -519,12 +519,14 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 	mc1Settings_AE408_AE3F8 = (Type_Mc1Settings_AE408_AE3F8*)Malloc_42540_42880(sizeof(Type_Mc1Settings_AE408_AE3F8));
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
-	// port: the regression tests and the input recorded in DOSBox (REMC1_PLAY) always with the 1000 entities of the original
-	const bool asOriginal = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
+	// port: the regression tests, the input recorded in DOSBox (REMC1_PLAY) and the input recorded for the original
+	// (REMC1_RECORD) always with the 1000 entities of the original and without the fixes
+	const bool replayed = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
+	const bool asOriginal = replayed || getenv("REMC1_RECORD");
 	mc1EntityCount = asOriginal ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
 	mc1FollowFixActive = !asOriginal && mc1FollowFix;
 	// port: and only with the recorded input, the real keyboard, mouse and joystick ignored
-	sdlInputLocked = asOriginal;
+	sdlInputLocked = replayed;
 	// port: 10000h of them, so the index of a missing entity (FC3Ah) reads a zero entity as in DOS
 	mc1Entities = (Type_Mc1Entity*)Malloc_42540_42880(0x10000 * sizeof(Type_Mc1Entity));
 	ResetDosAddressZero();
