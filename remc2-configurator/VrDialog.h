@@ -12,7 +12,7 @@ public:
 	Config::Settings::OpenXR GetSettings() const;
 
 	static constexpr int kMapEntityScale = 2;
-	static constexpr int kUiMarginTop = 50;              // pixels
+	static constexpr int kUiMarginTop = 100;              // pixels
 	static constexpr int kSpellMenuMarginBottom = 200;   // pixels
 	bool TurnedOn() const { return !m_cfg.m_Enabled && m_chkEnabled->GetValue(); }
 
