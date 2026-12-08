@@ -69,6 +69,7 @@ bool reflections = false;
 bool dynamicLighting = false;
 int viewDistanceScale = 1;
 float fogScale = 1.0f;
+int interpolationFps = -1;
 bool multiThreadedRender = false;
 float sizePercentToThreadRender = 0;
 float sizePercentToThreadRenderSprites = 0;
@@ -455,6 +456,7 @@ bool SetConfig() {
 		viewDistanceScale = settingsValue.m_Graphics.m_GameDetail.m_ViewDistanceScale;
 	if (settingsValue.m_Graphics.m_GameDetail.m_FogScale > 0)
 		fogScale = settingsValue.m_Graphics.m_GameDetail.m_FogScale;
+	interpolationFps = settingsValue.m_Graphics.m_GameDetail.m_InterpolationFps;
 	m_render = settingsValue.m_Graphics.m_Render;
 	bilinearFiltering = settingsValue.m_Graphics.m_Hardware.m_BilinearFiltering;
 	antiAliasing = settingsValue.m_Graphics.m_Hardware.m_AntiAliasing;

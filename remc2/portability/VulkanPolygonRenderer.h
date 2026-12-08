@@ -98,7 +98,7 @@ public:
 	void DrawPolygonsWireframe(const std::vector<RenderPolygon>& polygons);
 	void EndFrame();
 
-	// --smooth_fps: the polygons of a held frame are put aside while the frames in between are drawn, then back
+	// interpolationFps: the polygons of a held frame are put aside while the frames in between are drawn, then back
 	void SwapViews(std::vector<std::vector<RenderPolygon>>& views) { m_views.swap(views); }
 
 protected:

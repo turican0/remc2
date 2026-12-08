@@ -370,6 +370,8 @@ Config::Settings::GameDetail Config::GetGameDetail(const json& graphics)
 		gameDetailValues.m_ViewDistanceScale = ReadIntValue(gameDetail, "viewDistanceScale");
 		if (gameDetail.contains("fogScale"))
 			gameDetailValues.m_FogScale = ReadFloatValue(gameDetail, "fogScale");
+		if (gameDetail.contains("interpolationFps"))
+			gameDetailValues.m_InterpolationFps = ReadIntValue(gameDetail, "interpolationFps");
 		gameDetailValues.m_Paths = GetPaths(gameDetail);
 	}
 	return gameDetailValues;
@@ -793,6 +795,7 @@ void Config::SaveGameDetailToDoc(Config::Settings::GameDetail gameDetail)
 	SetBool(gd, "dynamicLighting", gameDetail.m_DynamicLighting);
 	SetInt(gd, "viewDistanceScale", gameDetail.m_ViewDistanceScale);
 	SetFloat(gd, "fogScale", gameDetail.m_FogScale);
+	SetInt(gd, "interpolationFps", gameDetail.m_InterpolationFps);
 	// the folders of older configs, now in the paths
 	for (const char* key : { Settings::PathKey::HighResGraphicsFolder, Settings::PathKey::FixedMenuGraphicsFolder,
 		Settings::PathKey::FixedTmapsFolder, Settings::PathKey::ExtendedFontsFolder })

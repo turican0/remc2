@@ -1711,7 +1711,7 @@ void VGA_DrawPlayerCoordData(int x, int y)
 	}
 }
 
-// --smooth_fps: in the game (MC2, MC1 and Hidden Worlds) the wait for the next tick is filled with frames in
+// gameDetail.interpolationFps (config): in the game (MC2, MC1 and Hidden Worlds) the wait for the next tick is filled with frames in
 // between. The logic runs at maxGameFps as before. The frame the tick drew is held back (VGA_Blit asks
 // HoldFrame), the wait shows the world between the previous tick and this one (interpolation): the entities,
 // the camera, the terrain and the palette, and it ends with the held frame of the tick. The picture is
@@ -2105,17 +2105,16 @@ namespace SmoothMotion
 
 	int DisplayRefreshRate();
 
-	// --smooth_fps: its number, without it (-1) the refresh rate of the display
+	// interpolationFps: its number, 0 the refresh rate of the display (-1 = off: FillTick stops before this)
 	int SmoothFps()
 	{
-		const int fps = CommandLineParams.GetSmoothFps();
-		return fps < 0 ? DisplayRefreshRate() : fps;
+		return interpolationFps == 0 ? DisplayRefreshRate() : interpolationFps;
 	}
 
 	const char* Blocked(Game game, uint8_t maxFps)
 	{
 		if (SmoothFps() <= maxFps)
-			return "--smooth_fps not above maxGameFps";
+			return "interpolationFps not above maxGameFps";
 		return game == Game::MC2 ? Mc2::Blocked() : Mc1::Blocked();
 	}
 
@@ -2245,7 +2244,7 @@ namespace SmoothMotion
 	{
 		if (s_inFrame)
 			return true; // the blit of a frame in between: no waiting there
-		if (CommandLineParams.GetSmoothFps() == 0)
+		if (interpolationFps < 0)
 			return false;
 		VGA_HoldFrame = HoldFrame;
 		const Game game = CurrentGame(maxFps);
@@ -2288,7 +2287,7 @@ namespace SmoothMotion
 		s_tickDeadline = tickEnd;
 		s_scheduled = true;
 
-		// the frames in between as often as the display takes them (the blit waits for its vsync) and --smooth_fps
+		// the frames in between as often as the display takes them (the blit waits for its vsync) and interpolationFps
 		// allows, not a fixed count: each shows the world at the time it gets on the screen (alpha by the time from
 		// the start of the tick, the picture is a tick behind), so an uneven count per tick (2 and 3 at 60 Hz and
 		// 24 ticks) still moves evenly. The frame at the end of the tick is the one the game drew, held back.

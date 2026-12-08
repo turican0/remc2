@@ -39,7 +39,7 @@ void FreeRenderSurfaces();
 void FreeRenderer();
 void VGA_Resize(int width, int height);
 void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer = nullptr);
-// --smooth_fps: VGA_Blit holds the frame back when VGA_HoldFrame says so, VGA_ShowHeldFrame shows it
+// interpolationFps: VGA_Blit holds the frame back when VGA_HoldFrame says so, VGA_ShowHeldFrame shows it
 extern bool (*VGA_HoldFrame)();
 void VGA_ShowHeldFrame();
 void SubBlit(uint16_t originalResWidth, uint16_t originalResHeight, uint8_t* alphaBuffer = nullptr);

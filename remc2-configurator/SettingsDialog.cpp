@@ -98,7 +98,7 @@ void SettingsDialog::OnGraphics(wxCommandEvent&)
 {
 	auto settings = m_ptrConfig->GetSettingsFromDoc();
 	GraphicsDialog dlg(this, settings.m_Graphics);
-	SetDialogMinSize(dlg, wxSize(245, 475));
+	SetDialogMinSize(dlg, wxSize(260, 505));
 	if (dlg.ShowModal() == wxID_OK) {
 		m_ptrConfig->SaveGraphicsToDoc(dlg.GetSettings());
 		m_ptrConfig->SaveToFile();

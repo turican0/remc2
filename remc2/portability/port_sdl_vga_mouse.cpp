@@ -1208,7 +1208,7 @@ void ScaleDownMouseCoordsToVga(int16_t& x, int16_t& y)
 	}
 }
 
-// --smooth_fps (SmoothMotion in Basic.cpp): the frame of a tick is shown after the frames in between. They draw
+// interpolationFps (SmoothMotion in Basic.cpp): the frame of a tick is shown after the frames in between. They draw
 // into the same buffers, so the held one is put aside: the screen, its alpha, the polygons of the HW renderer.
 bool (*VGA_HoldFrame)() = nullptr;
 static struct HeldFrame
@@ -1277,7 +1277,7 @@ void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer) {
 		SDL_UnlockSurface(m_gamePalletisedSurface);
 	}
 	if (VGA_HoldFrame != nullptr && VGA_HoldFrame())
-		HoldFrame(srcBuffer, alphaBuffer); // shown later (--smooth_fps)
+		HoldFrame(srcBuffer, alphaBuffer); // shown later (interpolationFps)
 	else
 		SubBlit(m_iOrigw, m_iOrigh, alphaBuffer);
 	SOUND_UPDATE();
