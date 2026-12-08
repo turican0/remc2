@@ -113,6 +113,7 @@
 						"dynamicLighting: Turns the dynamic terrain lighting on or off. Can be changed in-game",
 						"viewDistanceScale: Increases the view distance (will effect performance). '1' = Original distance, '2' = 2x, ... (NG renderer: over '6' the map repeats)",
 						"fogScale: Moves the fog (NG renderer). '1.0' = Original, '2.0' = twice as far (up to the view distance), '0.5' = closer",
+						"interpolationFps: Draws frames between the game ticks so movement is smoother. -1 = off, 0 = the display refresh rate, 30 or more = that many frames per second",
 						"paths: the folders of each game (game), path: the graphics folders below (name, value, enabled: true = the game uses the folder)",
 						"highResGraphicsFolder: Directory with 128x128 textures. Path is relative to .exe",
 						"fixedMenuGraphicsFolder: Directory with fixed menu graphics. Path is relative to .exe",
@@ -152,7 +153,8 @@
 					"reflections": true,
 					"dynamicLighting": true,
 					"viewDistanceScale": 4,
-					"fogScale": 1.0
+					"fogScale": 1.0,
+					"interpolationFps": -1
 				},
 				"threading": {
 					"description": [

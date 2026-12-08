@@ -84,6 +84,7 @@ namespace remc2_installer
 		public bool dynamicLighting { get; set; }
 		public int viewDistanceScale { get; set; }
 		public float fogScale { get; set; }
+		public int interpolationFps { get; set; } = -1;
 	}
 
 	public class Threading

@@ -3,13 +3,13 @@
 // ── GraphicsDialog ────────────────────────────────────────────────────────────
 GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphics& cfg)
 	: SaveCancelDialog(parent, wxID_ANY, "Graphics Settings",
-		wxDefaultPosition, wxSize(245, 475),
+		wxDefaultPosition, wxSize(260, 505),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	m_cfg = cfg;
 
 	auto* main = new wxBoxSizer(wxVERTICAL);
-	auto* grid = new wxFlexGridSizer(/*rows*/5, /*cols*/2, /*vgap*/10, /*hgap*/12);
+	auto* grid = new wxFlexGridSizer(/*rows*/6, /*cols*/2, /*vgap*/10, /*hgap*/12);
 	grid->AddGrowableCol(1, 1);
 
 	// ── Sky ───────────────────────────────────────────────────────────────────
@@ -35,6 +35,29 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	m_chkDynamicLighting->SetValue(cfg.m_GameDetail.m_DynamicLighting);
 	m_chkDynamicLighting->SetToolTip("Turns the dynamic terrain lighting on or off. Can be changed in-game");
 	grid->Add(m_chkDynamicLighting, 0);
+
+	// ── Interpolation ─────────────────────────────────────────────────────────
+	// interpolationFps: -1 = off (unticked), 0 = the display refresh rate (ticked, blank or 0), else 30 or more
+	grid->Add(new wxStaticText(this, wxID_ANY, "Interpolation:"),
+		0, wxALIGN_CENTER_VERTICAL);
+	auto* interpolationRow = new wxBoxSizer(wxHORIZONTAL);
+	const int interpolationFps = cfg.m_GameDetail.m_InterpolationFps;
+	m_chkInterpolation = new wxCheckBox(this, wxID_ANY, wxEmptyString);
+	m_chkInterpolation->SetValue(interpolationFps >= 0);
+	m_chkInterpolation->SetToolTip("Interpolation: Creates extra frames to smooth movement, but delays control input by 15-20 ms.");
+	interpolationRow->Add(m_chkInterpolation, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+	m_txtInterpolationFps = new wxTextCtrl(this, wxID_ANY,
+		wxString::Format("%d", interpolationFps >= 0 ? interpolationFps : kDefaultInterpolationFps),
+		wxDefaultPosition, wxSize(FromDIP(50), -1), 0, wxTextValidator(wxFILTER_DIGITS));
+	m_txtInterpolationFps->SetMaxLength(4);
+	m_txtInterpolationFps->SetToolTip("Enter \"0\" to use your display refresh rate.");
+	m_txtInterpolationFps->Enable(interpolationFps >= 0);
+	interpolationRow->Add(m_txtInterpolationFps, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
+	interpolationRow->Add(new wxStaticText(this, wxID_ANY, "fps"), 0, wxALIGN_CENTER_VERTICAL);
+	grid->Add(interpolationRow, 0);
+	m_chkInterpolation->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+		m_txtInterpolationFps->Enable(m_chkInterpolation->GetValue());
+		});
 
 	// ── View Distance Scale ───────────────────────────────────────────────────
 	grid->Add(new wxStaticText(this, wxID_ANY, "Increase View Distance"),
@@ -217,7 +240,27 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 
 void GraphicsDialog::OnOK(wxCommandEvent&)
 {
+	const int fps = InterpolationFps();
+	if (fps > 0 && fps < kMinInterpolationFps)
+	{
+		wxMessageBox(wxString::Format("Interpolation must be 0 (the display refresh rate) or %d fps or more.",
+			kMinInterpolationFps), "Interpolation", wxOK | wxICON_WARNING, this);
+		m_txtInterpolationFps->SetFocus();
+		m_txtInterpolationFps->SelectAll();
+		return;
+	}
 	EndModal(wxID_OK);
+}
+
+int GraphicsDialog::InterpolationFps() const
+{
+	if (!m_chkInterpolation->GetValue())
+		return -1; // off
+	long fps = 0;   // blank: the display refresh rate
+	const wxString text = m_txtInterpolationFps->GetValue().Trim().Trim(false);
+	if (!text.empty() && (!text.ToLong(&fps) || fps < 0))
+		fps = 0;
+	return static_cast<int>(fps);
 }
 
 void GraphicsDialog::UpdateRenderButtons()
@@ -238,6 +281,7 @@ Config::Settings::Graphics GraphicsDialog::GetSettings() const
 	cfg.m_GameDetail.m_Sky = m_chkSky->GetValue();
 	cfg.m_GameDetail.m_Reflections = m_chkReflections->GetValue();
 	cfg.m_GameDetail.m_DynamicLighting = m_chkDynamicLighting->GetValue();
+	cfg.m_GameDetail.m_InterpolationFps = InterpolationFps();
 	cfg.m_GameDetail.m_ViewDistanceScale = m_spinViewDistanceScale->GetValue();
 	cfg.m_GameDetail.m_FogScale = static_cast<float>(m_spinFogScale->GetValue());
 	cfg.m_Render = m_choiceRender->GetSelection() == RENDER_HARDWARE ? "HW" : "NG";

@@ -1108,6 +1108,7 @@ static int8_t SpellSlot(Type_Mc1Entity* wizard, int32_t index)
 static void OpenSpellMenu(Type_Mc1Entity* wizard)
 {
 	spellMenuOpen = true;
+	QueueSound_55370_558A0(0, ReadS16(wizard->playerData_0xA0_160 + 0x30), 0x0E);
 	spellMenuMouseX = mousePos_9AD90_9AD90->x;
 	spellMenuMouseY = mousePos_9AD90_9AD90->y;
 	// the pointer of the spells mode (SetPlayerMode_3DC90 mode 2): the flight's (the first of pointers.tab) is not drawn

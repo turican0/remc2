@@ -135,6 +135,8 @@ public:
 			bool m_DynamicLighting = true;
 			int m_ViewDistanceScale = 2;
 			float m_FogScale = 1.0f;
+			// frames per second drawn between the game ticks (interpolation): -1 = off, 0 = the display refresh rate
+			int m_InterpolationFps = -1;
 			// the graphics folders: highResGraphicsFolder, fixedMenuGraphicsFolder, fixedTmapsFolder, extendedFontsFolder;
 			// enabled = the game uses them
 			Paths m_Paths;

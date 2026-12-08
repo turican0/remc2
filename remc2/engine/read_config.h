@@ -85,7 +85,7 @@ extern int windowResHeight;
 extern int gameResWidth;
 extern int gameResHeight;
 extern int gameUiScale;
-extern int mapEntityScale; // extra multiplier (1-4) for the size of the map markings
+extern int mapEntityScale;
 extern bool maintainAspectRatio;
 extern bool startWindowed;
 extern bool bigTextures;
@@ -98,6 +98,7 @@ extern bool reflections;
 extern bool dynamicLighting;
 extern int viewDistanceScale;
 extern float fogScale;
+extern int interpolationFps;
 extern bool openGLRender;
 extern float sizePercentToThreadRender;
 extern float sizePercentToThreadRenderSprites;
