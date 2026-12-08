@@ -154,7 +154,7 @@
 					"dynamicLighting": true,
 					"viewDistanceScale": 4,
 					"fogScale": 1.0,
-					"interpolationFps": 60
+					"interpolationFps": -1
 				},
 				"threading": {
 					"description": [
