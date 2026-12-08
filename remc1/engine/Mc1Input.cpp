@@ -1,5 +1,6 @@
 #include "Mc1Input.h"
 
+#include <cstdio>
 #include <cstring>
 
 #include "Mc1Entity.h"
@@ -12,6 +13,9 @@
 #include "Mc1Render.h"
 #include "Mc1MenuSound.h"
 #include "Mc1Movie.h"
+#include "Mc1PauseMenu.h"
+#include "Mc1PlayerEvents.h"
+#include "Mc1Rewind.h"
 #include "Mc1Save.h"
 #include "Mc1Screen.h"
 #include "Mc1Shared.h"
@@ -342,6 +346,13 @@ static void ShowText(int index)
 	ShowMessage((const char*)textPointers_AE238_AE228[index], 0x32, 2);
 }
 
+void Mc1ShowMessage(const char* text)
+{
+	char buffer[0x40];
+	snprintf(buffer, sizeof(buffer), "%s", text);
+	ShowMessage(buffer, 100, 0);
+}
+
 void FunctionKeys_16B00_16B00()
 {
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
@@ -370,31 +381,9 @@ void FunctionKeys_16B00_16B00()
 				SetPlayerCommand_188A0_188A0(4, 8);
 			key = 0;
 			break;
-		case 0x1F: // S: save the game
-			if (!(settings->flags_0x00_0 & 0x10))
-			{
-				MarkLoadedTmaps_593B0_598C0();
-				state->creatureStats_0x38C9F_232607.savedLevel_0x64 = settings->levelIndex_0x11_17;
-				state->creatureStats_0x38C9F_232607.savedTimer_0x66 = timerTicks_AC5D4_AC5C4;
-				SaveGame_3E750_3EA90(0xC7);
-				SaveMaps_3E8C0_3EC00(0xC7);
-				RebuildFreeLists_37220_375E0();
-				state->reuseTop_0x11F1_4593 = -1;
-				ShowMessage("Game saved.", 100, 0);
-			}
-			key = 0;
-			break;
+		case 0x1F: // S: save the game (slot C7h)
 		case 0x26: // L: load the game
-			if (!(settings->flags_0x00_0 & 0x10))
-			{
-				LoadGame_3E690_3E9D0(0xC7);
-				LoadMaps_3E7F0_3EB30(0xC7);
-				settings->levelIndex_0x11_17 = state->creatureStats_0x38C9F_232607.savedLevel_0x64;
-				timerTicks_AC5D4_AC5C4 = state->creatureStats_0x38C9F_232607.savedTimer_0x66;
-				ReloadTmaps_59420_59930();
-				InitInputChange_356E0_35AA0();
-				ShowMessage("Game loaded.", 100, 0);
-			}
+			// port: removed, the level is saved in the pause menu (P, Mc1PauseMenu) as in MC2
 			key = 0;
 			break;
 		}
@@ -415,21 +404,27 @@ void FunctionKeys_16B00_16B00()
 			key = 0;
 			break;
 		case 0x13: // R: restart the level, no castle
+			// port: the command 1Ch of the input (its 3C9D0 sets the result 0Ch, as Space after a lost level), so
+			// it is recorded; the original sets the result here and the castle (pd + 32h) 0
 			if (!(settings->flags_0x00_0 & 0x10))
-			{
-				player.levelResult_0x02_2 |= 0x0C;
-				memset(player.playerData_0x44F_1103 + 0x32, 0, sizeof(int16_t));
-			}
+				CurrentInput().command_0x00_0 = 0x1C;
 			key = 0;
 			break;
 		case 0x21: // F: the level failed
-			if (settings->flags_0x00_0 & 0x8000)
+			// port: not with the input recorded (out of the input), else in the level history (Mc1Rewind)
+			if ((settings->flags_0x00_0 & 0x8000) && !Mc1InputRecording())
+			{
 				player.levelResult_0x02_2 |= 4;
+				Mc1RewindLocalAction(mc1RewindFail);
+			}
 			key = 0;
 			break;
 		case 0x2E: // C: the level completed
-			if (settings->flags_0x00_0 & 0x8000)
+			if ((settings->flags_0x00_0 & 0x8000) && !Mc1InputRecording())
+			{
 				player.levelResult_0x02_2 |= 2;
+				Mc1RewindLocalAction(mc1RewindWin);
+			}
 			key = 0;
 			break;
 		}
@@ -437,17 +432,8 @@ void FunctionKeys_16B00_16B00()
 	}
 	if (!(settings->flags_0x00_0 & 0x10) && key == 0x19)
 	{
-		// P: the pause, the sound and the music stop
-		settings->flags_0x00_0 ^= 0x10000;
-		if (settings->flags_0x00_0 & 0x10000)
-		{
-			if (byte_939E5_939E5)
-				StopAllSamples_5D010_5D520();
-			if (byte_939CD_939CD)
-				StopMusic_20E60_20E60();
-		}
-		else if (byte_939CD_939CD)
-			PlayMusic_5D290_5D7A0((int16_t)state->levelVariant_0x240_576);
+		// P: the pause, the sound and the music stop; port: with the pause menu of MC2 (Mc1PauseMenu)
+		Mc1OpenPauseMenu();
 		key = 0;
 	}
 	if (key == 0x13)
@@ -491,7 +477,8 @@ void FunctionKeys_16B00_16B00()
 		}
 		break;
 	case 0x3D: // F3: the speed (1, 4 or 16 ticks in a frame)
-		if (settings->flags_0x00_0 & 0x10)
+		// port: not with the input recorded (not in the input), else in the level history (Mc1Rewind)
+		if ((settings->flags_0x00_0 & 0x10) || Mc1InputRecording())
 			break;
 		settings->speedIndex_0x96_150 = (uint8_t)((settings->speedIndex_0x96_150 + 1) % 3);
 		switch (settings->speedIndex_0x96_150)
@@ -1192,6 +1179,13 @@ static void ProcessGameInput(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_34
 		*mouseRightPressed_12EFDC_12EFCC = 0;
 		return;
 	}
+	if (Mc1TakeAbandon())
+	{
+		// port: the OK of the dialog of Esc, the commands of Esc
+		SetPlayerCommand_188A0_188A0(0x1B, 0);
+		SetPlayerCommand_188A0_188A0(0x1D, 0);
+		return;
+	}
 	FunctionKeys_16B00_16B00();
 	JoystickInput_3FCA0_3FFE0(0, 0x100, 0xA0, 0x280, 0x190, 0x10, 8);
 	Type_Mc1Entity* wizard = &Entities()[player.entityIndex_0x0A_10];
@@ -1269,8 +1263,12 @@ static void ProcessGameInput(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_34
 		switch (key)
 		{
 		case 0x25: // K: the wizard dies
-			if (!(settings->flags_0x00_0 & 0x10))
+			// port: not with the input recorded (not in the input), else in the level history (Mc1Rewind)
+			if (!(settings->flags_0x00_0 & 0x10) && !Mc1InputRecording())
+			{
 				wizard->life_0x0C_12 = -1;
+				Mc1RewindLocalAction(mc1RewindKill);
+			}
 			key = 0;
 			break;
 		case 0x26: // L
@@ -1317,9 +1315,15 @@ static void ProcessGameInput(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_34
 	}
 	if (key == 1)
 	{
-		// Esc
-		SetPlayerCommand_188A0_188A0(0x1B, 0);
-		SetPlayerCommand_188A0_188A0(0x1D, 0);
+		// Esc; port: as in MC2 the dialog "Abandon level?" first (Mc1PauseMenu, its OK below), not in the network
+		// and after the level is completed
+		if (!(settings->flags_0x00_0 & 0x10) && !(player.levelResult_0x02_2 & 2))
+			Mc1OpenAbandonDialog();
+		else
+		{
+			SetPlayerCommand_188A0_188A0(0x1B, 0);
+			SetPlayerCommand_188A0_188A0(0x1D, 0);
+		}
 		key = 0;
 		return;
 	}

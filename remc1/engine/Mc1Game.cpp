@@ -16,6 +16,7 @@
 #include "Mc1Level.h"
 #include "Mc1PlayerEvents.h"
 #include "Mc1Regression.h"
+#include "Mc1Rewind.h"
 #include "Mc1MainMenu.h"
 #include "Mc1Menu.h"
 #include "Mc1Network.h"
@@ -163,6 +164,7 @@ int TopProcedure_340B0(int argc, char** argv)
 			{
 				seed = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 				LoadLevel_407A0_40AE0();
+				Mc1RewindLevelLoaded(); // port: the level start for Save / Load Level
 				if (*videoMode_12F02E_12F01E == 1 && !*blurBuffer_AE404_AE3F4)
 					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(Mc1BlurBufferSize());
 			}
@@ -291,6 +293,7 @@ int TopProcedure_34470(int argc, char** argv)
 			{
 				seed = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 				LoadLevel_407A0_40AE0();
+				Mc1RewindLevelLoaded(); // port: the level start for Save / Load Level
 				if (*videoMode_12F02E_12F01E == 1 && !*blurBuffer_AE404_AE3F4)
 					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(Mc1BlurBufferSize());
 			}

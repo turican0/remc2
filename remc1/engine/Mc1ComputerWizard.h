@@ -7,6 +7,7 @@
 // the wizard played by the computer (class 3 action 1)
 
 extern Type_Mc1Entity* playerWizard_ACF50_ACF40; // the last wizard of the model 0 (16990)
+uint32_t& Mc1CrtRandNext(); // port: the C library rand (the snapshot of Mc1Rewind)
 
 Type_Mc1Entity* SpellOf_14E60_14E60(Type_Mc1Entity* wizard, uint8_t spell);
 void FindPlayerWizard_16990_16990();

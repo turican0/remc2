@@ -10,8 +10,10 @@
 #include "Mc1TextureMaps.h"
 #include "Mc1Level.h"
 #include "Mc1Menu.h"
+#include "Mc1PauseMenu.h"
 #include "Mc1PlayerEvents.h"
 #include "Mc1Regression.h"
+#include "Mc1Rewind.h"
 #include "Mc1Shared.h"
 #include "Mc1Screen.h"
 #include "Mc1Sound.h"
@@ -76,23 +78,22 @@ void GameFrame_34530_348F0()
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
 	if (settings->flags_0x00_0 & 0x10000)
 	{
-		// port: paused (P), no frame of the game: nothing recorded or played, the world and its random numbers
-		// stand (the original goes on with the input and 41780 turns its random number)
-		FunctionKeys_16B00_16B00();
+		// port: paused (P, Esc), the pause menu and the dialog of MC2 (Mc1PauseMenu), no frame of the game: nothing
+		// recorded or played, the world and its random numbers stand (the original goes on with the input and
+		// 41780 turns its random number)
+		Mc1PauseMenuFrame();
 		if (settings->flags_0x00_0 & 0x10000)
-		{
-			DrawFrame_20FB0_20FB0();
-			BlendAndBlit_30B30_30B70();
 			return;
-		}
-		SetMouseGrabbed(true);
-		SetCenterMouse_59720_59C30(); // the mouse moved in the pause is no motion
 	}
+	// port: the level start for Save / Load Level; while Load replays the frames up to the save no input, no
+	// sounds, only some frames drawn
+	Mc1RewindFrameStart();
+	const bool replaying = Mc1RewindReplaying();
 	if (!mc1State_AE400_AE3F0->screenSize_0x219B_8603)
 		UpdatePalette_34690_34A50();
 	if (!(settings->flags_0x00_0 & 0x10000))
 		UpdateSpriteAnimations_590D0_595E0();
-	if (!(settings->flags_0x00_0 & 4))
+	if (!(settings->flags_0x00_0 & 4) && !replaying)
 		ProcessInput_17C20_17C20();
 	// port: the pause of P from the next frame, this one is played whole as recorded
 	const bool pause = (settings->flags_0x00_0 & 0x10000) != 0;
@@ -115,7 +116,8 @@ void GameFrame_34530_348F0()
 			WorldTick_41780_41AC0();
 		break;
 	}
-	PlayQueuedSounds_55100_55630();
+	if (!replaying)
+		PlayQueuedSounds_55100_55630();
 	if (mc1AsGame)
 	{
 		// port: -asgame, at the first 20FB0 as REMC1_POKE of dbxrecord.py / mkregression.py: the flags of -custom
@@ -132,16 +134,23 @@ void GameFrame_34530_348F0()
 	}
 	Mc1RegressionFrame(); // port: the regression test compares the state with DOSBox
 	if (pause)
-	{
 		settings->flags_0x00_0 |= 0x10000;
-		SetMouseGrabbed(false);
-	}
+	if (Mc1RewindTakeFinished())
+		Mc1PauseMenuReplayEnded();
+	// port: while Load replays the frames the 3D world is drawn and shown only now and then, the rest of the
+	// frame always (it changes the state, as the counters of the panel)
+	const bool show = !replaying || Mc1RewindShowFrame();
+	mc1DrawWorld = show;
 	DrawFrame_20FB0_20FB0();
+	mc1DrawWorld = true;
+	if (replaying && show)
+		Mc1DrawRewindProgress();
 	// the ticks of the frame for 5A560, then the time of the frame
 	settings->frameTicks_0x99_153 = timerTicks_AC5D4_AC5C4 - settings->frameTicks_0x99_153;
 	DrawDebugInfo_5A560_5AA70();
 	settings->frameTicks_0x99_153 = timerTicks_AC5D4_AC5C4;
-	BlendAndBlit_30B30_30B70();
+	if (show)
+		BlendAndBlit_30B30_30B70();
 }
 
 // a list of the settings: the previous entity links to the next one, the last to entity 0

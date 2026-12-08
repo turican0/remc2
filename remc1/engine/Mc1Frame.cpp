@@ -22,6 +22,7 @@
 uint8_t screenCleared_90094_90094 = 0x63; // 0 cleared for the game view, 2 for the map
 uint8_t clearedSetting_90096_90096 = 0x28; // the view port setting the screen was cleared for
 int32_t dword_90098_90098 = 0;
+bool mc1DrawWorld = true;
 
 // 9AB44: the credits over the demo, '!' ends a page, '#' the list
 static const char* credits_9AB44_9AB44[112] = {
@@ -108,6 +109,8 @@ static void ClearScreen()
 // 30D90 from the last record of the player (the camera)
 static void DrawPlayerWorld(const Type_Mc1Player_340B& player)
 {
+	if (!mc1DrawWorld)
+		return;
 	const Type_Mc1PlayerRecord& camera = player.records_0x24A_586[player.word_0x0E_14];
 	DrawWorld_30D90_30DD0(*workScreen_12EFF4_12EFE4, camera.x_0x00_0, camera.y_0x02_2, camera.yaw_0x06_6,
 		(int16_t)(camera.z_0x04_4 + 0x80), camera.pitch_0x08_8, camera.roll_0x0A_10, (int16_t)camera.word_0x0C_12);
@@ -168,7 +171,7 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	const uint8_t scale = Mc1UiScale();
 	int16_t topBarX, topBarY;
 	Mc1GetTopBarPosition(&topBarX, &topBarY);
-	if (state->map_0x2199_8601)
+	if (state->map_0x2199_8601 && mc1DrawWorld)
 	{
 		DrawMinimapTerrain_49300_49640(topBarX, topBarY, camera.x_0x00_0, camera.y_0x02_2, 0x80 * scale, 0x80 * scale, camera.yaw_0x06_6,
 			0x100 / scale, mapWidth, 0);

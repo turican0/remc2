@@ -20,6 +20,8 @@ void Mc1CloseSpellMenu(bool restore);
 // Alt: F1-F7, save / load; Shift: quit, restart, cheats; P the pause, F1-F10 the sound, the music, the speed and the
 // options of the view (a message to the player)
 void FunctionKeys_16B00_16B00();
+// port: a message to the current player (as "Game saved." of 16B00)
+void Mc1ShowMessage(const char* text);
 
 extern uint8_t joyMenuMouse_90B20_90B20;
 extern uint8_t joyLeftDown_90B21_90B21;

@@ -10,6 +10,7 @@ Type_Mc1SearchState searchStates_AC5F0_AC5E0[101];
 // entity may be a fire ring by then) reads the DOS memory after AD008: zeros to 160h, then the color lookup AD168.
 // Its start pointer goes past the DOS memory, so every offset reads FFh (-1, -1)
 static Type_Mc1SearchRing searchRingOutside;
+Type_Mc1SearchRing& Mc1SearchRingOutside() { return searchRingOutside; }
 
 static uint16_t OutsideRingCount(int32_t index)
 {

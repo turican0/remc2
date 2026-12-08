@@ -73,6 +73,7 @@ static uint16_t MapCell(const Type_Mc1Position* position)
 
 // port: the free entities over the 1000 of the original (mc1EntityCount), taken only when the original has none left
 static std::vector<Type_Mc1Entity*> extraFreeEntities;
+std::vector<Type_Mc1Entity*>& Mc1ExtraFreeEntities() { return extraFreeEntities; }
 
 static void FillExtraFree(bool onlyEmpty)
 {

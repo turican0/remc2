@@ -20,6 +20,7 @@ typedef struct { // DOS 0x18 bytes
 
 extern Type_Mc1SearchRing searchRings_AD008_ACFF8[32];
 extern Type_Mc1SearchState searchStates_AC5F0_AC5E0[101]; // 0 and 100 are never freed
+Type_Mc1SearchRing& Mc1SearchRingOutside(); // port: the ring after the 32 (the snapshot of Mc1Rewind)
 
 void InitSearchRings_11540_11540();
 int32_t StartSearch_11410_11410(int32_t first, int32_t last);
