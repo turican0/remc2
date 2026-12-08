@@ -44,7 +44,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 
 	m_mc1FollowFix = new wxCheckBox(mc1Parent, wxID_ANY, "Fixed creature chains");
 	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
-	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain).");
+	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain); a creature of a dead leader goes alone (the original can freeze a puff of smoke).");
 
 	auto* mc1FpsLabel = new wxStaticText(mc1Parent, wxID_ANY, "Game Frames per Second (18 default):");
 	m_mc1MaxGameFps = new wxSpinCtrl(mc1Parent, wxID_ANY, wxEmptyString,

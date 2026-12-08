@@ -506,7 +506,9 @@ void SendMail_12B50_12B50(Type_Mc1Entity* from, Type_Mc1Entity* to, uint8_t kind
 void CreatureFollowLeader_1A390_1A390(Type_Mc1Entity* entity, uint8_t action)
 {
 	// action + 1 alone, + 2 attack the wizard with the leader, + 4 dead
-	if (!entity->word_0x34_52)
+	// FIX OF THE ORIGINAL (mc1FollowFixActive, not in the regressions): the index of a dead leader stays and its entity
+	// may be created again as another one (a puff set to the attack 20 stays for ever); a leader not a creature: alone
+	if (!entity->word_0x34_52 || (mc1FollowFixActive && Entities()[entity->word_0x34_52].class_0x40_64 != 5))
 	{
 		SetAction_424F0_42830(entity, (uint8_t)(action + 1));
 		return;

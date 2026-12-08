@@ -231,7 +231,7 @@ public:
 			bool m_SkipIntro = false;
 			int m_Mc1EntityLimit = 32767; // MC1 / HW: 1000 the original, up to 32767
 			bool m_Mc1SpellMenu = true;   // MC1 / HW: Ctrl in flight shows a spell menu (as MC2)
-			bool m_Mc1FollowFix = true; // MC1 / HW: the fixed creature chain (dragon segments)
+			bool m_Mc1FollowFix = true; // MC1 / HW: the fixed creature chain (dragon segments, a dead leader)
 			int m_Mc1MaxGameFps = 18; // MC1 / HW: max frames per second, 0 unlocked
 		};
 
