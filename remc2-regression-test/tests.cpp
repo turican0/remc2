@@ -297,7 +297,12 @@ void RunTestProcess(const std::string& exePath, type_running_test& test)
 {
 	test.start = std::chrono::steady_clock::now();
 	test.started = true;
+	// _popen runs cmd /c, which drops the outer quotes; sh keeps them (the whole line one word, "not found")
+#ifdef _WIN32
 	const std::string command = "\"\"" + exePath + "\" " + test.arguments + " --progress 2>&1\"";
+#else
+	const std::string command = "\"" + exePath + "\" " + test.arguments + " --progress 2>&1";
+#endif
 	FILE* pipe = REGTEST_POPEN(command.c_str(), "r");
 	if (pipe == nullptr)
 	{
