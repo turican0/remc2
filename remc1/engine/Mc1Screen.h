@@ -9,6 +9,7 @@ extern uint8_t highResScreen_90708_90708;
 extern uint8_t savedScreenSize_90754_90754;
 extern uint8_t stereoColors_B32A0_B3290[8][256];
 extern uint16_t hiColors_B3AA0_B3A90[2][256];
+extern uint8_t mc1BlitFps; // port: the fps of the game frame BlendAndBlit_30B30 blits (LockFps, the interpolation), else 0
 
 void InitGraphics_44730_44A70();
 void ShutdownGraphics_44840_44B80();

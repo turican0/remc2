@@ -4,8 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <chrono>
-#include <thread>
+#include <algorithm>
 
 #include "Mc1Files.h"
 #include "Mc1Game.h"
@@ -327,21 +326,19 @@ static void StereoRow(uint8_t* screen, const uint8_t* eye, int groups, const uin
 
 static void BlendAndBlit(Type_Mc1State_AE400_AE3F0* state);
 
+uint8_t mc1BlitFps = 0;
+
 void BlendAndBlit_30B30_30B70()
 {
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
 	Mc1HwAlphaBeforeBlit();
+	// port: the game frames locked by mc1MaxGameFps (LockFps of MC2 from SetFrameStart in GameFrame_34530) in all
+	// the screen modes; unlocked while the input is replayed and in the tests (0)
+	const uint8_t outerFps = mc1BlitFps;
+	mc1BlitFps = sdlInputLocked || mc1MaxGameFps <= 0 ? 0 : (uint8_t)(std::min)(mc1MaxGameFps, 255);
 	BlendAndBlit(state);
+	mc1BlitFps = outerFps;
 	Mc1HwAlphaAfterBlit();
-	// port: mc1MaxGameFps for all the screen modes (LockFps of the blits needs SetFrameStart of MC2); off while the
-	// input is replayed and in the tests (0)
-	static std::chrono::steady_clock::time_point next;
-	const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-	if (mc1MaxGameFps <= 0 || sdlInputLocked || now > next + std::chrono::milliseconds(200))
-		next = now;
-	else
-		std::this_thread::sleep_until(next);
-	next += std::chrono::microseconds(mc1MaxGameFps > 0 ? 1000000 / mc1MaxGameFps : 0);
 }
 
 static void BlendAndBlit(Type_Mc1State_AE400_AE3F0* state)
@@ -366,18 +363,27 @@ static void BlendAndBlit(Type_Mc1State_AE400_AE3F0* state)
 	if (*videoMode_12F02E_12F01E & 1)
 	{
 		if (highResScreen_90708_90708)
+		{
 			BlitHiColorBanks_79A1B_79F2B((uint8_t*)hiColors_B3AA0_B3A90);
+			LockFps(mc1BlitFps); // port: the hi-color blits do not lock
+		}
 		else
-			Blit320_5CDA0_5D2B0(maxGameFps);
+			Blit320_5CDA0_5D2B0(mc1BlitFps);
 	}
 	else if (state->vfx_0x219E_8606 && state->screenSize_0x219B_8603)
+	{
 		BlitVfx_79B2D_7A03D();
+		LockFps(mc1BlitFps);
+	}
 	else if (highResScreen_90708_90708)
+	{
 		BlitHiColor_79906_79E16((uint8_t*)hiColors_B3AA0_B3A90);
+		LockFps(mc1BlitFps);
+	}
 	else if (*videoMode_12F02E_12F01E & 1)
-		Blit320_5CDA0_5D2B0(maxGameFps);
+		Blit320_5CDA0_5D2B0(mc1BlitFps);
 	else
-		Blit640_599B0_59EC0(480, maxGameFps);
+		Blit640_599B0_59EC0(480, mc1BlitFps);
 }
 
 void SetMapViewPort_309D0_30A10(int32_t size)

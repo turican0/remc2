@@ -260,7 +260,7 @@
 			},
 			"game": {
 				"description": [
-					"maxGameFps: max frames per second in game. Locks the frame rate.  Delete or set to 0 to unlock",
+					"maxGameFps: max frames per second in game (Magic Carpet 2, Magic Carpet 1 / Hidden Worlds by mc1MaxGameFps). Locks the frame rate.  Delete or set to 0 to unlock",
 					"mc1EntityLimit: Magic Carpet 1 / Hidden Worlds entities, 1000 as the original, up to 32767",
 					"mc1SpellMenu: Magic Carpet 1 / Hidden Worlds: holding Ctrl in flight shows a spell menu (as Magic Carpet 2): click a spell with the left or the right button to put it on that button. Placed by inGameUi spellMenu",
 					"mc1FollowFix: Magic Carpet 1 / Hidden Worlds fixed creature chains (dragon segments, a dead leader), false as the original",
