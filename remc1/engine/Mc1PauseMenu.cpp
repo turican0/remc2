@@ -15,6 +15,7 @@
 #include "Mc1Graphics.h"
 #include "Mc1Hmi.h"
 #include "Mc1Input.h"
+#include "Mc1Panel.h"
 #include "Mc1PlayerEvents.h"
 #include "Mc1Rewind.h"
 #include "Mc1Screen.h"
@@ -40,8 +41,10 @@ static const int menuSpriteSizes[MenuSpriteCount][2] = {
 };
 
 typedef struct {
-	int width;
+	int width; // drawn: the size of the PNG times the scale of the UI
 	int height;
+	int baseWidth; // the PNG (pixels, rgba)
+	int baseHeight;
 	std::vector<uint8_t> rgba; // empty: the PNG is missing, a box is drawn
 	std::vector<int16_t> pixels; // the colours of the palette, -1 transparent
 } Type_MenuSprite;
@@ -70,6 +73,7 @@ static bool loadAvailable = false;
 static int volumeHeld = 0; // 1 the sound, 2 the music (volumeKeyHeld_38591)
 static int32_t soundVolume = 127;
 static int32_t musicVolume = 127;
+static int uiScale = 1; // Mc1UiScale: the menu scaled as the UI of MC2 (1 at 640x480 and 320x200)
 
 static Type_Mc1Player_340B& CurrentPlayer()
 {
@@ -83,9 +87,31 @@ static int Divisor()
 	return *screenWidth_12EFF0_12EFE0 >= 640 ? 1 : 2;
 }
 
+static int MenuWidth()
+{
+	return (int)*screenWidth_12EFF0_12EFE0 * Divisor();
+}
+
 static int MenuHeight()
 {
 	return (int)*screenHeight_12EFF8_12EFE8 * Divisor();
+}
+
+// port: as MC2 (GetPauseMenuCoordinates_2FFE0 and the rest) the menu in the middle of the screen at any resolution,
+// the sizes times the scale of the UI
+static int Scaled(int value)
+{
+	return value * uiScale;
+}
+
+static void UpdateScale()
+{
+	uiScale = (std::max)(1, (int)Mc1UiScale());
+	for (Type_MenuSprite& sprite : menuSprites)
+	{
+		sprite.width = sprite.baseWidth * uiScale;
+		sprite.height = sprite.baseHeight * uiScale;
+	}
 }
 
 static void PutPixel(int x, int y, uint8_t color)
@@ -156,17 +182,17 @@ static int TextWidth(const char* text)
 	int width = 0;
 	for (const uint8_t* c = (const uint8_t*)text; *c; c++)
 		width += *c == ' ' ? GetSpaceWidth_5A3A0_5A8B0() : currentFont_AE44C_AE43C[*c + 1].width_4;
-	return width;
+	return Scaled(width);
 }
 
 static int LineHeight()
 {
-	return GetLineHeight_5A3B0_5A8C0();
+	return Scaled(GetLineHeight_5A3B0_5A8C0());
 }
 
 static void DrawMenuText(const char* text, int x, int y, uint8_t color)
 {
-	DrawText_5A180_5A690(text, x, y, color);
+	DrawText_5A180_5A690(text, x, y, color, (uint8_t)uiScale);
 }
 
 // ---- the sprites: the PNG to the palette of the game (nearest colour, alpha < 128 transparent) ----
@@ -210,18 +236,19 @@ static void PrepareSprites()
 		for (int i = 0; i < MenuSpriteCount; i++)
 		{
 			Type_MenuSprite& sprite = menuSprites[i];
-			sprite.width = menuSpriteSizes[i][0];
-			sprite.height = menuSpriteSizes[i][1];
+			sprite.baseWidth = menuSpriteSizes[i][0];
+			sprite.baseHeight = menuSpriteSizes[i][1];
 			RGBAImage image;
 			const std::string path = folder + "/" + menuSpriteNames[i] + ".png";
 			if (!folder.empty() && BitmapIO::ReadImagePNG(path.c_str(), image) && image.width > 0 && image.height > 0)
 			{
-				sprite.width = image.width;
-				sprite.height = image.height;
+				sprite.baseWidth = image.width;
+				sprite.baseHeight = image.height;
 				sprite.rgba = image.pixels;
 			}
 		}
 	}
+	UpdateScale();
 	const uint64_t palette = PaletteHash();
 	if (palette == spritesPalette || !palette_AE428_AE418)
 		return;
@@ -229,7 +256,7 @@ static void PrepareSprites()
 	std::map<uint32_t, uint8_t> nearest;
 	for (Type_MenuSprite& sprite : menuSprites)
 	{
-		sprite.pixels.assign((size_t)sprite.width * sprite.height, -1);
+		sprite.pixels.assign((size_t)sprite.baseWidth * sprite.baseHeight, -1);
 		if (sprite.rgba.empty())
 			continue;
 		for (size_t i = 0; i < sprite.pixels.size(); i++)
@@ -257,13 +284,13 @@ static void DrawSprite(int index, int x, int y)
 	{
 		// no PNG: a grey box
 		FillRect(x, y, sprite.width, sprite.height, Color(0x666));
-		FillRect(x + 2, y + 2, sprite.width - 4, sprite.height - 4, Color(0x333));
+		FillRect(x + Scaled(2), y + Scaled(2), sprite.width - Scaled(4), sprite.height - Scaled(4), Color(0x333));
 		return;
 	}
 	for (int sy = 0; sy < sprite.height; sy += d)
 		for (int sx = 0; sx < sprite.width; sx += d)
 		{
-			const int16_t pixel = sprite.pixels[sy * sprite.width + sx];
+			const int16_t pixel = sprite.pixels[(sy / uiScale) * sprite.baseWidth + sx / uiScale];
 			if (pixel >= 0)
 				PutPixel((x + sx) / d, (y + sy) / d, (uint8_t)pixel);
 		}
@@ -306,16 +333,16 @@ static const char* MenuText(const char* key)
 // GetPauseMenuCoordinates_2FFE0: the column of 4 rows in the middle, 60 higher
 static void PauseMenuCoordinates(int& x, int& y, int& width, int& height)
 {
-	width = menuSprites[PauseOptions].width + 2;
+	width = menuSprites[PauseOptions].width + Scaled(2);
 	height = menuSprites[PauseOptions].height;
-	x = (640 - width) / 2;
-	y = ((MenuHeight() - 4 * height) / 2 - 60) & ~1;
+	x = ((MenuWidth() - width) / 2) & ~1;
+	y = ((MenuHeight() - 4 * height) / 2 - Scaled(60)) & ~1;
 }
 
 // GetOkayCancelButtonPositions_30BE0
 static void DialogCoordinates(int& x, int& y)
 {
-	x = 320 - menuSprites[ButtonOk].width;
+	x = MenuWidth() / 2 - menuSprites[ButtonOk].width;
 	y = MenuHeight() / 2 - menuSprites[ButtonOk].height;
 }
 
@@ -397,13 +424,23 @@ static void ToggleOption(int option)
 		StopMusic_20E60_20E60();
 }
 
+static int RowHeight()
+{
+	return Scaled(optionsRowHeight);
+}
+
+static int OkWidth()
+{
+	return Scaled(optionsOkWidth);
+}
+
 static void OptionsCoordinates(int& x, int& y, int& width)
 {
-	width = 160;
+	width = Scaled(160);
 	for (int i = 0; i < optionsCount; i++)
-		width = (std::max)(width, TextWidth(OptionText(i)) + 40);
-	x = (640 - width) / 2;
-	y = (MenuHeight() - (optionsCount + 1) * optionsRowHeight - 4) / 2;
+		width = (std::max)(width, TextWidth(OptionText(i)) + Scaled(40));
+	x = (MenuWidth() - width) / 2;
+	y = (MenuHeight() - (optionsCount + 1) * RowHeight() - Scaled(4)) / 2;
 }
 
 // ---- open, close ----
@@ -537,8 +574,8 @@ static void VolumeFromMouse()
 {
 	int x, y, width, height;
 	PauseMenuCoordinates(x, y, width, height);
-	const int barWidth = width - 2 - 12;
-	int volume = (mousePos_9AD90_9AD90->x - (x + 6)) * 127 / barWidth;
+	const int barWidth = width - Scaled(2 + 12);
+	int volume = (mousePos_9AD90_9AD90->x - (x + Scaled(6))) * 127 / barWidth;
 	volume = volume < 0 ? 0 : volume > 127 ? 127 : volume;
 	if (volumeHeld == 1 && volume != soundVolume)
 	{
@@ -603,7 +640,7 @@ static void PauseInput(uint8_t key, bool click)
 		int x, y, width, height;
 		PauseMenuCoordinates(x, y, width, height);
 		const int volume = volumeHeld == 1 ? soundVolume : musicVolume;
-		SetMousePosition_59750_59C60((int16_t)(volume * (width - 2 - 12) / 127 + 6 + x), (int16_t)(9 * height / 2 + y));
+		SetMousePosition_59750_59C60((int16_t)(volume * (width - Scaled(2 + 12)) / 127 + Scaled(6) + x), (int16_t)(9 * height / 2 + y));
 		if (volumeHeld == 2 && byte_939CD_939CD)
 			PlayMusic_5D290_5D7A0((int16_t)mc1State_AE400_AE3F0->levelVariant_0x240_576);
 		break;
@@ -626,9 +663,9 @@ static void OptionsInput(uint8_t key, bool click)
 	int x, y, width;
 	OptionsCoordinates(x, y, width);
 	for (int i = 0; i < optionsCount; i++)
-		if (MouseIn(x, y + i * optionsRowHeight, width, optionsRowHeight) && OptionEnabled(i))
+		if (MouseIn(x, y + i * RowHeight(), width, RowHeight()) && OptionEnabled(i))
 			ToggleOption(i);
-	if (MouseIn(x + (width - optionsOkWidth) / 2, y + optionsCount * optionsRowHeight + 4, optionsOkWidth, optionsRowHeight))
+	if (MouseIn(x + (width - OkWidth()) / 2, y + optionsCount * RowHeight() + Scaled(4), OkWidth(), RowHeight()))
 		ShowPauseMenu();
 }
 
@@ -637,41 +674,43 @@ static void OptionsInput(uint8_t key, bool click)
 // DrawTextboxFrame_89690 and the rest of DrawPauseMenuPopUps_87860: the text in a darker frame, a line to the item
 static void DrawPopup(const char* text, int sourceX, int sourceY)
 {
-	const int charHeight = 14;
+	const int charHeight = Scaled(14);
 	const int textWidth = TextWidth(text);
 	const int textHeight = charHeight;
-	// ComputeTextboxSizes_89830, ConstrainTextboxSizes_89520 (40-600, 80-260 of 400)
-	const int minY = 80 * MenuHeight() / 400;
-	const int maxY = 260 * MenuHeight() / 400;
-	int centerX = sourceX + 25;
-	if (600 < sourceX + 135)
-		centerX = sourceX - 135;
-	int centerY = sourceY - 94;
-	if (centerY + 28 < minY)
-		centerY = sourceY + 66;
+	// ComputeTextboxSizes_89830, ConstrainTextboxSizes_89520 (40-600, 80-260 of 400; scaled: 80 * scale from the top,
+	// 40 * scale from the sides as MC2)
+	const int maxX = MenuWidth() - Scaled(40);
+	const int minY = uiScale > 1 ? Scaled(80) : 80 * MenuHeight() / 400;
+	const int maxY = uiScale > 1 ? MenuHeight() - Scaled(140) : 260 * MenuHeight() / 400;
+	int centerX = sourceX + Scaled(25);
+	if (maxX < sourceX + Scaled(135))
+		centerX = sourceX - Scaled(135);
+	int centerY = sourceY - Scaled(94);
+	if (centerY + Scaled(28) < minY)
+		centerY = sourceY + Scaled(66);
 	int textX = centerX - textWidth / 2;
 	int textY = centerY - textHeight / 2;
 	const Type_MenuSprite& corner = menuSprites[FrameCorner];
 	const Type_MenuSprite& side = menuSprites[FrameSide];
 	const Type_MenuSprite& top = menuSprites[FrameTop];
-	if (textX < 40 + corner.width)
-		textX = 40 + corner.width;
+	if (textX < Scaled(40) + corner.width)
+		textX = Scaled(40) + corner.width;
 	if (textY < minY + corner.height)
 		textY = minY + corner.height;
-	if (textX + textWidth >= 600)
-		textX = 600 - textWidth;
+	if (textX + textWidth >= maxX)
+		textX = maxX - textWidth;
 	if (textY + textHeight >= maxY)
 		textY = maxY - textHeight;
 	centerX = textX + textWidth / 2;
 	centerY = textY + textHeight / 2;
 	// ComputeFrameSizes_89980
-	const int frameWidth = top.width * ((top.width - 1 + textWidth + 8) / top.width);
+	const int frameWidth = top.width * ((top.width - 1 + textWidth + Scaled(8)) / top.width);
 	const int frameX = textX - (frameWidth - textWidth) / 2;
 	const int frameHeight = (side.height - 1 + textHeight) / side.height * side.height + 2 * (corner.height - top.height);
 	const int frameY = textY - (frameHeight - textHeight) / 2;
 	// ComputeTextboxLine_898A0
-	int lineX = sourceX < frameX - 30 ? frameX - 2 : sourceX <= frameX + frameWidth + 30 ? centerX : frameX + frameWidth;
-	int lineY = sourceY < frameY - 30 ? frameY - 2 : sourceY > frameY + frameHeight + 30 ? frameY + frameHeight : centerY;
+	int lineX = sourceX < frameX - Scaled(30) ? frameX - Scaled(2) : sourceX <= frameX + frameWidth + Scaled(30) ? centerX : frameX + frameWidth;
+	int lineY = sourceY < frameY - Scaled(30) ? frameY - Scaled(2) : sourceY > frameY + frameHeight + Scaled(30) ? frameY + frameHeight : centerY;
 	DarkenRect(frameX, frameY, frameWidth, frameHeight);
 	DrawMenuText(text, textX, textY + (textHeight - LineHeight()) / 2, Color(0xFFF));
 	if (lineX != centerX || lineY != centerY)
@@ -708,20 +747,21 @@ static void DrawVolume()
 	const uint8_t back = Color(0x642);
 	const uint8_t light = Color(0xA86);
 	const uint8_t dark = Color(0x321);
-	width -= 2;
+	const int u = uiScale;
+	width -= 2 * u;
 	y += 4 * height;
-	FillRect(x, y, width, 24, back);
-	FillRect(x, y, width, 2, light);
-	FillRect(x, y + 22, width, 2, dark);
-	FillRect(x, y, 2, 22, light);
-	FillRect(x + width - 2, y, 2, 24, dark);
-	FillRect(x + 4, y + 4, width - 8, 16, back);
-	FillRect(x + 4, y + 4, width - 8, 2, dark);
-	FillRect(x + 4, y + 18, width - 8, 2, light);
-	FillRect(x + 4, y + 4, 2, 14, dark);
-	FillRect(x + width - 6, y + 4, 2, 16, light);
-	FillRect(x + 6, y + 6, width - 12, 12, Color(0x000));
-	FillRect(x + 6, y + 6, volume * (width - 12) / 127, 12, Color(0xFA0));
+	FillRect(x, y, width, 24 * u, back);
+	FillRect(x, y, width, 2 * u, light);
+	FillRect(x, y + 22 * u, width, 2 * u, dark);
+	FillRect(x, y, 2 * u, 22 * u, light);
+	FillRect(x + width - 2 * u, y, 2 * u, 24 * u, dark);
+	FillRect(x + 4 * u, y + 4 * u, width - 8 * u, 16 * u, back);
+	FillRect(x + 4 * u, y + 4 * u, width - 8 * u, 2 * u, dark);
+	FillRect(x + 4 * u, y + 18 * u, width - 8 * u, 2 * u, light);
+	FillRect(x + 4 * u, y + 4 * u, 2 * u, 14 * u, dark);
+	FillRect(x + width - 6 * u, y + 4 * u, 2 * u, 16 * u, light);
+	FillRect(x + 6 * u, y + 6 * u, width - 12 * u, 12 * u, Color(0x000));
+	FillRect(x + 6 * u, y + 6 * u, volume * (width - 12 * u) / 127, 12 * u, Color(0xFA0));
 }
 
 static void DrawPauseMenu()
@@ -731,11 +771,11 @@ static void DrawPauseMenu()
 	DrawSprite(PauseSave, x, y);
 	if (!Mc1RewindCanSave())
 		for (int i = 0; i < 2; i++)
-			DarkenRect(x, y, width - 2, height);
+			DarkenRect(x, y, width - Scaled(2), height);
 	DrawSprite(PauseLoad, x, y + height);
 	if (!loadAvailable)
 		for (int i = 0; i < 2; i++)
-			DarkenRect(x, y + height, width - 2, height);
+			DarkenRect(x, y + height, width - Scaled(2), height);
 	DrawSprite(PauseSound, x, y + 2 * height);
 	if (!byte_939E4_939E4)
 		for (int i = 0; i < 2; i++)
@@ -755,8 +795,8 @@ static void DrawPauseMenu()
 	const int item = PauseMenuItem();
 	if (item < 0)
 		return;
-	const int sourceX = item == 2 ? x + width / 2 - 12 : x + width - 12;
-	const int sourceY = y + (item < 2 ? item : item < 4 ? 2 : 3) * height + 6;
+	const int sourceX = item == 2 ? x + width / 2 - Scaled(12) : x + width - Scaled(12);
+	const int sourceY = y + (item < 2 ? item : item < 4 ? 2 : 3) * height + Scaled(6);
 	DrawPopup(MenuText(keys[item]), sourceX, sourceY);
 }
 
@@ -773,18 +813,18 @@ static void DrawOptions()
 {
 	int x, y, width;
 	OptionsCoordinates(x, y, width);
-	for (int i = 0; i < optionsCount; i++, y += optionsRowHeight)
+	for (int i = 0; i < optionsCount; i++, y += RowHeight())
 	{
 		DrawRow(x, y, width);
 		const char* text = OptionText(i);
-		const uint8_t color = !OptionEnabled(i) ? Color(0x888) : MouseIn(x, y, width, optionsRowHeight) ? Color(0xF00) : Color(0xFFF);
-		DrawMenuText(text, x + (width - TextWidth(text)) / 2, y + (optionsRowHeight - LineHeight()) / 2, color);
+		const uint8_t color = !OptionEnabled(i) ? Color(0x888) : MouseIn(x, y, width, RowHeight()) ? Color(0xF00) : Color(0xFFF);
+		DrawMenuText(text, x + (width - TextWidth(text)) / 2, y + (RowHeight() - LineHeight()) / 2, color);
 	}
-	const int okX = x + (width - optionsOkWidth) / 2;
-	y += 4;
-	DrawRow(okX, y, optionsOkWidth);
-	DrawMenuText("OK", okX + (optionsOkWidth - TextWidth("OK")) / 2, y + (optionsRowHeight - LineHeight()) / 2,
-		MouseIn(okX, y, optionsOkWidth, optionsRowHeight) ? Color(0xF00) : Color(0xFFF));
+	const int okX = x + (width - OkWidth()) / 2;
+	y += Scaled(4);
+	DrawRow(okX, y, OkWidth());
+	DrawMenuText("OK", okX + (OkWidth() - TextWidth("OK")) / 2, y + (RowHeight() - LineHeight()) / 2,
+		MouseIn(okX, y, OkWidth(), RowHeight()) ? Color(0xF00) : Color(0xFFF));
 }
 
 static void DrawDialog()
@@ -798,7 +838,7 @@ static void DrawDialog()
 	text += "?";
 	// the colour blinking (colorIndex_121[4] of MC2)
 	const int level = mc1Settings_AE408_AE3F8->colorIndex_0x5D_93[4] ? 0xF : 0xA;
-	DrawMenuText(text.c_str(), 320 - TextWidth(text.c_str()) / 2, y - LineHeight() - 8, Color(level * 0x111));
+	DrawMenuText(text.c_str(), MenuWidth() / 2 - TextWidth(text.c_str()) / 2, y - LineHeight() - Scaled(8), Color(level * 0x111));
 	DrawSprite(ButtonOk, x, y);
 	DrawSprite(ButtonCancel, x + menuSprites[ButtonOk].width, y);
 }
@@ -867,5 +907,6 @@ void Mc1DrawRewindProgress()
 	char text[0x40];
 	snprintf(text, sizeof(text), "%s %d%%", MenuText("load"), Mc1RewindProgress());
 	SetFont_5A3C0_5A8D0(1);
-	DrawMenuText(text, 320 - TextWidth(text) / 2, MenuHeight() / 2, Color(0xFFF));
+	UpdateScale();
+	DrawMenuText(text, MenuWidth() / 2 - TextWidth(text) / 2, MenuHeight() / 2, Color(0xFFF));
 }
