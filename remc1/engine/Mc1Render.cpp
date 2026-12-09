@@ -6,6 +6,7 @@
 #include "Mc1Blocks.h"
 #include "Mc1Files.h"
 #include "Mc1Game.h"
+#include "Mc1Scenery.h"
 #include "Mc1Shared.h"
 #include "Mc1TextureMaps.h"
 #include "../../remc2/engine/engine_support.h"
@@ -102,6 +103,14 @@ static void SetRenderSprites()
 		render.position_0x4C_76.y = entity.position_0x48_72.y;
 		render.position_0x4C_76.z = entity.position_0x48_72.z;
 		render.spriteIndex_0x5A_90 = entity.sprite_0x56_86;
+		// port: a mana ball at rest (byte_0x3A 0, away from the player) skips the sprite of 274D0 in 27030, so it
+		// showed its new owner only when the player came near it; drawn in the colour of its owner now (as MC2), the
+		// sprite of the game (and its box) unchanged
+		if (entity.class_0x40_64 == 0x0A && entity.model_0x41_65 == 0x27 && IsManaSprite(entity.sprite_0x56_86))
+		{
+			int16_t step;
+			render.spriteIndex_0x5A_90 = ManaSprite(&entity, &step);
+		}
 		render.animationFrame_0x5C_92 = (int8_t)entity.frame_0x58_88;
 	}
 	for (int i = 0; i < 286; i++)

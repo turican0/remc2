@@ -719,13 +719,13 @@ Type_Mc1Entity* CreateScenery56_3BA90_3BDD0(Type_Mc1Position* position)
 // 900A4: the mana limits of the sprites
 static const int32_t manaSpriteLimits_900A4_900A4[8] = { 0x100, 0x200, 0x400, 0x800, 0x1000, 0x23E8, 0x47D0, 0x8FA0 };
 
-void SetManaSprite_274D0_274D0(Type_Mc1Entity* entity)
+int16_t ManaSprite(const Type_Mc1Entity* entity, int16_t* step)
 {
 	// the sprite by the mana from the colour of the owner (class 3), else 34h
-	int16_t step = 0;
-	while (step < 7 && entity->mana_0x8C_140 > manaSpriteLimits_900A4_900A4[step])
-		step++;
-	Type_Mc1Entity* owner = &mc1Entities[entity->owner_0x90_144];
+	*step = 0;
+	while (*step < 7 && entity->mana_0x8C_140 > manaSpriteLimits_900A4_900A4[*step])
+		(*step)++;
+	const Type_Mc1Entity* owner = &mc1Entities[entity->owner_0x90_144];
 	int16_t first = 0x34;
 	if (entity->owner_0x90_144 && owner->class_0x40_64 == 3)
 	{
@@ -736,7 +736,18 @@ void SetManaSprite_274D0_274D0(Type_Mc1Entity* entity)
 		if (colour >= -1 && colour <= 7)
 			first = sprites[colour + 1];
 	}
-	int16_t sprite = (int16_t)(first + step);
+	return (int16_t)(first + *step);
+}
+
+bool IsManaSprite(int16_t sprite)
+{
+	return (sprite >= 0x34 && sprite < 0x3C) || (sprite >= 0x69 && sprite < 0xA9);
+}
+
+void SetManaSprite_274D0_274D0(Type_Mc1Entity* entity)
+{
+	int16_t step;
+	const int16_t sprite = ManaSprite(entity, &step);
 	if (entity->sprite_0x56_86 == sprite)
 		return;
 	SetSprite_36FA0_37360(entity, sprite);
