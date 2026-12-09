@@ -333,9 +333,10 @@ void BlendAndBlit_30B30_30B70()
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
 	Mc1HwAlphaBeforeBlit();
 	// port: the game frames locked by mc1MaxGameFps (LockFps of MC2 from SetFrameStart in GameFrame_34530) in all
-	// the screen modes; unlocked while the input is replayed and in the tests (0)
+	// the screen modes, the pause menu by menuFps as the menus; unlocked while the input is replayed and in the tests (0)
+	const int fps = (mc1Settings_AE408_AE3F8->flags_0x00_0 & 0x10000) ? menuFps : mc1MaxGameFps;
 	const uint8_t outerFps = mc1BlitFps;
-	mc1BlitFps = sdlInputLocked || mc1MaxGameFps <= 0 ? 0 : (uint8_t)(std::min)(mc1MaxGameFps, 255);
+	mc1BlitFps = sdlInputLocked || fps <= 0 ? 0 : (uint8_t)(std::min)(fps, 255);
 	BlendAndBlit(state);
 	mc1BlitFps = outerFps;
 	Mc1HwAlphaAfterBlit();
