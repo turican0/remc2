@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 
@@ -224,6 +225,31 @@ void Mc1RegressionFrame()
 	static Mc1Reference reference;
 	static bool loaded = false;
 	static int32_t frame = 0;
+	// port: REMC1_REPLAY_CHECK=frames, the input only played in the port (no reference): the deaths, the end at the win or after the frames
+	static const char* replayCheck = getenv("REMC1_REPLAY_CHECK");
+	if (replayCheck)
+	{
+		frame++;
+		const Type_Mc1Player_340B& player = mc1State_AE400_AE3F0->players_0x340B_13323[mc1State_AE400_AE3F0->currentPlayer_0x08_8];
+		const int32_t life = mc1Entities[player.entityIndex_0x0A_10].life_0x0C_12;
+		static bool dead = false;
+		if ((life < 0) != dead)
+		{
+			dead = life < 0;
+			Logger->info("MC1 replay frame {}: {}", frame, dead ? "dead" : "alive");
+		}
+		if (player.levelResult_0x02_2 & 2)
+		{
+			Logger->info("MC1 replay: won at frame {}", frame);
+			End_thread(20);
+		}
+		else if (frame >= atoi(replayCheck))
+		{
+			Logger->info("MC1 replay: not won in {} frames (result {})", frame, player.levelResult_0x02_2);
+			End_thread(-1);
+		}
+		return;
+	}
 	if (!loaded)
 	{
 		loaded = true;

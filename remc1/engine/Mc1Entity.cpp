@@ -245,7 +245,12 @@ void InitBuildingEntity_36DF0_371B0(Type_Mc1Entity* entity, uint16_t sprite)
 	uint16_t height = buildIndex[sprite].height_5;
 	uint16_t width = buildIndex[sprite].width_4;
 	entity->word_0x1A_26 = 2;
-	entity->word_0x80_128 = (int16_t)((height * width) >> 4);
+	//!!!!! the original takes the area from the sizes before the halving: in SVGA a quarter of that of MCGA, the game
+	// goes otherwise in the high res mode; port: always the doubled sizes of MCGA (the recordings, DOS)
+	if (*videoMode_12F02E_12F01E == 1)
+		entity->word_0x80_128 = (int16_t)((height * width) >> 4);
+	else
+		entity->word_0x80_128 = (int16_t)(((uint8_t)(height * 2) * (uint8_t)(width * 2)) >> 4);
 	if (*videoMode_12F02E_12F01E == 1)
 	{
 		height >>= 1;
