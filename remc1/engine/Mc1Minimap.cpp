@@ -8,6 +8,7 @@
 #include "Mc1Game.h"
 #include "Mc1Graphics.h"
 #include "Mc1Shared.h"
+#include "../../remc2/engine/CommandLineParser.h"
 
 static_assert(MAP_SPANS_COUNT / 2 >= GAME_RES_MAX_HEIGHT, "the rows of the minimap in mapSpans_F4960");
 int16_t (* const minimapRows_12C1F0_12C1E0)[2] = reinterpret_cast<int16_t (*)[2]>(mapSpans_F4960);
@@ -39,6 +40,45 @@ static const uint8_t* PlayerColor(int16_t player, int index)
 {
 	return &playerColors_99B58_99B58[0][0] + player * 2 + index;
 }
+
+// port: as MC2 (GetFixedMapWalk, MapProjection; --use_old_map_drawing the original) the terrain of the map in the
+// same scale along the rows as from row to row (the original stretched the rows by height / width, so the marks
+// moved over the terrain as the map turned), the walk with 8 bits of a world unit, each pixel showing the world at
+// its centre, and the marks at the floor of their exact place
+constexpr int32_t mapWalkFracBits = 8;
+
+static bool FixedMapDrawing()
+{
+	return !CommandLineParams.DoUseOldMapDrawing();
+}
+
+static int32_t FloorDiv(int64_t value, int64_t divisor)
+{
+	int64_t result = value / divisor;
+	if (value % divisor < 0)
+		result--;
+	return (int32_t)result;
+}
+
+// a world offset to the minimap (from its centre): the original (cosK, sinK of 0x10000 / scale) or exact
+struct Mc1MapProjection
+{
+	int32_t cosK;
+	int32_t sinK;
+	int64_t cos;
+	int64_t sin;
+	int64_t divisor;
+
+	int32_t X(int32_t dx, int32_t dy) const
+	{
+		return FixedMapDrawing() ? FloorDiv(dx * cos + dy * sin, divisor) : (cosK * dx - dy * sinK) >> 16;
+	}
+
+	int32_t Y(int32_t dx, int32_t dy) const
+	{
+		return FixedMapDrawing() ? FloorDiv(dy * cos - dx * sin, divisor) : (dx * sinK + dy * cosK) >> 16;
+	}
+};
 
 void DrawMinimapTerrain_49300_49640(int32_t screenX, int32_t screenY, int32_t worldX, int32_t worldY, int32_t width, int32_t height,
 	int32_t yaw, int32_t scale, int32_t /*unused*/, int32_t mode)
@@ -79,12 +119,30 @@ void DrawMinimapTerrain_49300_49640(int32_t screenX, int32_t screenY, int32_t wo
 	}
 	yaw &= 0x7FF;
 	// the steps of the map (8.8) along a row and from row to row
-	const int32_t sinS = Maths::sin_DB750[yaw] * scale >> 16;
-	const int32_t cosS = Maths::sin_DB750[512 + yaw] * scale >> 16;
-	const int32_t stepY = sinS * height / width;
-	const int32_t stepX = cosS * height / width;
+	int32_t sinS = Maths::sin_DB750[yaw] * scale >> 16;
+	int32_t cosS = Maths::sin_DB750[512 + yaw] * scale >> 16;
+	int32_t stepY = sinS * height / width;
+	int32_t stepX = cosS * height / width;
 	int32_t rowX = worldX - (stepX * width - sinS * height) / 2;
 	int32_t rowY = worldY - (stepY * width + cosS * height) / 2;
+	int32_t fracBits = 0;
+	if (FixedMapDrawing())
+	{
+		// world units << 16 per pixel, the same both ways; the centre of the pixel (0, 0) twice from the middle
+		const int64_t sinStep = (int64_t)scale * Maths::sin_DB750[yaw];
+		const int64_t cosStep = (int64_t)scale * Maths::sin_DB750[512 + yaw];
+		const int32_t shift = 16 - mapWalkFracBits;
+		const int64_t half = (int64_t)1 << (shift - 1);
+		const int64_t column2 = 1 - 2 * (width / 2);
+		const int64_t row2 = 1 - 2 * (height / 2);
+		fracBits = mapWalkFracBits;
+		stepX = (int32_t)((cosStep + half) >> shift);
+		stepY = (int32_t)((sinStep + half) >> shift);
+		sinS = stepY;
+		cosS = stepX;
+		rowX = ((int32_t)(uint16_t)worldX << mapWalkFracBits) + (int32_t)((column2 * cosStep - row2 * sinStep + 2 * half) >> (shift + 1));
+		rowY = ((int32_t)(uint16_t)worldY << mapWalkFracBits) + (int32_t)((column2 * sinStep + row2 * cosStep + 2 * half) >> (shift + 1));
+	}
 	const uint8_t* fades = &tables_B7934_B7924.fades_0x0000[0][0];
 	for (int32_t y = 0; y < height; y++, screen += *screenWidth_12EFF0_12EFE0, rowX -= sinS, rowY += cosS)
 	{
@@ -96,7 +154,7 @@ void DrawMinimapTerrain_49300_49640(int32_t screenX, int32_t screenY, int32_t wo
 		uint32_t count = end - start;
 		do
 		{
-			const uint16_t tile = (uint16_t)(((mapX >> 8) & 0xFF) | (mapY & 0xFF00));
+			const uint16_t tile = (uint16_t)(((mapX >> (8 + fracBits)) & 0xFF) | ((mapY >> fracBits) & 0xFF00));
 			const uint8_t color = fades[mapShading_EC1E0_EC1D0[tile] << 8 | tables_B7934_B7924.blockColors_0x14000[mapTerrainType_CC1E0_CC1D0[tile]]];
 			*pixel = mode ? color : tables_B7934_B7924.blend_0x4000[*pixel][color];
 			pixel++;
@@ -107,15 +165,15 @@ void DrawMinimapTerrain_49300_49640(int32_t screenX, int32_t screenY, int32_t wo
 }
 
 // a world position to the minimap, false out of the rows
-static bool MinimapPoint(const Type_Mc1Position& position, int32_t worldX, int32_t worldY, int32_t cosK, int32_t sinK, int32_t centreX,
+static bool MinimapPoint(const Type_Mc1Position& position, int32_t worldX, int32_t worldY, const Mc1MapProjection& projection, int32_t centreX,
 	int32_t centreY, int32_t width, int32_t height, int32_t* x, int32_t* y)
 {
 	const int32_t dx = (int16_t)(position.x - worldX);
 	const int32_t dy = (int16_t)(position.y - worldY);
-	*x = ((cosK * dx - dy * sinK) >> 16) + centreX;
+	*x = projection.X(dx, dy) + centreX;
 	if (*x < 0 || *x >= width)
 		return false;
-	*y = ((dx * sinK + dy * cosK) >> 16) + centreY;
+	*y = projection.Y(dx, dy) + centreY;
 	if (*y < 0 || *y >= height)
 		return false;
 	return *x >= minimapRows_12C1F0_12C1E0[*y][1] && *x < minimapRows_12C1F0_12C1E0[*y][0];
@@ -144,6 +202,7 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 	yaw &= 0x7FF;
 	const int32_t sinK = -(Maths::sin_DB750[yaw] * k) >> 16;
 	const int32_t cosK = k * Maths::sin_DB750[512 + yaw] >> 16;
+	const Mc1MapProjection projection = { cosK, sinK, Maths::sin_DB750[512 + yaw], Maths::sin_DB750[yaw], (int64_t)scale << 16 };
 	const uint8_t markScale = (*videoMode_12F02E_12F01E & 1) ? 1 : MapMarkScale(uiScale);
 	const uint8_t iconScale = (*videoMode_12F02E_12F01E & 1) ? 1 : MapIconScale(uiScale);
 	const int32_t markOffset = CalculateScaleOffset(markScale);
@@ -161,13 +220,13 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 	{
 		int32_t dx = (int16_t)(wizard.position_0x48_72.x - worldX);
 		int32_t dy = (int16_t)(wizard.position_0x48_72.y - worldY);
-		const int32_t fromX = ((cosK * dx - dy * sinK) >> 16) + centreX;
-		const int32_t fromY = ((cosK * dy + dx * sinK) >> 16) + centreY;
+		const int32_t fromX = projection.X(dx, dy) + centreX;
+		const int32_t fromY = projection.Y(dx, dy) + centreY;
 		const Type_Mc1Position& to = Entities()[castle].position_0x48_72;
 		dx = (int16_t)(to.x - worldX);
 		dy = (int16_t)(to.y - worldY);
-		const int32_t toX = ((cosK * dx - dy * sinK) >> 16) + centreX;
-		const int32_t toY = ((cosK * dy + dx * sinK) >> 16) + centreY;
+		const int32_t toX = projection.X(dx, dy) + centreX;
+		const int32_t toY = projection.Y(dx, dy) + centreY;
 		const int32_t length = IntegerSqrt_410CE_4140E((toX - fromX) * (toX - fromX) + (toY - fromY) * (toY - fromY));
 		const uint16_t angle = Atan2_40F87_412C7((int16_t)(toX - fromX), (int16_t)(toY - fromY)) & 0x7FF;
 		for (int32_t r = ((state->players_0x340B_13323[state->currentPlayer_0x08_8].turn_0x12_18 & 3) + 4) * markScale; r <= length;
@@ -273,7 +332,7 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 		if (!sprite)
 			continue;
 		int32_t x, y;
-		if (!MinimapPoint(entity->position_0x48_72, worldX, worldY, cosK, sinK, centreX, centreY, width, height, &x, &y))
+		if (!MinimapPoint(entity->position_0x48_72, worldX, worldY, projection, centreX, centreY, width, height, &x, &y))
 			continue;
 		uint8_t* pixel = screen + x + y * pitch;
 		if (sprite <= 1)
@@ -326,7 +385,7 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 			if (other.life_0x0C_12 < 0)
 				continue;
 			int32_t x, y;
-			if (!MinimapPoint(other.position_0x48_72, worldX, worldY, cosK, sinK, centreX, centreY, width, height, &x, &y))
+			if (!MinimapPoint(other.position_0x48_72, worldX, worldY, projection, centreX, centreY, width, height, &x, &y))
 				continue;
 			const char* name = state->players_0x340B_13323[i].name_0x40A_1034;
 			if (*videoMode_12F02E_12F01E == 1)
