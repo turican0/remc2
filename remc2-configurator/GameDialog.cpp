@@ -20,6 +20,16 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	maxRow->Add(maxGameLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
 	maxRow->Add(m_maxGameFps, wxSizerFlags(0));
 
+	// ── Menu FPS row ─────────────────────────────────────────────────────────
+	auto* menuFpsLabel = new wxStaticText(panel, wxID_ANY, "Menu Frames per Second (30 default):");
+	m_menuFps = new wxSpinCtrl(panel, wxID_ANY, wxEmptyString,
+		wxDefaultPosition, wxDefaultSize,
+		wxSP_ARROW_KEYS, 0, 255, g.m_MenuFps);
+	m_menuFps->SetToolTip("Frames Per Second in the menus of both games (also the pause menu of Magic Carpet 1). Set to 0 to unlock.");
+	wxBoxSizer* menuFpsRow = new wxBoxSizer(wxHORIZONTAL);
+	menuFpsRow->Add(menuFpsLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	menuFpsRow->Add(m_menuFps, wxSizerFlags(0));
+
 	// ── Skip Intro checkbox ──────────────────────────────────────────────────
 	m_skipIntro = new wxCheckBox(panel, wxID_ANY, "Skip Intro");
 	m_skipIntro->SetValue(g.m_SkipIntro);
@@ -71,6 +81,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	const wxSizerFlags rowFlags = wxSizerFlags(0).Expand().Border(wxLEFT | wxRIGHT | wxTOP, 12);
 	wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
 	mainSizer->Add(maxRow, rowFlags);
+	mainSizer->Add(menuFpsRow, rowFlags);
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
 	mainSizer->Add(mc1Box, rowFlags);
 	mainSizer->AddStretchSpacer(1);
@@ -80,6 +91,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	wxBoxSizer* dialogSizer = new wxBoxSizer(wxVERTICAL);
 	dialogSizer->Add(panel, wxSizerFlags(1).Expand());
 	SetSizer(dialogSizer);
+	dialogSizer->SetSizeHints(this); // the rows added (menu FPS, MC1) fit
 	Centre();
 }
 
@@ -87,6 +99,7 @@ Config::Settings::Game GameDialog::GetSettings() const
 {
 	Config::Settings::Game g;
 	g.m_MaxGameFps = m_maxGameFps->GetValue();
+	g.m_MenuFps = m_menuFps->GetValue();
 	g.m_SkipIntro = m_skipIntro->GetValue();
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();

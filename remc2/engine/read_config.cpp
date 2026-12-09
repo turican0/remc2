@@ -219,6 +219,7 @@ bool SetConfig() {
 
 	//Game
 	maxGameFps = settingsValue.m_Game.m_MaxGameFps;
+	menuFps = settingsValue.m_Game.m_MenuFps;
 	mc1EntityLimit = settingsValue.m_Game.m_Mc1EntityLimit;
 	mc1SpellMenu = settingsValue.m_Game.m_Mc1SpellMenu;
 	mc1FollowFix = settingsValue.m_Game.m_Mc1FollowFix;

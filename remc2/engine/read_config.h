@@ -80,7 +80,7 @@ extern int mc1EntityLimit; // MC1 / HW: the number of the entities, 1000 the ori
 extern bool mc1SpellMenu;   // MC1 / HW: Ctrl in flight shows the spell menu (as MC2)
 extern bool mc1FollowFix; // MC1 / HW: the fixed creature chain (not in the regressions and the DOSBox input)
 extern int mc1MaxGameFps; // MC1 / HW: max frames per second in the game, 0 unlocked
-extern int menuFps;
+extern int menuFps; // the menus of both games (config.json game menuFps), 0 unlocked
 extern int displayIndex;
 extern int windowResWidth;
 extern int windowResHeight;

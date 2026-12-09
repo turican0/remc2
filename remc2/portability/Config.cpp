@@ -190,6 +190,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 	{
 		const auto& game = settings["game"];
 		gameValues.m_MaxGameFps = ReadIntValue(game, "maxGameFps");
+		if (game.contains("menuFps"))
+			gameValues.m_MenuFps = ReadIntValue(game, "menuFps");
 		gameValues.m_SkipIntro = ReadBoolValue(game, "skipIntro");
 		if (game.contains("mc1EntityLimit") && game["mc1EntityLimit"].is_number())
 			gameValues.m_Mc1EntityLimit = game["mc1EntityLimit"].get<int>();
@@ -874,6 +876,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	auto& settingsEntry = GetOrCreateActiveSettingsEntry();
 	auto& game = GetOrCreate(settingsEntry, "game");
 	SetInt(game, "maxGameFps", gameSettings.m_MaxGameFps);
+	SetInt(game, "menuFps", gameSettings.m_MenuFps);
 	SetBool(game, "skipIntro", gameSettings.m_SkipIntro);
 	SetInt(game, "mc1EntityLimit", gameSettings.m_Mc1EntityLimit);
 	SetBool(game, "mc1SpellMenu", gameSettings.m_Mc1SpellMenu);

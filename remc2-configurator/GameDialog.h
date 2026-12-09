@@ -15,4 +15,5 @@ private:
 	wxCheckBox* m_mc1SpellMenu = nullptr;
 	wxCheckBox* m_mc1FollowFix = nullptr;
 	wxSpinCtrl* m_mc1MaxGameFps = nullptr;
+	wxSpinCtrl* m_menuFps = nullptr;
 };
