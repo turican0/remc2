@@ -39,11 +39,16 @@ void FreeRenderSurfaces();
 void FreeRenderer();
 void VGA_Resize(int width, int height);
 void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer = nullptr);
+// interpolationFps: VGA_Blit holds the frame back when VGA_HoldFrame says so, VGA_ShowHeldFrame shows it
+extern bool (*VGA_HoldFrame)();
+void VGA_ShowHeldFrame();
 void SubBlit(uint16_t originalResWidth, uint16_t originalResHeight, uint8_t* alphaBuffer = nullptr);
 void ApplyAlphaBuffer(SDL_Surface* rgbaSurface, const uint8_t* alphaBuffer, int width, int height);
 void SetPolygons(ResourceType state, std::vector<RenderPolygon>* polygons);
 void SetTexture(ResourceType state, uint32_t index, uint8_t* pixels, uint32_t width, uint32_t height);
 void SubVulkanBlit(SDL_Surface* palettisedSurface, const uint8_t* alphaBuffer, SDL_Rect srcRect, SDL_Rect destRect);
+// The VR carpet: the day one whatever the level (MC1 sets it), else by the level's type
+extern bool vrCarpetDayOnly;
 void VGA_Debug_Blit(int width, int height, Uint8* srcBuffer);
 void VGA_Set_Palette(Uint8* Palettebuffer);
 void VGA_Set_Palette2(Uint8* Palettebuffer);

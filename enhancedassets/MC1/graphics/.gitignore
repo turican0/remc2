@@ -1,0 +1,12 @@
+# made again by the steps in README.md: the extracted game data, the caches and the previews
+extract/
+work/
+compare/
+upscale/
+upscale-hw/
+scripts/models/
+scripts/pylib/
+scripts/tmp/
+scripts/experiments/
+scripts/__pycache__/
+*.log

@@ -6,6 +6,7 @@
 #include <ctype.h>
 
 #include "global_types.h"
+#include "../portability/OpenXRDevice.h"
 #include <filesystem>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,12 @@
 
 GamePaths magicCarpetPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
 GamePaths hiddenWorldsPaths = { "MC1/CARPET.CD", "MC1/CD_Files" };
+Mc1GraphicsUses magicCarpetUses;
+Mc1GraphicsUses hiddenWorldsUses;
+std::string magicCarpetHighResGraphicsFolder = "MC1/graphics/high-res";
+std::string hiddenWorldsHighResGraphicsFolder = "MC1/graphics/high-res";
+std::string magicCarpetFixedMenuGraphicsFolder = "MC1/graphics/fixed/menu";
+std::string hiddenWorldsFixedMenuGraphicsFolder = "MC1/graphics/fixed/menu";
 
 // the folders of a game from the "paths" of the config, the defaults for the folders it leaves out (e.g. a version 1.0 config)
 static void SetGamePaths(GamePaths& paths, const Config::Settings::Paths& configPaths, const char* name)
@@ -62,6 +69,7 @@ bool reflections = false;
 bool dynamicLighting = false;
 int viewDistanceScale = 1;
 float fogScale = 1.0f;
+int interpolationFps = -1;
 bool multiThreadedRender = false;
 float sizePercentToThreadRender = 0;
 float sizePercentToThreadRenderSprites = 0;
@@ -79,6 +87,13 @@ LookingGlassDevice lookingGlassDevice;
 uint8_t anaglyphLeftColour[3] = { 255, 0, 0 };
 uint8_t anaglyphRightColour[3] = { 0, 168, 168 };
 float anaglyphGhostReduction = 0.1f;
+bool openXREnabled = false;
+int openXREyeSeparation = 10;
+float openXREyeCentreOffset = 0.0f;
+bool openXRSwapEyes = false;
+float openXRHudDistance = 2.0f;
+float openXRHudAngle = 40.0f;
+float openXRCarpetHeight = 0.8f;
 bool openGLRender = false;
 bool invertYAxis = true;
 bool invertXAxis = false;
@@ -286,6 +301,41 @@ bool SetConfig() {
 		Logger->warn("anaglyph rightColour '{}' isn't #RRGGBB: using #00A8A8", anaglyph.m_RightColour);
 	anaglyphGhostReduction = std::clamp(anaglyph.m_GhostReduction, 0.0f, 0.5f);
 
+	// A VR headset through OpenXR (hardware renderer only; Looking Glass wins if both are on)
+	openXREnabled = settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_Enabled && settingsValue.m_Graphics.m_Render == "HW"
+		&& !lookingGlassEnabled;
+	openXREyeSeparation = (std::max)(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_EyeSeparation, 0);
+	openXREyeCentreOffset = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_EyeCentreOffset, -0.25f, 0.25f);
+	openXRSwapEyes = settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_SwapEyes;
+	openXRHudDistance = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_HudDistance, 0.3f, 20.0f);
+	openXRHudAngle = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_HudAngle, 20.0f, 120.0f);
+	openXRCarpetHeight = std::clamp(settingsValue.m_Graphics.m_Hardware.m_OpenXR.m_CarpetHeight, 0.0f, 3.0f);
+	if (openXREnabled)
+	{
+		// As with Looking Glass (the cell size): while a headset is found the game runs at the eye resolution, so the
+		// views, the UI, the map and the menus are laid out for the eye rather than stretched into it. The configured
+		// eyeWidth x eyeHeight, or the headset eye's shape at the in-game resolution's height
+		const auto& openXR = settingsValue.m_Graphics.m_Hardware.m_OpenXR;
+		const OpenXREyeSize eye = QueryOpenXREyeSize();
+		if (!eye.found)
+			Logger->info("OpenXR: no headset found, the game resolution stays {}x{}", gameResWidth, gameResHeight);
+		else if (openXR.m_EyeWidth > 0 && openXR.m_EyeHeight > 0)
+		{
+			gameResWidth = openXR.m_EyeWidth;
+			gameResHeight = openXR.m_EyeHeight;
+			Logger->info("OpenXR: game resolution {}x{} (eyeWidth, eyeHeight)", gameResWidth, gameResHeight);
+			const double eyeAspect = (double)gameResWidth / gameResHeight;
+			const double headsetAspect = (double)eye.width / eye.height;
+			if (std::abs(eyeAspect - headsetAspect) > 0.01 * headsetAspect)
+				Logger->warn("OpenXR: the eye resolution ({}x{}) is not the headset eye's shape ({}x{}), the view is stretched",
+					gameResWidth, gameResHeight, eye.width, eye.height);
+		}
+		else
+		{
+			gameResWidth = (int)std::lround((double)gameResHeight * eye.width / eye.height) & ~7;
+			Logger->info("OpenXR: game resolution {}x{}, the headset eye's shape ({}x{})", gameResWidth, gameResHeight, eye.width, eye.height);
+		}
+	}
 	if (lookingGlassEnabled)
 	{
 		viewRows = std::clamp(lookingGlass.m_Rows, 1, MAX_VIEW_GRID);
@@ -349,8 +399,24 @@ bool SetConfig() {
 		}
 	}
 	mapEntityScale = std::clamp(settingsValue.m_Graphics.m_GameDetail.m_MapEntityScale, 1, 4);
+	// whether each game uses its graphics folders: the enabled of its paths
+	magicCarpetUses.m_HighResGraphics = graphicsPaths.IsEnabled(GameName::MagicCarpet, PathKey::HighResGraphicsFolder);
+	magicCarpetUses.m_FixedMenuGraphics = graphicsPaths.IsEnabled(GameName::MagicCarpet, PathKey::FixedMenuGraphicsFolder);
+	hiddenWorldsUses.m_HighResGraphics = graphicsPaths.IsEnabled(GameName::HiddenWorlds, PathKey::HighResGraphicsFolder);
+	hiddenWorldsUses.m_FixedMenuGraphics = graphicsPaths.IsEnabled(GameName::HiddenWorlds, PathKey::FixedMenuGraphicsFolder);
+	auto magicCarpet2Uses = [&](const char* key) { return graphicsPaths.IsEnabled(GameName::MagicCarpet2, key); };
+	// MC1 / HW: their own folders (remc1 checks them when the game is chosen), the defaults when the config has none
+	if (const std::string folder = graphicsPaths.Get(GameName::MagicCarpet, PathKey::HighResGraphicsFolder); !folder.empty())
+		magicCarpetHighResGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::HiddenWorlds, PathKey::HighResGraphicsFolder); !folder.empty())
+		hiddenWorldsHighResGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::MagicCarpet, PathKey::FixedMenuGraphicsFolder); !folder.empty())
+		magicCarpetFixedMenuGraphicsFolder = folder;
+	if (const std::string folder = graphicsPaths.Get(GameName::HiddenWorlds, PathKey::FixedMenuGraphicsFolder); !folder.empty())
+		hiddenWorldsFixedMenuGraphicsFolder = folder;
+
 	highResGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::HighResGraphicsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseHighResGraphics && strlen(highResGraphicsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::HighResGraphicsFolder) && strlen(highResGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(highResGraphicsFolder.c_str())))
 	{
 		bigSprites = true;
@@ -363,21 +429,21 @@ bool SetConfig() {
 	}
 
 	fixedMenuGraphicsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::FixedMenuGraphicsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseFixedMenuGraphics && strlen(fixedMenuGraphicsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::FixedMenuGraphicsFolder) && strlen(fixedMenuGraphicsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(fixedMenuGraphicsFolder.c_str())))
 	{
 		fixedMenuGraphics = true;
 	}
 
 	fixedTmapsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::FixedTmapsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseFixedTmaps && strlen(fixedTmapsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::FixedTmapsFolder) && strlen(fixedTmapsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(fixedTmapsFolder.c_str())))
 	{
 		fixedTmaps = true;
 	}
 
 	extendedFontsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::ExtendedFontsFolder);
-	if (settingsValue.m_Graphics.m_GameDetail.m_UseExtendedFonts && strlen(extendedFontsFolder.c_str()) > 0
+	if (magicCarpet2Uses(PathKey::ExtendedFontsFolder) && strlen(extendedFontsFolder.c_str()) > 0
 		&& std::filesystem::is_directory(GetSubDirectoryPath(extendedFontsFolder.c_str())))
 	{
 		extendedFonts = true;
@@ -390,6 +456,7 @@ bool SetConfig() {
 		viewDistanceScale = settingsValue.m_Graphics.m_GameDetail.m_ViewDistanceScale;
 	if (settingsValue.m_Graphics.m_GameDetail.m_FogScale > 0)
 		fogScale = settingsValue.m_Graphics.m_GameDetail.m_FogScale;
+	interpolationFps = settingsValue.m_Graphics.m_GameDetail.m_InterpolationFps;
 	m_render = settingsValue.m_Graphics.m_Render;
 	bilinearFiltering = settingsValue.m_Graphics.m_Hardware.m_BilinearFiltering;
 	antiAliasing = settingsValue.m_Graphics.m_Hardware.m_AntiAliasing;

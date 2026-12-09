@@ -2,7 +2,7 @@
 	"settings": [
 		{
 			"name": "Main",
-			"version": "2.0",
+			"version": "3.0",
 			"isActive": true,
 			"launchArguments": "",
 			"description": [
@@ -12,41 +12,47 @@
 			],
 			"paths": [
 				{
-					"name": "MagicCarpet",
+					"game": "MagicCarpet",
 					"path": [
 						{
-							"key": "gameFolder",
-							"value": "MC1/CARPET.CD"
+							"name": "gameFolder",
+							"value": "MC1/CARPET.CD",
+							"enabled": true
 						},
 						{
-							"key": "cdFolder",
-							"value": "MC1/CD_Files"
+							"name": "cdFolder",
+							"value": "MC1/CD_Files",
+							"enabled": true
 						}
 					]
 				},
 				{
-					"name": "HiddenWorlds",
+					"game": "HiddenWorlds",
 					"path": [
 						{
-							"key": "gameFolder",
-							"value": "MC1/CARPET.CD"
+							"name": "gameFolder",
+							"value": "MC1/CARPET.CD",
+							"enabled": true
 						},
 						{
-							"key": "cdFolder",
-							"value": "MC1/CD_Files"
+							"name": "cdFolder",
+							"value": "MC1/CD_Files",
+							"enabled": true
 						}
 					]
 				},
 				{
-					"name": "MagicCarpet2",
+					"game": "MagicCarpet2",
 					"path": [
 						{
-							"key": "gameFolder",
-							"value": "MC2/NETHERW"
+							"name": "gameFolder",
+							"value": "MC2/NETHERW",
+							"enabled": true
 						},
 						{
-							"key": "cdFolder",
-							"value": "MC2/CD_Files"
+							"name": "cdFolder",
+							"value": "MC2/CD_Files",
+							"enabled": true
 						}
 					]
 				}
@@ -64,7 +70,7 @@
 					"maxSimultaniousSounds: Original was 10. Increasing might impact performance",
 					"speechFolder: location of the ripped CD speech tracks",
 					"autoShowObjectivesForForeignLanguages: auto displays objective and mission text when not english",
-					"musicType: ogg = the ogg music, awe32 = the original XMI music of the game through the Sound Blaster AWE32 emulation",
+					"musicType: ogg = ogg recorded music, re-imagined from the midi tracks (uses less CPU), awe32 = the original XMI music of the game through the Sound Blaster AWE32 emulation",
 					"awe32RomFolder: folder of the AWE32 wave ROM, data.binz (packed by gzip) or data.bin; without it the ogg music plays",
 					"useMagicCarpet1Music: set to true to use Original Magic Carpet music midi tracks. Requires awe32 music type set",
 					"awe32GmIntroMusic: the intro and the cutscenes play the General MIDI version of the XMI music through the AWE32 emulation, the game keeps the AWE32 version",
@@ -75,19 +81,52 @@
 				],
 				"paths": [
 					{
-						"name": "MagicCarpet2",
+						"game": "MagicCarpet2",
 						"path": [
 							{
-								"key": "speechFolder",
-								"value": "MC2/CD_Files/SPEECH"
+								"name": "speechFolder",
+								"value": "MC2/CD_Files/SPEECH",
+								"enabled": true
 							},
 							{
-								"key": "oggFolder",
-								"value": "MC2/music-ogg"
+								"name": "oggFolder",
+								"value": "MC2/music-ogg",
+								"enabled": true
 							},
 							{
-								"key": "awe32RomFolder",
-								"value": "MC2/awe32data"
+								"name": "awe32RomFolder",
+								"value": "sound/awe32data",
+								"enabled": true
+							}
+						]
+					},
+					{
+						"game": "MagicCarpet",
+						"path": [
+							{
+								"name": "oggFolder",
+								"value": "MC1/music-ogg",
+								"enabled": true
+							},
+							{
+								"name": "awe32RomFolder",
+								"value": "sound/awe32data",
+								"enabled": true
+							}
+						]
+					},
+					{
+						"game": "HiddenWorlds",
+						"path": [
+							{
+								"name": "oggFolder",
+								"value": "MC1/music-ogg",
+								"enabled": true
+							},
+							{
+								"name": "awe32RomFolder",
+								"value": "sound/awe32data",
+								"enabled": true
 							}
 						]
 					}
@@ -107,7 +146,8 @@
 					"displayIndex: Decides which display to use, if it cannot find a display at the index, it will find the first one big enough.",
 					"windowResWidth: Window resolution, cannot be greater than resolution of chosen display",
 					"maintainAspectRatio: If set to false, whole window will be used for menu screen etc... stretching content",
-					"startWindowed: set to true to start windowed. Use Alt-Enter to change in game to windowed mode"
+					"startWindowed: set to true to start windowed. Use Alt-Enter to change in game to windowed mode",
+					"render: HW = hardware renderer (Vulkan), NG = software renderer"
 				],
 				"displayIndex": 0,
 				"windowResWidth": 1920,
@@ -120,16 +160,13 @@
 						"gameResWidth: In Game resolution. If using software render keep this low",
 						"gameUiScale: Scale of the Game Mini/Map and UI '2' recommended for HD, 3 for higher. (Max 8) Will not allow spell menu to be wider than screen width",
 						"mapEntityScale: Makes the map markings bigger on top of their normal or gameUiScale size. 1 = normal, up to 4 = 4x bigger",
-						"useHighResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
-						"useFixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
-						"useFixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
-						"useExtendedFonts: If set to true, the extendedFontsFolder path must be set as well",
 						"sky: Turns the sky on or off. Can be changed in-game",
 						"reflections: Turns the reflections on or off. Can be changed in-game",
 						"dynamicLighting: Turns the dynamic terrain lighting on or off. Can be changed in-game",
 						"viewDistanceScale: Increases the view distance (will effect performance). '1' = Original distance, '2' = 2x, ... (NG renderer: over '6' the map repeats)",
 						"fogScale: Moves the fog (NG renderer). '1.0' = Original, '2.0' = twice as far (up to the view distance), '0.5' = closer",
-						"paths: the folders of each game (name), path: the graphics folders below (key, value)",
+						"interpolationFps: Draws frames between the game ticks so movement is smoother. -1 = off, 0 = the display refresh rate, 30 or more = that many frames per second",
+						"paths: the folders of each game (game), path: the graphics folders below (name, value, enabled: true = the game uses the folder)",
 						"highResGraphicsFolder: Directory with 128x128 textures. Path is relative to .exe",
 						"fixedMenuGraphicsFolder: Directory with fixed menu graphics. Path is relative to .exe",
 						"fixedTmapsFolder: Directory with fixed tmaps. Path is relative to .exe",
@@ -137,23 +174,57 @@
 					],
 					"paths": [
 						{
-							"name": "MagicCarpet2",
+							"game": "MagicCarpet",
 							"path": [
 								{
-									"key": "highResGraphicsFolder",
-									"value": "MC2/graphics/high-res"
+									"name": "highResGraphicsFolder",
+									"value": "MC1/graphics/high-res",
+									"enabled": true
 								},
 								{
-									"key": "fixedMenuGraphicsFolder",
-									"value": "MC2/graphics/fixed/menu"
+									"name": "fixedMenuGraphicsFolder",
+									"value": "MC1/graphics/fixed/menu",
+									"enabled": true
+								}
+							]
+						},
+						{
+							"game": "HiddenWorlds",
+							"path": [
+								{
+									"name": "highResGraphicsFolder",
+									"value": "MC1/graphics/high-res",
+									"enabled": true
 								},
 								{
-									"key": "fixedTmapsFolder",
-									"value": "MC2/graphics/fixed/tmaps"
+									"name": "fixedMenuGraphicsFolder",
+									"value": "MC1/graphics/fixed/menu",
+									"enabled": true
+								}
+							]
+						},
+						{
+							"game": "MagicCarpet2",
+							"path": [
+								{
+									"name": "highResGraphicsFolder",
+									"value": "MC2/graphics/high-res",
+									"enabled": true
 								},
 								{
-									"key": "extendedFontsFolder",
-									"value": "MC2/graphics/fixed/fonts"
+									"name": "fixedMenuGraphicsFolder",
+									"value": "MC2/graphics/fixed/menu",
+									"enabled": true
+								},
+								{
+									"name": "fixedTmapsFolder",
+									"value": "MC2/graphics/fixed/tmaps",
+									"enabled": true
+								},
+								{
+									"name": "extendedFontsFolder",
+									"value": "MC2/graphics/fixed/fonts",
+									"enabled": true
 								}
 							]
 						}
@@ -162,15 +233,12 @@
 					"gameResHeight": 1080,
 					"gameUiScale": 2,
 					"mapEntityScale": 1,
-					"useHighResGraphics": true,
-					"useFixedMenuGraphics": true,
-					"useFixedTmaps": true,
-					"useExtendedFonts": true,
 					"sky": true,
 					"reflections": true,
 					"dynamicLighting": true,
 					"viewDistanceScale": 4,
-					"fogScale": 1.0
+					"fogScale": 1.0,
+					"interpolationFps": 60
 				},
 				"threading": {
 					"description": [
@@ -224,6 +292,16 @@
 						"leftColour": "#FF0000",
 						"rightColour": "#00A8A8",
 						"ghostReduction": 0.1
+					},
+					"openXR": {
+						"description": [
+							"VR headset output through OpenXR (SteamVR, Meta, Monado or a simulator). Hardware renderer only, not with Looking Glass",
+							"enabled: The head looks around (as the original VR head tracker) and the game draws the two eyes for the headset; the window shows them side by side. Without a headset the game plays normally",
+							"eyeWidth, eyeHeight: The resolution of each eye: the menus, the UI and the 3D view are drawn at this size (it replaces the in-game resolution while a headset is found). Keep it the headset eye's shape or the view is stretched. Default 1680x1760, a Meta Quest 3 eye. 1080x1080 for a phone through ALVR / PhoneVR. 0 = the headset eye's shape at the in-game resolution's height"
+						],
+						"enabled": false,
+						"eyeWidth": 1680,
+						"eyeHeight": 1760
 					}
 				},
 				"inGameUi": {
@@ -253,9 +331,13 @@
 			},
 			"game": {
 				"description": [
-					"maxGameFps: max frames per second in game. Locks the frame rate.  Delete or set to 0 to unlock"
+					"maxGameFps: max frames per second in game. Locks the frame rate.  Delete or set to 0 to unlock",
+					"mc1EntityLimit: Magic Carpet 1 / Hidden Worlds entities, 1000 as the original, up to 32767",
+					"mc1SpellMenu: Magic Carpet 1 / Hidden Worlds: holding Ctrl in flight shows a spell menu (as Magic Carpet 2): click a spell with the left or the right button to put it on that button. Placed by inGameUi spellMenu"
 				],
-				"maxGameFps": 24
+				"maxGameFps": 24,
+				"mc1EntityLimit": 32767,
+				"mc1SpellMenu": true
 			},
 			"controls": {
 				"mouse": [
@@ -322,8 +404,8 @@
 						"name": "XBox Controller",
 						"isActive": true,
 						"controllerId": 0,
-						"buttonMiniMap": 3,
-						"buttonSpell": 1,
+						"buttonMiniMap": 4,
+						"buttonSpell": 3,
 						"buttonPauseMenu": 7,
 						"buttonEsc": 8,
 						"buttonFireL": 5,
@@ -352,125 +434,185 @@
 						"axisFireL": 5,
 						"axisYaw": 3,
 						"axisYawInv": false,
-						"axisYawDeadZone": 3000,
+						"axisYawDeadZone": 500,
 						"axisYawSensitivity": {
 							"zones": [
 								{
 									"start": 0,
+									"end": 1000,
+									"factor": 0.015
+								},
+								{
+									"start": 1000,
+									"end": 2000,
+									"factor": 0.046
+								},
+								{
+									"start": 2000,
+									"end": 3000,
+									"factor": 0.076
+								},
+								{
+									"start": 3000,
+									"end": 4000,
+									"factor": 0.107
+								},
+								{
+									"start": 4000,
+									"end": 5000,
+									"factor": 0.137
+								},
+								{
+									"start": 5000,
+									"end": 6000,
+									"factor": 0.168
+								},
+								{
+									"start": 6000,
+									"end": 7000,
+									"factor": 0.198
+								},
+								{
+									"start": 7000,
 									"end": 8000,
-									"factor": 0.1
+									"factor": 0.229
 								},
 								{
 									"start": 8000,
+									"end": 9000,
+									"factor": 0.259
+								},
+								{
+									"start": 9000,
+									"end": 10000,
+									"factor": 0.29
+								},
+								{
+									"start": 10000,
+									"end": 11000,
+									"factor": 0.32
+								},
+								{
+									"start": 11000,
+									"end": 12000,
+									"factor": 0.351
+								},
+								{
+									"start": 12000,
+									"end": 13000,
+									"factor": 0.381
+								},
+								{
+									"start": 13000,
+									"end": 14000,
+									"factor": 0.412
+								},
+								{
+									"start": 14000,
 									"end": 15000,
-									"factor": 0.2
+									"factor": 0.443
 								},
 								{
 									"start": 15000,
+									"end": 16000,
+									"factor": 0.473
+								},
+								{
+									"start": 16000,
+									"end": 17000,
+									"factor": 0.504
+								},
+								{
+									"start": 17000,
+									"end": 18000,
+									"factor": 0.534
+								},
+								{
+									"start": 18000,
+									"end": 19000,
+									"factor": 0.565
+								},
+								{
+									"start": 19000,
 									"end": 20000,
-									"factor": 0.3
+									"factor": 0.595
 								},
 								{
 									"start": 20000,
+									"end": 21000,
+									"factor": 0.626
+								},
+								{
+									"start": 21000,
+									"end": 22000,
+									"factor": 0.656
+								},
+								{
+									"start": 22000,
+									"end": 23000,
+									"factor": 0.687
+								},
+								{
+									"start": 23000,
+									"end": 24000,
+									"factor": 0.717
+								},
+								{
+									"start": 24000,
 									"end": 25000,
-									"factor": 0.35
+									"factor": 0.748
 								},
 								{
 									"start": 25000,
 									"end": 26000,
-									"factor": 0.4
+									"factor": 0.778
 								},
 								{
 									"start": 26000,
 									"end": 27000,
-									"factor": 0.5
+									"factor": 0.809
 								},
 								{
 									"start": 27000,
 									"end": 28000,
-									"factor": 0.6
+									"factor": 0.839
 								},
 								{
 									"start": 28000,
 									"end": 29000,
-									"factor": 0.7
+									"factor": 0.87
 								},
 								{
 									"start": 29000,
 									"end": 30000,
-									"factor": 0.8
+									"factor": 0.9
 								},
 								{
 									"start": 30000,
 									"end": 31000,
-									"factor": 0.9
+									"factor": 0.931
 								},
 								{
 									"start": 31000,
-									"end": 32767,
+									"end": 32000,
+									"factor": 0.961
+								},
+								{
+									"start": 32000,
+									"end": 32768,
 									"factor": 1.0
 								}
 							]
 						},
 						"axisPitch": 4,
 						"axisPitchInv": false,
-						"axisPitchDeadZone": 3000,
+						"axisPitchDeadZone": 1000,
 						"axisPitchSensitivity": {
 							"zones": [
 								{
 									"start": 0,
-									"end": 8000,
-									"factor": 0.1
-								},
-								{
-									"start": 8000,
-									"end": 15000,
-									"factor": 0.2
-								},
-								{
-									"start": 15000,
-									"end": 20000,
-									"factor": 0.3
-								},
-								{
-									"start": 20000,
-									"end": 25000,
-									"factor": 0.35
-								},
-								{
-									"start": 25000,
-									"end": 26000,
-									"factor": 0.4
-								},
-								{
-									"start": 26000,
-									"end": 27000,
-									"factor": 0.5
-								},
-								{
-									"start": 27000,
-									"end": 28000,
+									"end": 32768,
 									"factor": 0.6
-								},
-								{
-									"start": 28000,
-									"end": 29000,
-									"factor": 0.7
-								},
-								{
-									"start": 29000,
-									"end": 30000,
-									"factor": 0.8
-								},
-								{
-									"start": 30000,
-									"end": 31000,
-									"factor": 0.9
-								},
-								{
-									"start": 31000,
-									"end": 32767,
-									"factor": 1.0
 								}
 							]
 						}

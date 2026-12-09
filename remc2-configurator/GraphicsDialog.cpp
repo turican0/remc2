@@ -2,14 +2,14 @@
 
 // ── GraphicsDialog ────────────────────────────────────────────────────────────
 GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphics& cfg)
-	: wxDialog(parent, wxID_ANY, "Graphics Settings",
-		wxDefaultPosition, wxSize(245, 440),
+	: SaveCancelDialog(parent, wxID_ANY, "Graphics Settings",
+		wxDefaultPosition, wxSize(260, 505),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	m_cfg = cfg;
 
 	auto* main = new wxBoxSizer(wxVERTICAL);
-	auto* grid = new wxFlexGridSizer(/*rows*/5, /*cols*/2, /*vgap*/10, /*hgap*/12);
+	auto* grid = new wxFlexGridSizer(/*rows*/6, /*cols*/2, /*vgap*/10, /*hgap*/12);
 	grid->AddGrowableCol(1, 1);
 
 	// ── Sky ───────────────────────────────────────────────────────────────────
@@ -35,6 +35,29 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	m_chkDynamicLighting->SetValue(cfg.m_GameDetail.m_DynamicLighting);
 	m_chkDynamicLighting->SetToolTip("Turns the dynamic terrain lighting on or off. Can be changed in-game");
 	grid->Add(m_chkDynamicLighting, 0);
+
+	// ── Interpolation ─────────────────────────────────────────────────────────
+	// interpolationFps: -1 = off (unticked), 0 = the display refresh rate (ticked, blank or 0), else 30 or more
+	grid->Add(new wxStaticText(this, wxID_ANY, "Interpolation:"),
+		0, wxALIGN_CENTER_VERTICAL);
+	auto* interpolationRow = new wxBoxSizer(wxHORIZONTAL);
+	const int interpolationFps = cfg.m_GameDetail.m_InterpolationFps;
+	m_chkInterpolation = new wxCheckBox(this, wxID_ANY, wxEmptyString);
+	m_chkInterpolation->SetValue(interpolationFps >= 0);
+	m_chkInterpolation->SetToolTip("Interpolation: Creates extra frames to smooth movement, but delays control input by 15-20 ms.");
+	interpolationRow->Add(m_chkInterpolation, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 6);
+	m_txtInterpolationFps = new wxTextCtrl(this, wxID_ANY,
+		wxString::Format("%d", interpolationFps >= 0 ? interpolationFps : kDefaultInterpolationFps),
+		wxDefaultPosition, wxSize(FromDIP(50), -1), 0, wxTextValidator(wxFILTER_DIGITS));
+	m_txtInterpolationFps->SetMaxLength(4);
+	m_txtInterpolationFps->SetToolTip("Enter \"0\" to use your display refresh rate.");
+	m_txtInterpolationFps->Enable(interpolationFps >= 0);
+	interpolationRow->Add(m_txtInterpolationFps, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 4);
+	interpolationRow->Add(new wxStaticText(this, wxID_ANY, "fps"), 0, wxALIGN_CENTER_VERTICAL);
+	grid->Add(interpolationRow, 0);
+	m_chkInterpolation->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+		m_txtInterpolationFps->Enable(m_chkInterpolation->GetValue());
+		});
 
 	// ── View Distance Scale ───────────────────────────────────────────────────
 	grid->Add(new wxStaticText(this, wxID_ANY, "Increase View Distance"),
@@ -74,6 +97,36 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	m_btnHardwareSettings = new wxButton(this, wxID_ANY, "Hardware Settings...");
 	main->Add(m_btnHardwareSettings, 0, wxALIGN_CENTER | wxLEFT | wxTOP | wxBOTTOM, 10);
 
+	// ── VR Headset button (hardware renderer only) ────────────────────────────
+	m_btnVr = new wxButton(this, wxID_ANY, "VR Headset...");
+	m_btnVr->SetToolTip("VR headset output through OpenXR, and the eye resolution. Hardware renderer only.");
+	main->Add(m_btnVr, 0, wxALIGN_CENTER | wxLEFT | wxBOTTOM, 10);
+	m_btnVr->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+		VrDialog dlg(this, m_cfg.m_Hardware.m_OpenXR, m_cfg.m_GameDetail.m_MapEntityScale);
+		if (dlg.ShowModal() == wxID_OK)
+		{
+			// Turned on: the map markings and the UI positions it needs (the dialog told the user when it was ticked)
+			if (dlg.TurnedOn())
+			{
+				if (m_cfg.m_GameDetail.m_MapEntityScale < VrDialog::kMapEntityScale)
+					m_cfg.m_GameDetail.m_MapEntityScale = VrDialog::kMapEntityScale;
+				auto& ui = m_cfg.m_InGameUi;
+				ui.m_TopBar.m_MarginY = VrDialog::kUiMarginTop;
+				ui.m_SpellIcons.m_MarginY = VrDialog::kUiMarginTop;
+				ui.m_SpellMenu.m_Alignment = "center";
+				ui.m_SpellMenu.m_MarginX = 0;
+				ui.m_SpellMenu.m_MarginY = VrDialog::kSpellMenuMarginBottom;
+				MarkChanged();
+			}
+			m_cfg.m_Hardware.m_OpenXR = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+			// One or the other: a VR headset turns Looking Glass off
+			if (m_cfg.m_Hardware.m_OpenXR.m_Enabled)
+				m_cfg.m_Hardware.m_LookingGlass.m_Enabled = false;
+		}
+		});
+
 	// ── Looking Glass button (hardware renderer only) ─────────────────────────
 	m_btnLookingGlass = new wxButton(this, wxID_ANY, "Looking Glass...");
 	m_btnLookingGlass->SetToolTip("Settings for Looking Glass light field displays.");
@@ -84,6 +137,11 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		if (dlg.ShowModal() == wxID_OK)
 		{
 			m_cfg.m_Hardware.m_LookingGlass = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+			// One or the other: Looking Glass turns the VR headset off
+			if (m_cfg.m_Hardware.m_LookingGlass.m_Enabled)
+				m_cfg.m_Hardware.m_OpenXR.m_Enabled = false;
 			// Turned on: the view distance and UI margins it needs (the dialog told the user when it was ticked)
 			if (dlg.TurnedOn())
 			{
@@ -108,7 +166,11 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		AnaglyphDialog dlg(this, m_cfg.m_Hardware.m_Anaglyph);
 		SetDialogMinSize(dlg, wxSize(675, 650));
 		if (dlg.ShowModal() == wxID_OK)
+		{
 			m_cfg.m_Hardware.m_Anaglyph = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+		}
 		});
 
 	// ── Render Threads button (software renderer only) ────────────────────────
@@ -119,7 +181,11 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 		HardwareDialog dlg(this, m_cfg.m_Hardware);
 		SetDialogMinSize(dlg, wxSize(286, 170));
 		if (dlg.ShowModal() == wxID_OK)
+		{
 			m_cfg.m_Hardware = dlg.GetSettings();
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
+		}
 		});
 	m_btnRenderThreads->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
 		ThreadingDialog dlg(this, m_cfg.m_Threading);
@@ -130,6 +196,8 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 			m_cfg.m_Threading.m_IsActive = threadingSettings.m_IsActive;
 			m_cfg.m_Threading.m_NumberOfRenderThreads = threadingSettings.m_NumberOfRenderThreads;
 			m_cfg.m_Threading.m_AssignToSpecificCores = threadingSettings.m_AssignToSpecificCores;
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
 		}
 		});
 
@@ -140,15 +208,13 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 	main->Add(btnEnhanced, 0, wxALIGN_CENTER | wxLEFT | wxTOP | wxBOTTOM, 10);
 	btnEnhanced->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
 		GraphicsFoldersDialog dlg(this, m_cfg.m_GameDetail);
-		SetDialogMinSize(dlg, wxSize(600, 260));
+		SetDialogMinSize(dlg, wxSize(600, 300));
 		if (dlg.ShowModal() == wxID_OK)
 		{
 			auto folderSettings = dlg.GetFolders();
-			m_cfg.m_GameDetail.m_UseHighResGraphics = folderSettings.m_UseHighResGraphics;
-			m_cfg.m_GameDetail.m_UseFixedMenuGraphics = folderSettings.m_UseFixedMenuGraphics;
-			m_cfg.m_GameDetail.m_UseFixedTmaps = folderSettings.m_UseFixedTmaps;
-			m_cfg.m_GameDetail.m_UseExtendedFonts = folderSettings.m_UseExtendedFonts;
 			m_cfg.m_GameDetail.m_Paths = folderSettings.m_Paths;
+			if (dlg.HasChanges()) // Save with nothing changed is no change
+				MarkChanged();
 		}
 		});
 
@@ -174,7 +240,27 @@ GraphicsDialog::GraphicsDialog(wxWindow* parent, const Config::Settings::Graphic
 
 void GraphicsDialog::OnOK(wxCommandEvent&)
 {
+	const int fps = InterpolationFps();
+	if (fps > 0 && fps < kMinInterpolationFps)
+	{
+		wxMessageBox(wxString::Format("Interpolation must be 0 (the display refresh rate) or %d fps or more.",
+			kMinInterpolationFps), "Interpolation", wxOK | wxICON_WARNING, this);
+		m_txtInterpolationFps->SetFocus();
+		m_txtInterpolationFps->SelectAll();
+		return;
+	}
 	EndModal(wxID_OK);
+}
+
+int GraphicsDialog::InterpolationFps() const
+{
+	if (!m_chkInterpolation->GetValue())
+		return -1; // off
+	long fps = 0;   // blank: the display refresh rate
+	const wxString text = m_txtInterpolationFps->GetValue().Trim().Trim(false);
+	if (!text.empty() && (!text.ToLong(&fps) || fps < 0))
+		fps = 0;
+	return static_cast<int>(fps);
 }
 
 void GraphicsDialog::UpdateRenderButtons()
@@ -183,6 +269,7 @@ void GraphicsDialog::UpdateRenderButtons()
 	m_btnHardwareSettings->Show(hardware);
 	m_btnLookingGlass->Show(hardware);
 	m_btnAnaglyph->Show(hardware);
+	m_btnVr->Show(hardware);
 	m_btnRenderThreads->Show(!hardware);
 	Layout();
 }
@@ -194,9 +281,13 @@ Config::Settings::Graphics GraphicsDialog::GetSettings() const
 	cfg.m_GameDetail.m_Sky = m_chkSky->GetValue();
 	cfg.m_GameDetail.m_Reflections = m_chkReflections->GetValue();
 	cfg.m_GameDetail.m_DynamicLighting = m_chkDynamicLighting->GetValue();
+	cfg.m_GameDetail.m_InterpolationFps = InterpolationFps();
 	cfg.m_GameDetail.m_ViewDistanceScale = m_spinViewDistanceScale->GetValue();
 	cfg.m_GameDetail.m_FogScale = static_cast<float>(m_spinFogScale->GetValue());
 	cfg.m_Render = m_choiceRender->GetSelection() == RENDER_HARDWARE ? "HW" : "NG";
+	// A VR headset (OpenXR) only with the hardware renderer
+	if (cfg.m_Render != "HW")
+		cfg.m_Hardware.m_OpenXR.m_Enabled = false;
 
 	return cfg;
 }

@@ -54,6 +54,9 @@
     <ClCompile Include="AnaglyphDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="VrDialog.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="LookingGlassDialog.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -110,6 +113,9 @@
     <ClInclude Include="GraphicsFoldersDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="SaveCancelDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="GraphicsDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -120,6 +126,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="AnaglyphDialog.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="VrDialog.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="LookingGlassDialog.h">

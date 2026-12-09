@@ -163,8 +163,9 @@ int TopProcedure_340B0(int argc, char** argv)
 				seed = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 				LoadLevel_407A0_40AE0();
 				if (*videoMode_12F02E_12F01E == 1 && !*blurBuffer_AE404_AE3F4)
-					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(64000);
+					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(Mc1BlurBufferSize());
 			}
+			Mc1BeginLevelScreen(); // port: the 320x200 mode at another game resolution: the screen at it, the low res UI laid out (MC2 lowResScaledUi)
 			while (!CurrentPlayer()->exitGame_0x04_4)
 			{
 				if (byte_939CC_939CC && byte_939CD_939CD && musicCount_939D6_939D6)
@@ -195,6 +196,7 @@ int TopProcedure_340B0(int argc, char** argv)
 				RestartLevel_408D0_40C10();
 				CurrentPlayer()->levelResult_0x02_2 = 4;
 			}
+			Mc1EndLevelScreen(); // port: back to 320x200 for the menus (MC2 lowResScaledUi)
 			FadeInOut_61CC0_621D0(nullptr, 0x10, false, 10);
 		}
 		ShutdownSound_358A0_35C60();
@@ -289,8 +291,9 @@ int TopProcedure_34470(int argc, char** argv)
 				seed = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 				LoadLevel_407A0_40AE0();
 				if (*videoMode_12F02E_12F01E == 1 && !*blurBuffer_AE404_AE3F4)
-					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(64000);
+					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(Mc1BlurBufferSize());
 			}
+			Mc1BeginLevelScreen(); // port: the 320x200 mode at another game resolution: the screen at it, the low res UI laid out (MC2 lowResScaledUi)
 			while (!CurrentPlayer()->exitGame_0x04_4)
 			{
 				if (byte_939CC_939CC && byte_939CD_939CD && musicCount_939D6_939D6)
@@ -321,6 +324,7 @@ int TopProcedure_34470(int argc, char** argv)
 				RestartLevel_408D0_40C10();
 				CurrentPlayer()->levelResult_0x02_2 = 4;
 			}
+			Mc1EndLevelScreen(); // port: back to 320x200 for the menus (MC2 lowResScaledUi)
 			FadeInOut_61CC0_621D0(nullptr, 0x10, false, 10);
 		}
 		ShutdownSound_358A0_35C60();
@@ -623,7 +627,10 @@ void LoadGameData_34B00_34EC0()
 	if (*videoMode_12F02E_12F01E == 1)
 		LoadFileGroup_40440_40780(screenFilesMcga_997BC_997BC);
 	else
+	{
 		LoadFileGroup_40440_40780(screenFilesHires_99898_99898);
+		LoadMc1FixedMenuGraphics(); // port: the repaired HUD sprites
+	}
 	RelocateTabs_59500_59A10(tabRelocations_99974_99974);
 	InitSearchRings_11540_11540();
 }
@@ -631,6 +638,10 @@ void LoadGameData_34B00_34EC0()
 // 34C80 / 35040: the other resolution (MCGA 320x200 or 640x480): its screen files and sprites, the blur buffer
 void ToggleResolution_34C80_35040()
 {
+	// port: narrower than 640 the high res UI doesn't fit, the low res UI stays (MC2 ChangeGameResolution_46B40 with
+	// lowResScaledUi)
+	if (*videoMode_12F02E_12F01E == 1 && Mc1LowResOnlyResolution())
+		return;
 	FadeInOut_61CC0_621D0(nullptr, 0x10, false, 10);
 	SetScreenModeAndPalette_315C0_31600();
 	Free_426E0_42A20(*blurBuffer_AE404_AE3F4);
@@ -643,6 +654,7 @@ void ToggleResolution_34C80_35040()
 		FreeFileGroup_61610_61B20(screenFilesMcga_997BC_997BC);
 		*videoMode_12F02E_12F01E = 8;
 		LoadFileGroup_40440_40780(screenFilesHires_99898_99898);
+		LoadMc1FixedMenuGraphics(); // port: the repaired HUD sprites
 		blurSize = gameResWidth * gameResHeight;
 	}
 	else
@@ -650,10 +662,11 @@ void ToggleResolution_34C80_35040()
 		FreeFileGroup_61610_61B20(screenFilesHires_99898_99898);
 		*videoMode_12F02E_12F01E = 1;
 		LoadFileGroup_40440_40780(screenFilesMcga_997BC_997BC);
-		blurSize = 320 * 200;
+		blurSize = Mc1BlurBufferSize(); // port: the game resolution with lowResScaledUi
 	}
 	*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(blurSize);
 	RelocateTabs_59500_59A10(tabRelocations_99974_99974);
+	Mc1UpdateLowResScaledUi(); // port: in a level, the 320x200 mode at another game resolution (MC2 lowResScaledUi)
 
 	//!!!!! the original gives the work screen as the palette (the new one is zero: black until the next fade)
 	if (*videoMode_12F02E_12F01E & 1)
@@ -661,7 +674,7 @@ void ToggleResolution_34C80_35040()
 	else
 		SetGameVideoMode640AndPalette(*workScreen_12EFF4_12EFE4);
 
-	if (*videoMode_12F02E_12F01E & 1)
+	if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi)
 		ClearScreen320_411D7_41517(*workScreen_12EFF4_12EFE4, 320, 200, 0);
 	else
 		ClearScreen640_411FD_4153D(*workScreen_12EFF4_12EFE4, *screenWidth_12EFF0_12EFE0, *screenHeight_12EFF8_12EFE8, 0); // port: the screen size, the work screen is the buffer of remc2

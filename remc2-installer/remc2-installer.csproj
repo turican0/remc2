@@ -37,6 +37,9 @@
     <Compile Update="EnhancementsDialog.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="EnhancementsMc1Dialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="RedistDialog.cs">
       <SubType>Form</SubType>
     </Compile>

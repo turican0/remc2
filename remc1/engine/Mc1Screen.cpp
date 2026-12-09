@@ -11,6 +11,7 @@
 #include "Mc1Render.h"
 #include "Mc1Sound.h"
 #include "../../remc2/engine/Basic.h"
+#include "../../remc2/engine/CommandLineParser.h"
 #include "../../remc2/engine/Graphics.h"
 #include "../../remc2/engine/PlayerInput.h"
 #include "../../remc2/engine/read_config.h"
@@ -36,6 +37,7 @@ void InitGraphics_44730_44A70()
 		return;
 	graphicsInitialized_93A84_93A84 = 1;
 	// port: opens the window, the first palette call does it in MC2
+	vrCarpetDayOnly = true; // the VR carpet: MC1 has the day one only
 	VGA_Init(windowResWidth, windowResHeight, gameResWidth, gameResHeight, maintainAspectRatio, displayIndex);
 	// port: the gamepad of remc2 as the mouse and the keys (MC2 sub_main)
 	gamepad_init(gameResWidth, gameResHeight);
@@ -102,12 +104,67 @@ static void ResolutionChanged()
 
 void SetGameVideoMode320x200AndPalette(uint8_t* palette)
 {
+	// with lowResScaledUi (a level at another game resolution) the MC2 mode sets the screen at the game resolution
 	SetVideoMode320x200AndPalette_61B90_620A0((TColor*)palette);
-	if (gameResolutionScreen)
+	if (gameResolutionScreen != lowResScaledUi)
 	{
-		gameResolutionScreen = false;
+		gameResolutionScreen = lowResScaledUi;
 		ResolutionChanged();
 	}
+}
+
+// port: the low res UI at another game resolution (MC2 lowResScaledUi)
+static bool levelScreen = false;
+
+bool Mc1LowResScaledUiResolution()
+{
+	return CommandLineParams.ModeRegressionsTestType() == -1 && !IsDefaultResolution(gameResWidth, gameResHeight)
+		&& gameResWidth < 640;
+}
+
+bool Mc1LowResOnlyResolution()
+{
+	return Mc1LowResScaledUiResolution();
+}
+
+void Mc1UpdateLowResScaledUi()
+{
+	lowResScaledUi = levelScreen && (*videoMode_12F02E_12F01E & 1) && Mc1LowResScaledUiResolution();
+}
+
+void Mc1BeginLevelScreen()
+{
+	levelScreen = true;
+	Mc1UpdateLowResScaledUi();
+	if (!lowResScaledUi)
+		return;
+	// MC2 InGameLoop_47320: the screen at the game resolution, the palette kept (the level fades its own in)
+	SetLowResScaledUiScreen();
+	if (!gameResolutionScreen)
+	{
+		gameResolutionScreen = true;
+		ResolutionChanged();
+	}
+}
+
+void Mc1EndLevelScreen()
+{
+	levelScreen = false;
+	Mc1HwEndLevel(); // the GPU's 3D view of the level gone (HW renderer)
+	if (!lowResScaledUi)
+		return;
+	lowResScaledUi = false;
+	// back to 320x200 for the menus, the screen is faded out
+	static uint8_t blackPalette[0x300] = {};
+	SetGameVideoMode320x200AndPalette(blackPalette);
+}
+
+uint32_t Mc1BlurBufferSize()
+{
+	// the rows of the screen: 320x200, or the game resolution in a level with lowResScaledUi
+	if (Mc1LowResScaledUiResolution())
+		return (std::max)((uint32_t)(gameResWidth * gameResHeight), (uint32_t)(320 * 200));
+	return 320 * 200;
 }
 
 void SetGameVideoMode640AndPalette(uint8_t* palette)
@@ -316,7 +373,15 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 {
 	// the view port in the top right corner: size * 8 x size * 5 (320), size * 16 x size * 12 (640)
 	uint16_t width, height;
-	if (*videoMode_12F02E_12F01E & 1)
+	if (Mc1HwVr())
+	{
+		// port (VR headset): the view of the game ([ ] sizes it), the normal view of the eyes; the map and the spells go
+		// over it
+		(void)size;
+		viewPort.SetRenderViewPortSize_40C50(mc1State_AE400_AE3F0->setting_0x2198_8600);   // sets 30A70's offset too
+		return;
+	}
+	else if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi)
 	{
 		*viewPortOffset_B5CA0_B5C90 = *screenWidth_12EFF0_12EFE0 - size * 8;
 		width = (uint16_t)(size * 8);
@@ -324,21 +389,22 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 	}
 	else
 	{
-		// port: from the right edge of the map (17Eh wide, 2231E) to the right of the screen, from the top down to the
-		// spells table (Mc1SpellTablePosition) less the original gap of 2; the original size * 16 x size * 12 at 180h
-		// (256 x 192 at 640x480, as here). Rounded to 4 pixels as the renderers draw groups of 4: the left edge up (180h
-		// as the original), the width and height down, so the view port stays within the screen and clear of the map and
-		// the table
+		// port: from the top right of the map (Mc1MapSize at 0, 0: map x + width, map y) to the right of the spells table
+		// at its top (Mc1SpellTablePosition: table x + width, table y). Rounded to 4 pixels as the renderers draw groups
+		// of 4: the left edge up, the width and height down, so it stays clear of the map and the table. With
+		// lowResScaledUi the layout is in the low res UI's doubled coordinates: halved to the pixels
 		(void)size;
 		const uint8_t scale = Mc1UiScale();
+		const int32_t uiFactor = (*videoMode_12F02E_12F01E & 1) ? 2 : 1;
 		int16_t tableX, tableY;
 		Mc1SpellTablePosition(&tableX, &tableY, scale);
 		int32_t mapWidth, mapHeight;
 		Mc1MapSize(&mapWidth, &mapHeight, scale);
-		const int32_t left = (std::min)((mapWidth + 3) & ~3, (int32_t)*screenWidth_12EFF0_12EFE0);
+		const int32_t left = (mapWidth / uiFactor + 3) & ~3;
+		const int32_t right = (tableX + Mc1SpellTableWidth(scale)) / uiFactor;
 		*viewPortOffset_B5CA0_B5C90 = left;
-		width = (uint16_t)((std::max)((int32_t)*screenWidth_12EFF0_12EFE0 - left, 0) & ~3);
-		height = (uint16_t)((std::max)(tableY - 2 * scale, 0) & ~3);
+		width = (uint16_t)((std::max)(right - left, 0) & ~3);
+		height = (uint16_t)((std::max)(tableY / uiFactor, 0) & ~3);
 	}
 	viewPort.SetRenderViewPortSize_BCD45(*workScreen_12EFF4_12EFE4 + *viewPortOffset_B5CA0_B5C90, *screenWidth_12EFF0_12EFE0, width, height);
 }

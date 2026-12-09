@@ -2,7 +2,7 @@
 	"settings": [
 		{
 			"name": "Main",
-			"version": "2.0",
+			"version": "3.0",
 			"isActive": true,
 			"launchArguments": "",
 			"description": [
@@ -12,24 +12,24 @@
 			],
 			"paths": [
 				{
-					"name": "MagicCarpet",
+					"game": "MagicCarpet",
 					"path": [
-						{ "key": "gameFolder", "value": "MC1/CARPET.CD" },
-						{ "key": "cdFolder", "value": "MC1/CD_Files" }
+						{ "name": "gameFolder", "value": "MC1/CARPET.CD", "enabled": true },
+						{ "name": "cdFolder", "value": "MC1/CD_Files", "enabled": true }
 					]
 				},
 				{
-					"name": "HiddenWorlds",
+					"game": "HiddenWorlds",
 					"path": [
-						{ "key": "gameFolder", "value": "MC1/CARPET.CD" },
-						{ "key": "cdFolder", "value": "MC1/CD_Files" }
+						{ "name": "gameFolder", "value": "MC1/CARPET.CD", "enabled": true },
+						{ "name": "cdFolder", "value": "MC1/CD_Files", "enabled": true }
 					]
 				},
 				{
-					"name": "MagicCarpet2",
+					"game": "MagicCarpet2",
 					"path": [
-						{ "key": "gameFolder", "value": "MC2/NETHERW" },
-						{ "key": "cdFolder", "value": "MC2/CD_Files" }
+						{ "name": "gameFolder", "value": "MC2/NETHERW", "enabled": true },
+						{ "name": "cdFolder", "value": "MC2/CD_Files", "enabled": true }
 					]
 				}
 			],
@@ -57,25 +57,25 @@
 				],
 				"paths": [
 					{
-						"name": "MagicCarpet2",
+						"game": "MagicCarpet2",
 						"path": [
-							{ "key": "speechFolder", "value": "MC2/CD_Files/SPEECH" },
-							{ "key": "oggFolder", "value": "MC2/music-ogg" },
-							{ "key": "awe32RomFolder", "value": "sound/awe32data" }
+							{ "name": "speechFolder", "value": "MC2/CD_Files/SPEECH", "enabled": true },
+							{ "name": "oggFolder", "value": "MC2/music-ogg", "enabled": true },
+							{ "name": "awe32RomFolder", "value": "sound/awe32data", "enabled": true }
 						]
 					},
 					{
-						"name": "MagicCarpet",
+						"game": "MagicCarpet",
 						"path": [
-							{ "key": "oggFolder", "value": "MC1/music-ogg" },
-							{ "key": "awe32RomFolder", "value": "sound/awe32data" }
+							{ "name": "oggFolder", "value": "MC1/music-ogg", "enabled": true },
+							{ "name": "awe32RomFolder", "value": "sound/awe32data", "enabled": true }
 						]
 					},
 					{
-						"name": "HiddenWorlds",
+						"game": "HiddenWorlds",
 						"path": [
-							{ "key": "oggFolder", "value": "MC1/music-ogg" },
-							{ "key": "awe32RomFolder", "value": "sound/awe32data" }
+							{ "name": "oggFolder", "value": "MC1/music-ogg", "enabled": true },
+							{ "name": "awe32RomFolder", "value": "sound/awe32data", "enabled": true }
 						]
 					}
 				],
@@ -108,16 +108,13 @@
 						"gameResWidth: In Game resolution. If using software render keep this low",
 						"gameUiScale: Scale of the Game Mini/Map and UI '2' recommended for HD, 3 for higher. (Max 8) Will not allow spell menu to be wider than screen width",
 						"mapEntityScale: Makes the map markings bigger on top of their normal or gameUiScale size. 1 = normal, up to 4 = 4x bigger",
-						"useHighResGraphics: If set to true, the highResGraphicsFolder path must be set as well",
-						"useFixedMenuGraphics: If set to true, the fixedMenuGraphicsFolder path must be set as well",
-						"useFixedTmaps: If set to true, the fixedTmapsFolder path must be set as well",
-						"useExtendedFonts: If set to true, the extendedFontsFolder path must be set as well",
 						"sky: Turns the sky on or off. Can be changed in-game",
 						"reflections: Turns the reflections on or off. Can be changed in-game",
 						"dynamicLighting: Turns the dynamic terrain lighting on or off. Can be changed in-game",
 						"viewDistanceScale: Increases the view distance (will effect performance). '1' = Original distance, '2' = 2x, ... (NG renderer: over '6' the map repeats)",
 						"fogScale: Moves the fog (NG renderer). '1.0' = Original, '2.0' = twice as far (up to the view distance), '0.5' = closer",
-						"paths: the folders of each game (name), path: the graphics folders below (key, value)",
+						"interpolationFps: Draws frames between the game ticks so movement is smoother. -1 = off, 0 = the display refresh rate, 30 or more = that many frames per second",
+						"paths: the folders of each game (game), path: the graphics folders below (name, value, enabled: true = the game uses the folder)",
 						"highResGraphicsFolder: Directory with 128x128 textures. Path is relative to .exe",
 						"fixedMenuGraphicsFolder: Directory with fixed menu graphics. Path is relative to .exe",
 						"fixedTmapsFolder: Directory with fixed tmaps. Path is relative to .exe",
@@ -125,12 +122,26 @@
 					],
 					"paths": [
 						{
-							"name": "MagicCarpet2",
+							"game": "MagicCarpet",
 							"path": [
-								{ "key": "highResGraphicsFolder", "value": "MC2/graphics/high-res" },
-								{ "key": "fixedMenuGraphicsFolder", "value": "MC2/graphics/fixed/menu" },
-								{ "key": "fixedTmapsFolder", "value": "MC2/graphics/fixed/tmaps" },
-								{ "key": "extendedFontsFolder", "value": "MC2/graphics/fixed/fonts" }
+								{ "name": "highResGraphicsFolder", "value": "MC1/graphics/high-res", "enabled": false },
+								{ "name": "fixedMenuGraphicsFolder", "value": "MC1/graphics/fixed/menu", "enabled": false }
+							]
+						},
+						{
+							"game": "HiddenWorlds",
+							"path": [
+								{ "name": "highResGraphicsFolder", "value": "MC1/graphics/high-res", "enabled": false },
+								{ "name": "fixedMenuGraphicsFolder", "value": "MC1/graphics/fixed/menu", "enabled": false }
+							]
+						},
+						{
+							"game": "MagicCarpet2",
+							"path": [
+								{ "name": "highResGraphicsFolder", "value": "MC2/graphics/high-res", "enabled": false },
+								{ "name": "fixedMenuGraphicsFolder", "value": "MC2/graphics/fixed/menu", "enabled": false },
+								{ "name": "fixedTmapsFolder", "value": "MC2/graphics/fixed/tmaps", "enabled": true },
+								{ "name": "extendedFontsFolder", "value": "MC2/graphics/fixed/fonts", "enabled": true }
 							]
 						}
 					],
@@ -138,15 +149,12 @@
 					"gameResHeight": 1080,
 					"gameUiScale": 2,
 					"mapEntityScale": 1,
-					"useHighResGraphics": false,
-					"useFixedMenuGraphics": false,
-					"useFixedTmaps": true,
-					"useExtendedFonts": true,
 					"sky": true,
 					"reflections": true,
 					"dynamicLighting": true,
 					"viewDistanceScale": 4,
-					"fogScale": 1.0
+					"fogScale": 1.0,
+					"interpolationFps": -1
 				},
 				"threading": {
 					"description": [
@@ -200,6 +208,28 @@
 						"leftColour": "#FF0000",
 						"rightColour": "#00A8A8",
 						"ghostReduction": 0.1
+					},
+					"openXR": {
+						"description": [
+							"VR headset output through OpenXR (SteamVR, Meta, Monado or a simulator). Hardware renderer only, not with Looking Glass",
+							"enabled: The head looks around (as the original VR head tracker) and the game draws the two eyes for the headset; the window shows them side by side. Without a headset the game plays normally",
+							"eyeWidth, eyeHeight: The resolution of each eye: the menus, the UI and the 3D view are drawn at this size (it replaces the in-game resolution while a headset is found). Keep it the headset eye's shape or the view is stretched. Default 1680x1760, a Meta Quest 3 eye. 1080x1080 for a phone through ALVR / PhoneVR. 0 = the headset eye's shape at the in-game resolution's height",
+							"eyeSeparation: How far apart the two eye cameras are, in map units (256 = one tile). Default 10: the world at a natural size (the original VR mode had 40, which makes it look a miniature). Bigger = stronger 3D but a smaller looking world, 0 = flat",
+							"eyeCentreOffset: Fine-tunes where straight ahead is in each eye (worked out from the headset's field of view), as a fraction of the eye's width; + moves it towards the nose (the eyes converge more), - towards the temples. Default 0, -0.25 to 0.25",
+							"swapEyes: true swaps the left and right eye images, if the 3D looks inside out",
+							"hudDistance: The HUD (spells, map, mana) is a panel that moves with the head; how far in front of it, in metres. Default 2, 0.3 to 20",
+							"hudAngle: How wide the HUD's panel looks, in degrees. Smaller keeps its corners nearer the middle of the view; default 40, 20 to 120",
+							"carpetHeight: The carpet (vr/Carpet.png) under the player, how far below the eyes, in metres (the eyes where they were when the headset started). Default 0.8, for sitting; 0 = no carpet, up to 3"
+						],
+						"enabled": false,
+						"eyeWidth": 1680,
+						"eyeHeight": 1760,
+						"eyeSeparation": 10,
+						"eyeCentreOffset": 0.0,
+						"swapEyes": false,
+						"hudDistance": 2.0,
+						"hudAngle": 40.0,
+						"carpetHeight": 0.8
 					}
 				},
 				"inGameUi": {
@@ -208,7 +238,8 @@
 						"topBar: The mini-map and the health and mana bars. spellIcons: The selected left and right spell icons. spellMenu: The spell selection menu at the bottom of the screen",
 						"alignment: Horizontal position on the screen: 'left', 'center' or 'right'",
 						"marginX: Pixels in from the left edge (left), in from the right edge (right), or moved from the middle (center: + = right, - = left)",
-						"marginY: Pixels down from the top of the screen (topBar, spellIcons) or up from the bottom of the screen (spellMenu)"
+						"marginY: Pixels down from the top of the screen (topBar, spellIcons) or up from the bottom of the screen (spellMenu)",
+						"With openXR (VR) enabled the spellMenu is centred and 200 pixels up from the bottom, nearer the middle of the HUD panel, whatever is set here"
 					],
 					"topBar": {
 						"alignment": "left",

@@ -99,7 +99,7 @@ static int32_t ReadS32(const uint8_t* data)
 
 static void ClearScreen()
 {
-	if (*videoMode_12F02E_12F01E & 1)
+	if ((*videoMode_12F02E_12F01E & 1) && !lowResScaledUi) // port: the screen size with the low res UI at another resolution
 		ClearScreen320_411D7_41517(*workScreen_12EFF4_12EFE4, 320, 0xC8, 0);
 	else
 		ClearScreen640_411FD_4153D(*workScreen_12EFF4_12EFE4, *screenWidth_12EFF0_12EFE0, *screenHeight_12EFF8_12EFE8, 0); // port: as MC2, the screen size
@@ -279,8 +279,8 @@ static void DrawHelp(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	}
 }
 
-// 2231E: the map in the top right corner and the minimap at 17Eh
-static void DrawMap(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& player)
+// The view of the map screen (the screen cleared once for it)
+static void DrawMapWorld(Type_Mc1Player_340B& player)
 {
 	if (screenCleared_90094_90094 != 2)
 	{
@@ -289,10 +289,19 @@ static void DrawMap(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& playe
 	}
 	SetMapViewPort_309D0_30A10(0x10);
 	DrawPlayerWorld(player);
+}
+
+// 2231E: the map in the top right corner and the minimap at 17Eh. worldDrawn: the view drawn already (VR: before the
+// spells, as it covers the whole screen)
+static void DrawMap(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& player, bool worldDrawn = false)
+{
+	if (!worldDrawn)
+		DrawMapWorld(player);
 	const Type_Mc1PlayerRecord& camera = player.records_0x24A_586[player.word_0x0E_14];
 	const int32_t width = *viewportWidth_12F000_12EFF0 - 0xC0;
-	// 320: 48710 has 17Eh where 49300 has 17Ah
-	if (*videoMode_12F02E_12F01E == 1)
+	// 320: 48710 has 17Eh where 49300 has 17Ah. Port: the low res UI at another resolution (lowResScaledUi) is laid out
+	// as the 640 UI, in its doubled coordinates (scale 1)
+	if (*videoMode_12F02E_12F01E == 1 && !lowResScaledUi)
 	{
 		DrawMinimapTerrain_49300_49640(0, 0, camera.x_0x00_0, camera.y_0x02_2, 0x17E, 0x17A, camera.yaw_0x06_6, 0xAA, width, 1);
 		DrawMinimapEntities_48710_48A50(0, 0, camera.x_0x00_0, camera.y_0x02_2, 0x17E, 0x17E, camera.yaw_0x06_6, 0xAA, width, 1);
@@ -320,6 +329,10 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 {
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
 	ClearScreen();
+	// port (VR headset): the view is the whole screen, so it goes first and the spells and the map over it
+	const bool vrWorld = Mc1HwVr();
+	if (vrWorld)
+		DrawMapWorld(player);
 	Type_Mc1Entity* wizard = &Entities()[player.entityIndex_0x0A_10];
 	const uint8_t* playerData = wizard->playerData_0xA0_160;
 	// port: the table placed and scaled as the MC2 spell menu; the original 180h, A2h / C2h at 640x480 and 320x200
@@ -382,7 +395,7 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 		if (index > 0)
 			DrawSpellIcon_23D40_23D40((int16_t)selectedX, (int16_t)selectedY, &Entities()[index], 1, scale);
 	}
-	DrawMap(state, player);
+	DrawMap(state, player, vrWorld);
 }
 
 // 225DA: the credits over the demo, a page 50 frames, 200 frames between the runs

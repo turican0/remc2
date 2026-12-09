@@ -2,7 +2,7 @@
 
 // ── ThreadingDialog ───────────────────────────────────────────────────────────
 ThreadingDialog::ThreadingDialog(wxWindow* parent, const Config::Settings::Threading& cfg)
-	: wxDialog(parent, wxID_ANY, "Threading Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Threading Settings",
 		wxDefaultPosition, wxSize(286, 190),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {

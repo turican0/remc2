@@ -126,6 +126,12 @@ namespace WixSharpSetup
 
 		private void GameDataMc1Dialog_Shown(object sender, EventArgs e)
 		{
+			// an uninstall goes from the progress to the end: no game data to install
+			if (Runtime.Session.IsUninstalling())
+			{
+				Shell.GoNext();
+				return;
+			}
 			this.cboInstallLocation.SelectedIndexChanged += CboInstallLocation_SelectedIndexChanged;
 			this.cboInstallLocation.SelectedIndex = GogEdition;
 			UpdateTree();

@@ -17,6 +17,8 @@ extern DOS_Device* DOS_CON;
 #include "VulkanPolygonRenderer.h"
 #include "LookingGlassRenderer.h"
 #include "AnaglyphRenderer.h"
+#include "OpenXRRenderer.h"
+#include "../engine/Vr.h"
 
 SDL_Window* m_window = nullptr;
 SDL_Renderer* m_renderer = nullptr;
@@ -320,6 +322,17 @@ bool CreateRenderer(int width, int height)
 		if (lookingGlassDisplay)
 			lookingGlassRenderer->SetLookingGlassDevice(lookingGlassDevice);
 		m_vulkanRenderer = lookingGlassRenderer;
+	}
+	else if (openXREnabled)
+	{
+		// A VR headset: its head pose goes to the game's VR code (Vr.cpp), the eyes the game draws go to the headset
+		RegisterVrHeadsetEvents();
+		auto* openXRRenderer = new OpenXRRenderer(shaderFolder, CommandLineParams.DoVulkanValidation());
+		openXRRenderer->SetHudPanel(openXRHudDistance, openXRHudAngle);
+		const std::string vrFolder = GetSubDirectoryPath("vr");
+		openXRRenderer->SetCarpet(openXRCarpetHeight,
+			vrFolder + "/Carpet-Day.png", vrFolder + "/Carpet-Night.png", vrFolder + "/Carpet-Cave.png");
+		m_vulkanRenderer = openXRRenderer;
 	}
 	else
 	{
@@ -1195,6 +1208,45 @@ void ScaleDownMouseCoordsToVga(int16_t& x, int16_t& y)
 	}
 }
 
+// interpolationFps (SmoothMotion in Basic.cpp): the frame of a tick is shown after the frames in between. They draw
+// into the same buffers, so the held one is put aside: the screen, its alpha, the polygons of the HW renderer.
+bool (*VGA_HoldFrame)() = nullptr;
+static struct HeldFrame
+{
+	uint8_t* screen = nullptr;   // the game's buffers, given back as they were
+	uint8_t* alpha = nullptr;
+	std::vector<uint8_t> pixels, alphaPixels;
+	std::vector<std::vector<RenderPolygon>> views;
+} held;
+
+static void HoldFrame(uint8_t* srcBuffer, uint8_t* alphaBuffer)
+{
+	const size_t size = (size_t)m_gamePalletisedSurface->h * m_gamePalletisedSurface->w;
+	held.screen = srcBuffer;
+	held.alpha = alphaBuffer;
+	held.pixels.assign((uint8_t*)m_gamePalletisedSurface->pixels, (uint8_t*)m_gamePalletisedSurface->pixels + size);
+	if (alphaBuffer)
+		held.alphaPixels.assign(alphaBuffer, alphaBuffer + size);
+	if (m_vulkanRenderer)
+		m_vulkanRenderer->SwapViews(held.views);
+}
+
+void VGA_ShowHeldFrame()
+{
+	const size_t size = (size_t)m_gamePalletisedSurface->h * m_gamePalletisedSurface->w;
+	if (held.pixels.size() == size)
+	{
+		memcpy(m_gamePalletisedSurface->pixels, held.pixels.data(), size);
+		if (held.screen)
+			memcpy(held.screen, held.pixels.data(), size);
+		if (held.alpha && held.alphaPixels.size() == size)
+			memcpy(held.alpha, held.alphaPixels.data(), size);
+	}
+	if (m_vulkanRenderer)
+		m_vulkanRenderer->SwapViews(held.views);
+	SubBlit(m_iOrigw, m_iOrigh, held.alpha);
+}
+
 void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer) {
 	if (unitTests)return;
 
@@ -1224,12 +1276,21 @@ void VGA_Blit(uint8_t* srcBuffer, uint8_t* alphaBuffer) {
 	if (SDL_MUSTLOCK(m_gamePalletisedSurface)) {
 		SDL_UnlockSurface(m_gamePalletisedSurface);
 	}
-	SubBlit(m_iOrigw, m_iOrigh, alphaBuffer);
+	if (VGA_HoldFrame != nullptr && VGA_HoldFrame())
+		HoldFrame(srcBuffer, alphaBuffer); // shown later (interpolationFps)
+	else
+		SubBlit(m_iOrigw, m_iOrigh, alphaBuffer);
 	SOUND_UPDATE();
 }
 
+bool vrCarpetDayOnly = false;
+
 void SubVulkanBlit(SDL_Surface* palettisedSurface, const uint8_t* alphaBuffer, SDL_Rect srcRect, SDL_Rect destRect)
 {
+	// The VR carpet matches the level: day, night or cave (MC1: always day)
+	if (auto* openXRRenderer = dynamic_cast<OpenXRRenderer*>(m_vulkanRenderer))
+		openXRRenderer->SetCarpetLevelType(vrCarpetDayOnly ? static_cast<int>(MapType_t::Day)
+			: static_cast<int>(world_D41A0.terrain_2FECE.MapType));
 	if (m_vulkanRenderer->BeginFrame(palettisedSurface, alphaBuffer, srcRect, destRect))
 	{
 		m_vulkanRenderer->EndFrame();
@@ -1425,6 +1486,7 @@ void FreeRenderer()
 {
 	delete m_vulkanRenderer;
 	m_vulkanRenderer = nullptr;
+	UnregisterVrHeadsetEvents();   // no headset any more: the camera looks straight ahead
 }
 
 int16_t VGA_get_shift_status() {

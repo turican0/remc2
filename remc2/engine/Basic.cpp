@@ -21,6 +21,14 @@
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
+#include "Terrain.h"
+#include "TextureMaps.h"
+#include "../../remc1/engine/Mc1Game.h"
+#include "../../remc1/engine/Mc1Entity.h"
+#include "../../remc1/engine/Mc1Frame.h"
+#include "../../remc1/engine/Mc1Screen.h"
+#include <cmath>
+#include <thread>
 
 
 uint8_t TileTextureSize_D41B5 = 32; // weak
@@ -372,6 +380,7 @@ Pathstruct xadatatables = { "",(uint8_t**)&langBuffer_D41BC,&LANG_BEGIN_BUFFER,0
 
 std::vector<Type_Message*>* m_Messages = nullptr;
 std::array<uint16_t, 0x211> m_spriteFrameCount{}; // MC2 504 tmaps, MC1 211h;   // 0 = not uploaded yet
+uint32_t terrainAtlasTileSize = 0;
 
 bool IsDefaultResolution320(int width, int height)
 {
@@ -403,10 +412,6 @@ bool anaglyphMode = false;
 
 bool UseLowResScaledUi()
 {
-	// Not in the regression tests: they compare with the original, whose levels run at 320x200
-	// (the mouse's pitch / roll and its scaling follow the screen in this mode)
-	if (CommandLineParams.ModeRegressionsTestType() != -1)
-		return false;
 	return !IsDefaultResolution(gameResWidth, gameResHeight) && gameResWidth < 640;
 }
 
@@ -1706,8 +1711,613 @@ void VGA_DrawPlayerCoordData(int x, int y)
 	}
 }
 
+// gameDetail.interpolationFps (config): in the game (MC2, MC1 and Hidden Worlds) the wait for the next tick is filled with frames in
+// between. The logic runs at maxGameFps as before. The frame the tick drew is held back (VGA_Blit asks
+// HoldFrame), the wait shows the world between the previous tick and this one (interpolation): the entities,
+// the camera, the terrain and the palette, and it ends with the held frame of the tick. The picture is
+// a tick behind the logic, as in every interpolation. After every frame the state is put back, so the game
+// logic never sees it.
+namespace SmoothMotion
+{
+	enum class Game { None, MC2, MC1 };
+
+	struct Pose
+	{
+		int x = 0, y = 0, z = 0;
+		int yaw = 0, pitch = 0, roll = 0;
+		uint8_t entityClass = 0, model = 0;
+		bool onMap = false;
+	};
+
+	struct Snapshot
+	{
+		bool valid = false;
+		Game game = Game::None;
+		int level = -1;
+		int cameraIndex = -1;
+		std::chrono::system_clock::time_point time;
+		Pose camera;
+		std::vector<Pose> entities;
+		std::vector<uint8_t> heights, shading; // the terrain
+		uint8_t palette[768] = {};             // as installed (6-bit VGA values)
+	};
+
+	const int kSnapDistance = 8 << 8; // a longer step than 8 tiles is a jump (portal, teleport), not motion
+	const int kAngleMask = 0x7FF;     // angles have 11 bits
+
+	Snapshot s_snapshots[2];          // the current tick and the previous one
+	int s_current = 0;
+	bool s_inFrame = false;           // drawing a frame in between: its blit shows it, its LockFps returns at once
+	bool s_held = false;              // VGA_Blit held back the frame of the tick
+	double s_frameCostMS = 0;         // the average time of one frame, till its blit returns (with the wait for the vsync)
+	bool s_scheduled = false;         // s_tickDeadline holds the end of the last tick
+	std::chrono::system_clock::time_point s_tickDeadline;
+	std::chrono::system_clock::time_point s_lastFrame; // when the last frame started
+
+	// the log line every 5 s: ticks and frames per second, the time of drawing
+	struct Stats
+	{
+		std::chrono::system_clock::time_point start = std::chrono::system_clock::now();
+		int ticks = 0, frames = 0;
+		int blocked = 0, noMotion = 0, late = 0; // the ticks without frames in between (why: blockedWhy), with no previous tick, late
+		const char* blockedWhy = "";
+		double tickRenderMS = 0, frameMS = 0;
+		int drawn = 0;                           // the frames drawn by SmoothMotion (frameMS is their time)
+	} s_stats;
+
+	int16_t Delta(int current, int previous) { return (int16_t)(current - previous); }
+	int16_t AngleDelta(int current, int previous) { return (int16_t)(((current - previous + 0x400) & kAngleMask) - 0x400); }
+	int Between(int previous, int delta, float alpha) { return previous + (int)std::lround(delta * alpha); }
+
+	// the pose at alpha of the way from previous to current; false for a jump (it stays as it is now)
+	bool BetweenPoses(const Pose& previous, const Pose& current, float alpha, Pose& out, bool angles)
+	{
+		const int16_t dx = Delta(current.x, previous.x);
+		const int16_t dy = Delta(current.y, previous.y);
+		if (std::abs(dx) > kSnapDistance || std::abs(dy) > kSnapDistance)
+			return false;
+		out = current;
+		out.x = Between(previous.x, dx, alpha);
+		out.y = Between(previous.y, dy, alpha);
+		out.z = Between(previous.z, Delta(current.z, previous.z), alpha);
+		if (angles)
+		{
+			out.yaw = Between(previous.yaw, AngleDelta(current.yaw, previous.yaw), alpha);
+			if (current.yaw >= 0 && current.yaw <= kAngleMask)
+				out.yaw &= kAngleMask;
+			out.pitch = Between(previous.pitch, Delta(current.pitch, previous.pitch), alpha);
+			out.roll = Between(previous.roll, Delta(current.roll, previous.roll), alpha);
+		}
+		return true;
+	}
+
+	bool Moved(const Pose& previous, const Pose& current)
+	{
+		return previous.x != current.x || previous.y != current.y || previous.z != current.z
+			|| previous.yaw != current.yaw || previous.pitch != current.pitch || previous.roll != current.roll;
+	}
+
+	// the same entity in both ticks (a slot freed and taken again by another one is not)
+	bool SameEntity(const Pose& previous, const Pose& current)
+	{
+		return previous.onMap && current.onMap && previous.entityClass == current.entityClass && previous.model == current.model;
+	}
+
+	// ---------------------------------------------------------------------------------------------- MC2
+	namespace Mc2
+	{
+		type_struct_0x1d1_2BDE_11695* Camera(int index)
+		{
+			return &world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[index];
+		}
+
+		// why no frames in between now, nullptr: they can be drawn
+		const char* Blocked()
+		{
+			const int menuState = world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].MenuState_0x3DF_2BE4_12221;
+			if (!(menuState == 0 || menuState == 3 || menuState == 5 || menuState == 9 || menuState == 0xA || menuState == 0xD))
+				return "not the world view";
+			if (gameState_D41A4.OptionsSettingFlag_24 & GAME_PAUSED)
+				return "paused";
+			if (CommandLineParams.DoTestRenderers())
+				return "renderer tests";
+			return nullptr;
+		}
+
+		void Capture(Snapshot& snapshot)
+		{
+			snapshot.level = gameState_D41A4.levelnumber_43w;
+			snapshot.cameraIndex = world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].ActPlayerIndex_0x00e_2BDE_11244 + 1;
+			if (snapshot.cameraIndex < 0 || snapshot.cameraIndex >= 33)
+				snapshot.cameraIndex = -1;
+			else
+			{
+				const type_struct_0x1d1_2BDE_11695& camera = *Camera(snapshot.cameraIndex);
+				snapshot.camera.x = camera.axis_2BDE_11695.x;
+				snapshot.camera.y = camera.axis_2BDE_11695.y;
+				snapshot.camera.z = camera.axis_2BDE_11695.z;
+				snapshot.camera.yaw = camera.rotation__2BDE_11701.yaw;
+				snapshot.camera.pitch = camera.rotation__2BDE_11701.pitch;
+				snapshot.camera.roll = camera.rotation__2BDE_11701.roll;
+			}
+			snapshot.entities.resize(1000);
+			for (int i = 0; i < 1000; i++)
+			{
+				const type_entity_0x6E8E& entity = world_D41A0.entities_0x6E8E[i];
+				Pose& pose = snapshot.entities[i];
+				pose.x = entity.position_0x4C_76.x;
+				pose.y = entity.position_0x4C_76.y;
+				pose.z = entity.position_0x4C_76.z;
+				pose.yaw = entity.yaw_0x1C_28;
+				pose.pitch = entity.pitch_0x1E_30;
+				pose.roll = entity.roll_0x20_32;
+				pose.entityClass = entity.class_0x3F_63;
+				pose.model = entity.model_0x40_64;
+				pose.onMap = (entity.flags_0xc_12_15.byte[0] & 4) != 0;
+			}
+		}
+
+		void Move(const Snapshot& previous, const Snapshot& current, float alpha)
+		{
+			Pose pose;
+			for (int i = 1; i < 1000; i++)
+			{
+				if (!SameEntity(previous.entities[i], current.entities[i]) || !Moved(previous.entities[i], current.entities[i])
+					|| !BetweenPoses(previous.entities[i], current.entities[i], alpha, pose, true))
+					continue; // a new or a released entity, at rest, a jump: as it is now
+				type_entity_0x6E8E* entity = &world_D41A0.entities_0x6E8E[i];
+				axis_3d position = { (uint16_t)pose.x, (uint16_t)pose.y, (int16_t)pose.z };
+				entity->yaw_0x1C_28 = (int16_t)pose.yaw;
+				entity->pitch_0x1E_30 = (int16_t)pose.pitch;
+				entity->roll_0x20_32 = (int16_t)pose.roll;
+				CopyEntityPosition_57CF0(entity, &position); // to the list of its new tile, when it changes the tile
+			}
+			if (current.cameraIndex >= 0 && previous.cameraIndex == current.cameraIndex
+				&& BetweenPoses(previous.camera, current.camera, alpha, pose, true))
+			{
+				type_struct_0x1d1_2BDE_11695* camera = Camera(current.cameraIndex);
+				camera->axis_2BDE_11695 = { (uint16_t)pose.x, (uint16_t)pose.y, (int16_t)pose.z };
+				camera->rotation__2BDE_11701.yaw = (int16_t)pose.yaw;
+				camera->rotation__2BDE_11701.pitch = (int16_t)pose.pitch;
+				camera->rotation__2BDE_11701.roll = (int16_t)pose.roll;
+			}
+		}
+
+		// as the end of DrawAndEventsInGame_47560: the frame (with the blit), the help, the debug text, the blit
+		// with the blending (paletteMod 3+); the LockFps of the blit returns at once
+		void Draw()
+		{
+			DrawGameFrame_2BE30();
+			if (gameState_D41A4.showHelp_10)
+				DrawHelpPopUps_871F0();
+			DrawGameDebugText_6FEC0();
+			if (gameState_D41A4.paletteMod_51 >= 3u)
+				BlendAndBlit_40F80();
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------- MC1 and Hidden Worlds
+	namespace Mc1
+	{
+		Type_Mc1Player_340B& Player()
+		{
+			return mc1State_AE400_AE3F0->players_0x340B_13323[mc1State_AE400_AE3F0->currentPlayer_0x08_8];
+		}
+
+		Type_Mc1PlayerRecord* Camera(int index)
+		{
+			return &Player().records_0x24A_586[index];
+		}
+
+		const char* Blocked()
+		{
+			const Type_Mc1Player_340B& player = Player();
+			if (player.mode_0x44A_1098 != 0 && player.mode_0x44A_1098 != 3)
+				return "not the world view"; // the help, the spells, the map
+			if (player.pause_0x05_5 || (mc1Settings_AE408_AE3F8->flags_0x00_0 & 0x10000))
+				return "paused";
+			if (CommandLineParams.DoTestRenderers())
+				return "renderer tests";
+			return nullptr;
+		}
+
+		void Capture(Snapshot& snapshot)
+		{
+			snapshot.level = mc1Settings_AE408_AE3F8->levelIndex_0x11_17 | (mc1Variant << 16);
+			snapshot.cameraIndex = Player().word_0x0E_14;
+			if (snapshot.cameraIndex < 0 || snapshot.cameraIndex >= 0x20)
+				snapshot.cameraIndex = -1;
+			else
+			{
+				const Type_Mc1PlayerRecord& camera = *Camera(snapshot.cameraIndex);
+				snapshot.camera.x = (uint16_t)camera.x_0x00_0;
+				snapshot.camera.y = (uint16_t)camera.y_0x02_2;
+				snapshot.camera.z = camera.z_0x04_4;
+				snapshot.camera.yaw = camera.yaw_0x06_6;
+				snapshot.camera.pitch = camera.pitch_0x08_8;
+				snapshot.camera.roll = camera.roll_0x0A_10;
+			}
+			snapshot.entities.resize(mc1EntityCount);
+			for (int i = 0; i < mc1EntityCount; i++)
+			{
+				const Type_Mc1Entity& entity = mc1Entities[i];
+				Pose& pose = snapshot.entities[i];
+				pose.x = (uint16_t)entity.position_0x48_72.x;
+				pose.y = (uint16_t)entity.position_0x48_72.y;
+				pose.z = entity.position_0x48_72.z;
+				pose.entityClass = entity.class_0x40_64;
+				pose.model = entity.model_0x41_65;
+				pose.onMap = (entity.flags_0x10_16 & 4) != 0;
+			}
+		}
+
+		void Move(const Snapshot& previous, const Snapshot& current, float alpha)
+		{
+			Pose pose;
+			const int count = (int)(std::min)(previous.entities.size(), current.entities.size());
+			for (int i = 1; i < count; i++)
+			{
+				if (!SameEntity(previous.entities[i], current.entities[i]) || !Moved(previous.entities[i], current.entities[i])
+					|| !BetweenPoses(previous.entities[i], current.entities[i], alpha, pose, false))
+					continue; // a new or a released entity, at rest, a jump: as it is now (MC1 angles unknown)
+				Type_Mc1Position position = { (int16_t)pose.x, (int16_t)pose.y, (int16_t)pose.z };
+				CopyEntityPosition_41C70_41FB0(&mc1Entities[i], &position); // to its new map cell, when it changes the cell
+			}
+			if (current.cameraIndex >= 0 && previous.cameraIndex == current.cameraIndex
+				&& BetweenPoses(previous.camera, current.camera, alpha, pose, true))
+			{
+				Type_Mc1PlayerRecord* camera = Camera(current.cameraIndex);
+				camera->x_0x00_0 = (int16_t)pose.x;
+				camera->y_0x02_2 = (int16_t)pose.y;
+				camera->z_0x04_4 = (int16_t)pose.z;
+				camera->yaw_0x06_6 = (int16_t)pose.yaw;
+				camera->pitch_0x08_8 = (int16_t)pose.pitch;
+				camera->roll_0x0A_10 = (int16_t)pose.roll;
+			}
+		}
+
+		void Draw()
+		{
+			DrawFrame_20FB0_20FB0();
+			BlendAndBlit_30B30_30B70(); // its LockFps returns at once
+		}
+	}
+
+	// ---------------------------------------------------------------------------------------------- the common part
+
+	// the frame of a tick of the game: MC1 / HW while Mc1Main runs (its state exists), MC2 in its game loop
+	Game CurrentGame(uint8_t maxFps)
+	{
+		if (maxFps != maxGameFps)
+			return Game::None; // the menus, the movies
+		if (mc1State_AE400_AE3F0 && mc1Settings_AE408_AE3F8 && mc1Entities)
+			return Game::MC1;
+		if (g_inGameLoop)
+			return Game::MC2;
+		return Game::None;
+	}
+
+	// the terrain both games share: the heights and the light of the cells between the two ticks (the spells
+	// raise and lower it); the rest of the map (the textures, the angles) as it is now
+	void MoveTerrain(const Snapshot& previous, const Snapshot& current, float alpha)
+	{
+		if (previous.heights.size() != 65536 || current.heights.size() != 65536)
+			return;
+		for (int i = 0; i < 65536; i++)
+		{
+			if (previous.heights[i] != current.heights[i])
+				mapHeightmap_11B4E0[i] = (uint8_t)Between(previous.heights[i], current.heights[i] - previous.heights[i], alpha);
+			if (previous.shading[i] != current.shading[i])
+				mapShading_12B4E0[i] = (uint8_t)Between(previous.shading[i], current.shading[i] - previous.shading[i], alpha);
+		}
+	}
+
+	bool PaletteChanged(const Snapshot& previous, const Snapshot& current)
+	{
+		return memcmp(previous.palette, current.palette, sizeof(current.palette)) != 0;
+	}
+
+	// the palette between the two ticks (the fades, the flashes); VgaPaletteInstall_41A90 sets it for every renderer
+	void InstallPalette(const Snapshot& previous, const Snapshot& current, float alpha)
+	{
+		uint8_t palette[768];
+		for (int i = 0; i < 768; i++)
+			palette[i] = (uint8_t)Between(previous.palette[i], current.palette[i] - previous.palette[i], alpha);
+		VgaPaletteInstall_41A90((TColor*)palette);
+	}
+
+	// everything the drawing may change, put back after a frame
+	struct Backup
+	{
+		type_D41A0_BYTESTR_0 world;
+		type_x_D41A0_BYTEARRAY_4_struct gameState; // the help and the debug text change it (lastTurnTime_196)
+		int16_t mapEntities[65536];
+		uint8_t heights[65536], shading[65536];
+		int32_t tmapUse[504];
+		std::vector<Type_Message*> messages;
+		std::vector<int16_t> durations;
+		char redrawFrame, oldViewPortSize;
+		int dwordD41C8;
+		type_str_unk_1804B0ar helpPopup; // the help on: DrawGameFrame_2BE30 resets its items, the renderers mark them
+		std::vector<uint8_t> mc1StateBytes, mc1SettingsBytes, mc1EntityBytes;
+
+		void Save(Game game)
+		{
+			world = world_D41A0;
+			gameState = gameState_D41A4;
+			memcpy(mapEntities, mapEntityIndex_15B4E0, sizeof(mapEntities));
+			memcpy(heights, mapHeightmap_11B4E0, sizeof(heights));
+			memcpy(shading, mapShading_12B4E0, sizeof(shading));
+			memcpy(tmapUse, tmapGroupLastUse_F5730, sizeof(tmapUse));
+			messages.clear();
+			durations.clear();
+			if (m_Messages != nullptr)
+			{
+				messages = *m_Messages;
+				for (Type_Message* message : messages)
+					durations.push_back(message->Duration);
+			}
+			redrawFrame = redrawFrame_D41C4;
+			oldViewPortSize = oldViewPortSize_D41C6;
+			dwordD41C8 = x_DWORD_D41C8;
+			helpPopup = helpPopup_1804B0;
+			if (game == Game::MC1)
+			{
+				Copy(mc1StateBytes, mc1State_AE400_AE3F0, sizeof(Type_Mc1State_AE400_AE3F0));
+				Copy(mc1SettingsBytes, mc1Settings_AE408_AE3F8, sizeof(Type_Mc1Settings_AE408_AE3F8));
+				Copy(mc1EntityBytes, mc1Entities, (size_t)mc1EntityCount * sizeof(Type_Mc1Entity));
+			}
+		}
+
+		void Restore(Game game)
+		{
+			world_D41A0 = world;
+			gameState_D41A4 = gameState;
+			memcpy(mapEntityIndex_15B4E0, mapEntities, sizeof(mapEntities));
+			memcpy(mapHeightmap_11B4E0, heights, sizeof(heights));
+			memcpy(mapShading_12B4E0, shading, sizeof(shading));
+			memcpy(tmapGroupLastUse_F5730, tmapUse, sizeof(tmapUse));
+			if (m_Messages != nullptr)
+			{
+				*m_Messages = messages;
+				for (size_t i = 0; i < messages.size(); i++)
+					messages[i]->Duration = durations[i];
+			}
+			redrawFrame_D41C4 = redrawFrame;
+			oldViewPortSize_D41C6 = oldViewPortSize;
+			x_DWORD_D41C8 = dwordD41C8;
+			helpPopup_1804B0 = helpPopup;
+			if (game == Game::MC1)
+			{
+				memcpy(mc1State_AE400_AE3F0, mc1StateBytes.data(), mc1StateBytes.size());
+				memcpy(mc1Settings_AE408_AE3F8, mc1SettingsBytes.data(), mc1SettingsBytes.size());
+				memcpy(mc1Entities, mc1EntityBytes.data(), mc1EntityBytes.size());
+			}
+		}
+
+		static void Copy(std::vector<uint8_t>& to, const void* from, size_t size)
+		{
+			to.resize(size);
+			memcpy(to.data(), from, size);
+		}
+	};
+	Backup* s_backup = nullptr;
+
+	int DisplayRefreshRate();
+
+	// interpolationFps: its number, 0 the refresh rate of the display (-1 = off: FillTick stops before this)
+	int SmoothFps()
+	{
+		return interpolationFps == 0 ? DisplayRefreshRate() : interpolationFps;
+	}
+
+	const char* Blocked(Game game, uint8_t maxFps)
+	{
+		if (SmoothFps() <= maxFps)
+			return "interpolationFps not above maxGameFps";
+		return game == Game::MC2 ? Mc2::Blocked() : Mc1::Blocked();
+	}
+
+	void Capture(Game game, Snapshot& snapshot)
+	{
+		snapshot.valid = true;
+		snapshot.game = game;
+		snapshot.time = m_frameStart;
+		snapshot.heights.assign(mapHeightmap_11B4E0, mapHeightmap_11B4E0 + 65536);
+		snapshot.shading.assign(mapShading_12B4E0, mapShading_12B4E0 + 65536);
+		memcpy(snapshot.palette, VGA_Get_Palette(), sizeof(snapshot.palette));
+		if (game == Game::MC2)
+			Mc2::Capture(snapshot);
+		else
+			Mc1::Capture(snapshot);
+	}
+
+	// a frame at alpha of the way from the previous tick to the current one
+	void DrawFrame(Game game, const Snapshot& previous, const Snapshot& current, float alpha)
+	{
+		if (s_backup == nullptr)
+			s_backup = new Backup();
+		s_backup->Save(game);
+		const bool palette = PaletteChanged(previous, current);
+		if (palette)
+			InstallPalette(previous, current, alpha);
+		s_inFrame = true;
+		MoveTerrain(previous, current, alpha);
+		if (game == Game::MC2)
+		{
+			Mc2::Move(previous, current, alpha);
+			Mc2::Draw();
+		}
+		else
+		{
+			Mc1::Move(previous, current, alpha);
+			Mc1::Draw();
+		}
+		s_inFrame = false;
+		s_backup->Restore(game);
+		if (palette)
+			VgaPaletteInstall_41A90((TColor*)current.palette);
+	}
+
+	// asked by VGA_Blit: hold back the frame of this tick? Yes when FillTick will draw the frames in between,
+	// it shows the held frame at the end of the tick (else at once)
+	bool HoldFrame()
+	{
+		if (s_inFrame || maxGameFps <= 0)
+			return false;
+		const Game game = CurrentGame(maxGameFps);
+		if (game == Game::None || Blocked(game, maxGameFps) != nullptr)
+			return false;
+		const Snapshot& previous = s_snapshots[s_current]; // the last tick: FillTick has not taken this one yet
+		if (!previous.valid || previous.game != game)
+			return false;
+		s_held = true;
+		return true;
+	}
+
+	void ShowHeldFrame()
+	{
+		if (!s_held)
+			return;
+		s_held = false;
+		VGA_ShowHeldFrame();
+	}
+
+	void WaitUntil(std::chrono::system_clock::time_point time)
+	{
+		for (;;)
+		{
+			const double left = std::chrono::duration<double, std::milli>(time - std::chrono::system_clock::now()).count();
+			if (left <= 0)
+				return;
+			if (left > 2)
+				mydelay((int)left - 1);
+			else
+				std::this_thread::yield();
+		}
+	}
+
+	// no more frames than the display shows (the blit waits for its vsync), so the count per tick stays steady
+	int DisplayRefreshRate()
+	{
+		static int refreshRate = 0;
+		if (refreshRate == 0)
+		{
+			SDL_DisplayMode mode;
+			refreshRate = (SDL_GetDesktopDisplayMode(0, &mode) == 0 && mode.refresh_rate > 0) ? mode.refresh_rate : 60;
+			Logger->info("SmoothMotion: the display refreshes {} times a second", refreshRate);
+		}
+		return refreshRate;
+	}
+
+	double Milliseconds(std::chrono::system_clock::duration duration)
+	{
+		return std::chrono::duration<double, std::milli>(duration).count();
+	}
+
+	void CountTick(double renderTimeMS)
+	{
+		s_stats.ticks++;
+		s_stats.frames++;
+		s_stats.tickRenderMS += renderTimeMS;
+		const double seconds = std::chrono::duration<double>(std::chrono::system_clock::now() - s_stats.start).count();
+		if (seconds < 5)
+			return;
+		Logger->debug("SmoothMotion: {:.1f} ticks/s, {:.1f} frames/s, tick (logic + drawing) {:.2f} ms,"
+			" frame in between {:.2f} ms (with the vsync), ticks late: {}, without frames in between: {} ({}), {} no previous tick",
+			s_stats.ticks / seconds, s_stats.frames / seconds, s_stats.tickRenderMS / s_stats.ticks,
+			s_stats.drawn > 0 ? s_stats.frameMS / s_stats.drawn : 0.0, s_stats.late, s_stats.blocked, s_stats.blockedWhy,
+			s_stats.noMotion);
+		s_stats = Stats();
+	}
+
+	void TimeFrame(std::chrono::system_clock::time_point begin)
+	{
+		const double cost = std::chrono::duration<double, std::milli>(std::chrono::system_clock::now() - begin).count();
+		s_frameCostMS = s_frameCostMS == 0 ? cost : s_frameCostMS * 0.9 + cost * 0.1;
+		s_stats.frameMS += cost;
+		s_stats.drawn++;
+	}
+
+	// instead of the wait of LockFps; returns false when it did not wait (the caller waits)
+	bool FillTick(uint8_t maxFps)
+	{
+		if (s_inFrame)
+			return true; // the blit of a frame in between: no waiting there
+		if (interpolationFps < 0)
+			return false;
+		VGA_HoldFrame = HoldFrame;
+		const Game game = CurrentGame(maxFps);
+		if (game == Game::None)
+		{
+			ShowHeldFrame();
+			return false;
+		}
+		CountTick(std::chrono::duration<double, std::milli>(std::chrono::system_clock::now() - m_frameStart).count());
+
+		const Snapshot& previous = s_snapshots[s_current];
+		s_current = 1 - s_current;
+		Snapshot& current = s_snapshots[s_current];
+		if (const char* blocked = Blocked(game, maxFps))
+		{
+			current.valid = false; // the next tick starts the motion again
+			s_scheduled = false;
+			s_stats.blocked++;
+			s_stats.blockedWhy = blocked;
+			ShowHeldFrame();
+			return false;
+		}
+		Capture(game, current);
+		const double tickMS = 1000.0 / maxFps;
+		if (!s_held || !previous.valid || previous.game != current.game || previous.level != current.level
+			|| std::chrono::duration<double, std::milli>(current.time - previous.time).count() > 2.5 * tickMS)
+		{
+			s_scheduled = false;
+			s_stats.noMotion++;
+			ShowHeldFrame();
+			return false;
+		}
+		// the ticks on a fixed schedule: a tick that starts late (the vsync of the frames) ends on time, so the
+		// game keeps its speed; out of the schedule by more than a tick, it starts again
+		const auto tick = std::chrono::microseconds((int64_t)(tickMS * 1000));
+		auto tickStart = m_frameStart;
+		if (s_scheduled && tickStart - s_tickDeadline < tick && s_tickDeadline - tickStart < tick)
+			tickStart = s_tickDeadline;
+		const auto tickEnd = tickStart + tick;
+		s_tickDeadline = tickEnd;
+		s_scheduled = true;
+
+		// the frames in between as often as the display takes them (the blit waits for its vsync) and interpolationFps
+		// allows, not a fixed count: each shows the world at the time it gets on the screen (alpha by the time from
+		// the start of the tick, the picture is a tick behind), so an uneven count per tick (2 and 3 at 60 Hz and
+		// 24 ticks) still moves evenly. The frame at the end of the tick is the one the game drew, held back.
+		const double intervalMS = 1000.0 / (std::min)(SmoothFps(), DisplayRefreshRate());
+		const auto minInterval = std::chrono::microseconds((int64_t)(intervalMS * 900)); // a bit less: the vsync paces them
+		for (;;)
+		{
+			WaitUntil(s_lastFrame + minInterval);
+			const auto begin = std::chrono::system_clock::now();
+			const double shownMS = Milliseconds(begin - tickStart) + s_frameCostMS;
+			if (shownMS > tickMS - intervalMS / 2)
+				break; // the frame at the end of the tick comes next
+			s_lastFrame = begin;
+			DrawFrame(game, previous, current, (float)(std::max)(0.0, shownMS / tickMS));
+			TimeFrame(begin);
+			s_stats.frames++;
+		}
+		WaitUntil(tickEnd - std::chrono::microseconds((int64_t)(intervalMS * 500)));
+		s_lastFrame = std::chrono::system_clock::now();
+		ShowHeldFrame();
+		if (std::chrono::system_clock::now() > tickEnd + tick / 4)
+			s_stats.late++;
+		return true;
+	}
+}
+
 void LockFps(uint8_t maxFps)
 {
+	if (SmoothMotion::FillTick(maxFps))
+		return;
 	if (maxFps <= 0)
 		return;
 

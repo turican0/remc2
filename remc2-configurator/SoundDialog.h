@@ -1,8 +1,9 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include "../remc2/portability/Config.h"
 
-class SoundDialog : public wxDialog {
+class SoundDialog : public SaveCancelDialog {
 public:
 	SoundDialog(wxWindow* parent, const Config::Settings::Sound& s);
 	Config::Settings::Sound GetSettings() const;
