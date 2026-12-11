@@ -3797,7 +3797,7 @@ void InitSample_A38E0(HSAMPLE S)//2848e0
 
 void InitHqsound(HSAMPLE S) {
 	//test mark
-	bool same_mark = true;
+	bool same_mark = S->start_44mhz != nullptr && S->len44mark == S->len_4_5[0];
 	int comparesize = sample_mark;
 	if (comparesize > S->len_4_5[0])comparesize = S->len_4_5[0];
 	for (int i = 0; i < comparesize; i++)
@@ -3818,7 +3818,11 @@ void InitHqsound(HSAMPLE S) {
 		}
 
 		if (S->start_44mhz != nullptr)
+		{
+			SOUND_end_sample(S); // port: the mixer thread still reads the old buffer
 			free(S->start_44mhz);
+		}
+		S->len44mark = S->len_4_5[0];
 		if (fixspeedsound)
 			S->start_44mhz = malloc(S->len_4_5[0] * 2 * 2 * 2 * 2);
 		else

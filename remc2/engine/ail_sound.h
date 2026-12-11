@@ -123,6 +123,7 @@ int32_t sam_var[1000];
 
    void* start_44mhz;//8
    uint8_t mark44mark[sample_mark];
+   uint32_t len44mark; // port: the length start_44mhz was made for
    //Mix_Chunk chunk;
    int32_t vol_scale_18_0_0;
 }
