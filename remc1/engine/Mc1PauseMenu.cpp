@@ -905,7 +905,7 @@ void Mc1PauseMenuFrame()
 void Mc1DrawRewindProgress()
 {
 	char text[0x40];
-	snprintf(text, sizeof(text), "%s %d%%", MenuText("load"), Mc1RewindProgress());
+	snprintf(text, sizeof(text), "%s %d%%", MenuText("load"), Mc1RewindReplaying() ? Mc1RewindProgress() : Mc1PlayProgress());
 	SetFont_5A3C0_5A8D0(1);
 	UpdateScale();
 	DrawMenuText(text, MenuWidth() / 2 - TextWidth(text) / 2, MenuHeight() / 2, Color(0xFFF));

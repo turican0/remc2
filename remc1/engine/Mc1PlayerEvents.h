@@ -14,6 +14,8 @@ extern uint16_t networkMaster_9398A_9398A; // the computer which sends the comma
 extern uint8_t networkActive_939B0_939B0[8];
 
 void PlayerEvents_3C9D0_3CD10();
+bool Mc1PlayReplaying(); // port: REMC1_PLAY not yet at its end
+int32_t Mc1PlayProgress();
 void SetPlayerMode_3DC90_3DFD0(Type_Mc1Player_340B* player, uint8_t mode);
 // port: the scene of remc2 for the gamepad (E_SCENE_CHANGE), sent when it changes; and the scene of a player's mode
 void Mc1SetScene(Scene scene);
