@@ -353,6 +353,8 @@ void Mc1ShowMessage(const char* text)
 	ShowMessage(buffer, 100, 0);
 }
 
+extern bool mc1PauseAfterPlay;
+
 void FunctionKeys_16B00_16B00()
 {
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
@@ -361,6 +363,11 @@ void FunctionKeys_16B00_16B00()
 	uint8_t& key = *lastKey_12EF70_12EF60;
 	if (CurrentInput().command_0x00_0)
 		return;
+	if (mc1PauseAfterPlay && !(settings->flags_0x00_0 & 0x10))
+	{
+		mc1PauseAfterPlay = false;
+		key = 0x19;
+	}
 	if (KeyDown(0x38))
 	{
 		// Alt

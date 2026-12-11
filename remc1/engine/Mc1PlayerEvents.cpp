@@ -153,6 +153,8 @@ static void DestroyWizardsByModel(const Type_Mc1Entity* wizard, uint8_t model, u
 			entity->life_0x0C_12 = -1;
 }
 
+bool mc1PauseAfterPlay = false; // port: REMC1_PLAY ended, the pause (as P) at the next keys
+
 // port: the input of player 0 played back from a recording of DOSBox (dosbox-x-remc2 branch mc1, REMC1_RECORD at
 // 3C9D0), the file of the regression test or in the env REMC1_PLAY; at its end the input is left to the player.
 // Returns whether the frame was played.
@@ -178,7 +180,10 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 		fclose(file);
 		file = nullptr;
 		if (Mc1RegressionInput().empty())
+		{
 			sdlInputLocked = false; // REMC1_PLAY: the player goes on
+			mc1PauseAfterPlay = true;
+		}
 		return false;
 	}
 	*input = recorded;
