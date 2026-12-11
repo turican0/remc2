@@ -20,9 +20,9 @@ KEEP_DUMPS = None
 # AE408 / AE3F8 583A0 in both games; render: the 3D view (2A700 / 2A740), 'ret' written there by --no_render
 GAMES = {
     'mc1': { 'exe': 'CARPET.EXE', 'play': '20D9D0,26C400', 'maps': (0x28A1E0, 0x29A1E0, 0x2BA1E0), 'render': 0x1FB700,
-             'smooth': 0x2070C0, 'loadLevel': 0x2117A0, 'alloc': 0x2082C0, 'unmap': 0x212DD0 },
+             'smooth': 0x2070C0, 'loadLevel': 0x2117A0, 'alloc': 0x2082C0, 'unmap': 0x212DD0, 'free': 0x41E80 },
     'mc1hw': { 'exe': 'HIDDEN.EXE', 'play': '20DD10,26C3F0', 'maps': (0x28A1D0, 0x29A1D0, 0x2BA1D0), 'render': 0x1FB740,
-               'smooth': 0x207480, 'loadLevel': 0x211AE0, 'alloc': 0x208680, 'unmap': 0x213110 },
+               'smooth': 0x207480, 'loadLevel': 0x211AE0, 'alloc': 0x208680, 'unmap': 0x213110, 'free': 0x421C0 },
 }
 
 
@@ -48,6 +48,18 @@ def fix_pokes(game):
     parts.append((g['alloc'] + 0x47, '31D2' + ''.join('8990%s8E0000' % o for o in ('72', '76', '6E', '7A')) + 'A1' + state +
                   '8B90F1110000' + '83C40C' + '8B9C90F5110000' + 'F74310000402007508' + 'FF88F1110000' + 'EB99' +
                   '53' + 'E8' + unmap + 'A1' + state + 'C6434000' + 'FF88F1110000' + '59' + '90' * 6))
+    # FIX OF THE ORIGINAL (as the port Mc1SceneryActions.cpp VolcanoAction_25EC0_25EC0): 25EC0 writes FAh to word_0x1A of
+    # the previous volcano (state+24h), kept after it was freed; its entity may be a castle by then (the size FAh, 28FE0
+    # reads past the build sprites); 25F98-25FC3 rewritten: imul ebp,eax,0A4h / lea eax,[edx+7463h] / lea edx,[eax+ebp] /
+    # cmp edx,eax / jbe 25FC4 / cmp word [edx+40h],0203h (class 3 model 2) / je 25FC4 / mov word [edx+1Ah],0FAh
+    parts.append((0x1F6F98, '69E8A4000000' + '8D8263740000' + '8D1428' + '39C2' + '7619' + '66817A400302' + '7411' +
+                  '66C7421AFA00' + '90' * 11))
+    # and the cloud of the previous volcano (state+26h) freed by 41E80 / 421C0, kept too: a castle freed without 47A70 (its
+    # walls left, the owner keeps it in 32h); 2600E-2603C rewritten: imul ebp,eax,0A4h / add edx,7463h / lea eax,[edx+ebp] /
+    # cmp eax,edx / jbe 2603D / cmp word [eax+40h],0203h / je 2603D / push eax / call 41E80 / add esp,4
+    call = struct.pack('<i', g['free'] - 0x2602F).hex().upper()
+    parts.append((0x1F700E, '69E8A4000000' + '81C263740000' + '8D042A' + '39D0' + '761C' + '668178400302' + '7414' +
+                  '50' + 'E8' + call + '83C404' + '90' * 11))
     return ';'.join('%s,%X,%s' % (code, a, b) for a, b in parts)
 # --as_game (as dbxrecord.py --asgame, the port -asgame), MC1 only: at the call of 34B40 (340D9) the start of -custom
 # patched: jnz 34113 -> nop nop (InitMenu 4A980 called), jmp 3411A -> jmp 3411C (then the -custom start), push 2575D8
