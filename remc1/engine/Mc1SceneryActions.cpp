@@ -1237,7 +1237,9 @@ void VolcanoAction_25EC0_25EC0(Type_Mc1Entity* entity)
 	if (!entity->word_0x1A_26)
 	{
 		Type_Mc1Entity* previous = &Entities()[state->word_0x24_36];
-		if (previous > Entities())
+		//!!!!! FIX OF THE ORIGINAL: word_0x24 kept for a volcano freed by the terrain change (above), its entity reused; a castle got
+		// the size FAh and 28FE0 read past the build sprites
+		if (previous > Entities() && previous->class_0x40_64 == 0x0A && previous->model_0x41_65 == 0x12)
 			previous->word_0x1A_26 = 0xFA;
 		state->word_0x24_36 = (uint16_t)EntityIndex(entity);
 		if (Type_Mc1Entity* cloud = CreateEntity_373F0_377B0(&entity->position_0x48_72, 0x0A, 0x13))
