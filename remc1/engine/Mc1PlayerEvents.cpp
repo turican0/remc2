@@ -154,6 +154,8 @@ static void DestroyWizardsByModel(const Type_Mc1Entity* wizard, uint8_t model, u
 }
 
 bool mc1PauseAfterPlay = false; // port: REMC1_PLAY ended, the pause (as P) at the next keys
+static int64_t playFrames = 0; // port: REMC1_PLAY: its frames and those played (replayed fast as Load, Mc1World)
+static int64_t playAt = 0;
 
 // port: the input of player 0 played back from a recording of DOSBox (dosbox-x-remc2 branch mc1, REMC1_RECORD at
 // 3C9D0), the file of the regression test or in the env REMC1_PLAY; at its end the input is left to the player.
@@ -170,7 +172,12 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 		if (!regressionInput.empty())
 			file = fopen(regressionInput.c_str(), "rb");
 		else if (const char* path = getenv("REMC1_PLAY"))
+		{
 			file = fopen(path, "rb");
+			std::error_code error;
+			const uintmax_t size = std::filesystem::file_size(path, error);
+			playFrames = file && !error ? (int64_t)(size / sizeof(Type_Mc1PlayerInput)) : 0;
+		}
 	}
 	if (!file)
 		return false;
@@ -179,6 +186,7 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 	{
 		fclose(file);
 		file = nullptr;
+		playFrames = 0;
 		if (Mc1RegressionInput().empty())
 		{
 			sdlInputLocked = false; // REMC1_PLAY: the player goes on
@@ -187,7 +195,18 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 		return false;
 	}
 	*input = recorded;
+	playAt++;
 	return true;
+}
+
+bool Mc1PlayReplaying()
+{
+	return playAt < playFrames;
+}
+
+int32_t Mc1PlayProgress()
+{
+	return playFrames ? (int32_t)(playAt * 100 / playFrames) : 100;
 }
 
 // port: the input of player 0 recorded to the file in the env REMC1_RECORD (as dosbox-x-remc1, 10 bytes a frame,

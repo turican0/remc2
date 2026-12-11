@@ -88,7 +88,7 @@ void GameFrame_34530_348F0()
 	// port: the level start for Save / Load Level; while Load replays the frames up to the save no input, no
 	// sounds, only some frames drawn
 	Mc1RewindFrameStart();
-	const bool replaying = Mc1RewindReplaying();
+	const bool replaying = Mc1RewindReplaying() || Mc1PlayReplaying(); // port: REMC1_PLAY replayed as Load
 	if (!mc1State_AE400_AE3F0->screenSize_0x219B_8603)
 		UpdatePalette_34690_34A50();
 	if (!(settings->flags_0x00_0 & 0x10000))
