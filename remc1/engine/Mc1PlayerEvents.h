@@ -32,3 +32,9 @@ void SetCastleMana_47DD0_48110(Type_Mc1Entity* castle);
 void StampCastle_279D0_279D0(Type_Mc1Entity* entity);
 void SetCenterMouse_59720_59C30();
 void SetMousePosition_59750_59C60(int16_t x, int16_t y);
+
+// port: REMC1_RECORD records the input of player 0 (the keys out of the input are off then); the frames recorded
+// (from the start of the game), the recording cut to a frame count
+bool Mc1InputRecording();
+int64_t Mc1RecordedFrames();
+void Mc1TruncateRecording(int64_t frames);

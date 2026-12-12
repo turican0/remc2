@@ -6,19 +6,29 @@
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	: SaveCancelDialog(parent, wxID_ANY, "Game Settings",
-		wxDefaultPosition, wxSize(300, 250), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
+		wxDefaultPosition, wxSize(300, 300), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 
 	// ── Max Game FPS row ─────────────────────────────────────────────────────
-	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (24 default):");
+	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (20 default):");
 	m_maxGameFps = new wxSpinCtrl(panel, wxID_ANY, wxEmptyString,
 		wxDefaultPosition, wxDefaultSize,
 		wxSP_ARROW_KEYS, 0, 340, g.m_MaxGameFps);
-	m_maxGameFps->SetToolTip("Frames Per Second for game. Locks the frame rate. Set to 0 to unlock.");
+	m_maxGameFps->SetToolTip("Frames Per Second in the game for all the games (Magic Carpet 2, Magic Carpet 1 and Hidden Worlds). Locks the frame rate. Set to 0 to unlock.");
 	wxBoxSizer* maxRow = new wxBoxSizer(wxHORIZONTAL);
 	maxRow->Add(maxGameLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
 	maxRow->Add(m_maxGameFps, wxSizerFlags(0));
+
+	// ── Menu FPS row ─────────────────────────────────────────────────────────
+	auto* menuFpsLabel = new wxStaticText(panel, wxID_ANY, "Menu Frames per Second (30 default):");
+	m_menuFps = new wxSpinCtrl(panel, wxID_ANY, wxEmptyString,
+		wxDefaultPosition, wxDefaultSize,
+		wxSP_ARROW_KEYS, 0, 255, g.m_MenuFps);
+	m_menuFps->SetToolTip("Frames Per Second in the menus of both games (also the pause menu of Magic Carpet 1). Set to 0 to unlock.");
+	wxBoxSizer* menuFpsRow = new wxBoxSizer(wxHORIZONTAL);
+	menuFpsRow->Add(menuFpsLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	menuFpsRow->Add(m_menuFps, wxSizerFlags(0));
 
 	// ── Skip Intro checkbox ──────────────────────────────────────────────────
 	m_skipIntro = new wxCheckBox(panel, wxID_ANY, "Skip Intro");
@@ -42,9 +52,14 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_mc1SpellMenu->SetValue(g.m_Mc1SpellMenu);
 	m_mc1SpellMenu->SetToolTip("Magic Carpet 1 and Hidden Worlds: holding Ctrl in flight shows a spell menu");
 
+	m_mc1FollowFix = new wxCheckBox(mc1Parent, wxID_ANY, "Fixed creature chains");
+	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
+	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain); a creature of a dead leader goes alone (the original can freeze a puff of smoke).");
+
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
 	mc1Box->Add(entityRow, innerFlags);
 	mc1Box->Add(m_mc1SpellMenu, innerFlags);
+	mc1Box->Add(m_mc1FollowFix, innerFlags);
 
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
@@ -56,6 +71,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	const wxSizerFlags rowFlags = wxSizerFlags(0).Expand().Border(wxLEFT | wxRIGHT | wxTOP, 12);
 	wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
 	mainSizer->Add(maxRow, rowFlags);
+	mainSizer->Add(menuFpsRow, rowFlags);
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
 	mainSizer->Add(mc1Box, rowFlags);
 	mainSizer->AddStretchSpacer(1);
@@ -65,6 +81,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	wxBoxSizer* dialogSizer = new wxBoxSizer(wxVERTICAL);
 	dialogSizer->Add(panel, wxSizerFlags(1).Expand());
 	SetSizer(dialogSizer);
+	dialogSizer->SetSizeHints(this); // the rows added (menu FPS, MC1) fit
 	Centre();
 }
 
@@ -72,8 +89,10 @@ Config::Settings::Game GameDialog::GetSettings() const
 {
 	Config::Settings::Game g;
 	g.m_MaxGameFps = m_maxGameFps->GetValue();
+	g.m_MenuFps = m_menuFps->GetValue();
 	g.m_SkipIntro = m_skipIntro->GetValue();
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
+	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
 	return g;
 }

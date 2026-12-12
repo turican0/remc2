@@ -16,6 +16,7 @@ private:
 	{
 		const char* label;
 		const char* argument;
+		int maxLevel; // the highest level of --set_level
 	};
 	static const GameOption s_games[];
 
@@ -33,6 +34,7 @@ private:
 	wxStaticText* m_commandLineLabel;
 
 	void BuildCommandLine();
+	void UpdateLevelRange();
 	void ParseAndApplyArguments(const std::string& args);
 
 	void OnControlChanged(wxCommandEvent&);

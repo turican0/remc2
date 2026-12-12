@@ -361,3 +361,6 @@ int32_t GameExists_3E7A0_3EAE0(int16_t number) { return GameExists("save", numbe
 int32_t LoadMaps_3E7F0_3EB30(int16_t number) { return LoadMaps("save", number, true); }
 int32_t SaveMaps_3E8C0_3EC00(int16_t number) { return SaveMaps("save", number, true); }
 int32_t MapsExist_3E980_3ECC0(int16_t number) { return MapsExist("save", number, true); }
+
+// port: the state as the 38D09h bytes of DOS (Mc1Rewind: the same level start in another run)
+std::vector<uint8_t> Mc1StateDosImage() { return StateToDos(); }

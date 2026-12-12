@@ -57,7 +57,24 @@ jobs:
       run: |
         cd ${{ github.workspace }}
         cd build_${{matrix.BUILD_CONFIGURATION}}/remc2-unit-test
-        ./remc2-unit-test 
+        ./remc2-unit-test
+
+    # Regression tests of MC1 / HW against the dumps of the original in DOSBox (MC2 runs in the Windows CI). No game
+    # data on the runner: the tests use remc2-regression-test/data/data.binz and mc1data.binz (--packed_data) and draw
+    # nothing (SDL dummy drivers).
+    - name: Run Regression Tests (MC1)
+      if: ${{ matrix.BUILD_CONFIGURATION == 'Release' }}
+      env:
+        SDL_VIDEODRIVER: dummy
+        SDL_AUDIODRIVER: dummy
+      run: |
+        cd ${{ github.workspace }}
+        cd build_${{matrix.BUILD_CONFIGURATION}}/remc2-regression-test
+        ./remc2-regression-test --packed_data --games mc1
+
+    - name: Regression Test Summary (MC1)
+      if: ${{ always() && matrix.BUILD_CONFIGURATION == 'Release' }}
+      run: cat ${{ github.workspace }}/build_${{matrix.BUILD_CONFIGURATION}}/remc2-regression-test/regression-summary.txt || true
 
     - name: Run Clang-Tidy
       if: startsWith(matrix.BUILD_CONFIGURATION, 'Debug') == true

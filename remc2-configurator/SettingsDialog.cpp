@@ -54,7 +54,7 @@ void SettingsDialog::OnGame(wxCommandEvent&)
 {
 	auto settings = m_ptrConfig->GetSettingsFromDoc();
 	GameDialog dlg(this, settings.m_Game);
-	SetDialogMinSize(dlg, wxSize(300, 250));
+	SetDialogMinSize(dlg, wxSize(300, 300));
 	if (dlg.ShowModal() == wxID_OK) {
 		m_ptrConfig->SaveGameToDoc(dlg.GetSettings());
 		m_ptrConfig->SaveToFile();

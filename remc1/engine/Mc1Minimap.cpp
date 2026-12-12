@@ -144,7 +144,7 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 	yaw &= 0x7FF;
 	const int32_t sinK = -(Maths::sin_DB750[yaw] * k) >> 16;
 	const int32_t cosK = k * Maths::sin_DB750[512 + yaw] >> 16;
-	const uint8_t markScale = (*videoMode_12F02E_12F01E & 1) ? 1 : MapMarkScale(uiScale);
+	const uint8_t markScale = (*videoMode_12F02E_12F01E & 1) ? 1 : (uint8_t)(MapMarkScale(uiScale) + 1);
 	const uint8_t iconScale = (*videoMode_12F02E_12F01E & 1) ? 1 : MapIconScale(uiScale);
 	const int32_t markOffset = CalculateScaleOffset(markScale);
 	const int32_t blipShift = markOffset - CalculateScaleOffset(uiScale);

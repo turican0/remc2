@@ -227,10 +227,12 @@ public:
 
 		struct Game
 		{
-			int m_MaxGameFps = 0;
+			int m_MaxGameFps = 20; // all the games, 0 unlocked
+			int m_MenuFps = 30; // the menus of both games, 0 unlocked
 			bool m_SkipIntro = false;
 			int m_Mc1EntityLimit = 32767; // MC1 / HW: 1000 the original, up to 32767
 			bool m_Mc1SpellMenu = true;   // MC1 / HW: Ctrl in flight shows a spell menu (as MC2)
+			bool m_Mc1FollowFix = true; // MC1 / HW: the fixed creature chain (dragon segments, a dead leader)
 		};
 
 		struct Mouse

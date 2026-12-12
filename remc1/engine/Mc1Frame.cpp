@@ -22,6 +22,7 @@
 uint8_t screenCleared_90094_90094 = 0x63; // 0 cleared for the game view, 2 for the map
 uint8_t clearedSetting_90096_90096 = 0x28; // the view port setting the screen was cleared for
 int32_t dword_90098_90098 = 0;
+bool mc1DrawWorld = true;
 
 // 9AB44: the credits over the demo, '!' ends a page, '#' the list
 static const char* credits_9AB44_9AB44[112] = {
@@ -108,6 +109,8 @@ static void ClearScreen()
 // 30D90 from the last record of the player (the camera)
 static void DrawPlayerWorld(const Type_Mc1Player_340B& player)
 {
+	if (!mc1DrawWorld)
+		return;
 	const Type_Mc1PlayerRecord& camera = player.records_0x24A_586[player.word_0x0E_14];
 	DrawWorld_30D90_30DD0(*workScreen_12EFF4_12EFE4, camera.x_0x00_0, camera.y_0x02_2, camera.yaw_0x06_6,
 		(int16_t)(camera.z_0x04_4 + 0x80), camera.pitch_0x08_8, camera.roll_0x0A_10, (int16_t)camera.word_0x0C_12);
@@ -168,7 +171,7 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	const uint8_t scale = Mc1UiScale();
 	int16_t topBarX, topBarY;
 	Mc1GetTopBarPosition(&topBarX, &topBarY);
-	if (state->map_0x2199_8601)
+	if (state->map_0x2199_8601 && mc1DrawWorld)
 	{
 		DrawMinimapTerrain_49300_49640(topBarX, topBarY, camera.x_0x00_0, camera.y_0x02_2, 0x80 * scale, 0x80 * scale, camera.yaw_0x06_6,
 			0x100 / scale, mapWidth, 0);
@@ -195,20 +198,21 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	SetFont_5A3C0_5A8D0(1);
 	const int32_t x = topBarX + 0x84 * scale;
 	int32_t y = topBarY + 0x32 * scale;
-	const int32_t lineHeight = GetLineHeight_5A3B0_5A8C0() * ((*videoMode_12F02E_12F01E & 1) ? 1 : scale);
+	const uint8_t textScale = (*videoMode_12F02E_12F01E & 1) ? 1 : (uint8_t)(2 * scale);
+	const int32_t lineHeight = GetLineHeight_5A3B0_5A8C0() * textScale;
 	if (player.levelResult_0x02_2 & 2)
 	{
 		// the texts 60 and 61 (the level is completed)
 		DrawText_5A180_5A690((const char*)textPointers_AE238_AE228[60], x, (int16_t)y,
-			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), scale);
+			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 		DrawText_5A180_5A690((const char*)textPointers_AE238_AE228[61], x, (int16_t)y,
-			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), scale);
+			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 	}
 	if (settings->flags_0x00_0 & 0x10000)
 	{
-		DrawText_5A180_5A690("PAUSED!", x, (int16_t)y, state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), scale);
+		DrawText_5A180_5A690("PAUSED!", x, (int16_t)y, state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 	}
 	// the messages from the players: 0 a message, 1 being typed, 2 a text, 3 a message to all (blinking first)
@@ -223,20 +227,20 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 			if (message.time_0x40_64 <= 0)
 				break;
 			snprintf(buffer, sizeof(buffer), "%s %s", name, message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), textScale);
 			y += lineHeight;
 			message.time_0x40_64--;
 			break;
 		case 1:
 			snprintf(buffer, sizeof(buffer), ">%s?", message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), textScale);
 			y += lineHeight;
 			break;
 		case 2:
 			if (message.time_0x40_64 <= 0)
 				break;
 			snprintf(buffer, sizeof(buffer), "%s", message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), textScale);
 			y += lineHeight;
 			message.time_0x40_64--;
 			break;
@@ -244,7 +248,7 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 			if (message.time_0x40_64 <= 0)
 				break;
 			snprintf(buffer, sizeof(buffer), "[%s] %s", name, message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, message.time_0x40_64 > 100 ? BlinkRed() : Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, message.time_0x40_64 > 100 ? BlinkRed() : Red(), textScale);
 			y += lineHeight;
 			message.time_0x40_64--;
 			break;

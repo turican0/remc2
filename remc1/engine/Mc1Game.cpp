@@ -16,6 +16,7 @@
 #include "Mc1Level.h"
 #include "Mc1PlayerEvents.h"
 #include "Mc1Regression.h"
+#include "Mc1Rewind.h"
 #include "Mc1MainMenu.h"
 #include "Mc1Menu.h"
 #include "Mc1Network.h"
@@ -42,6 +43,7 @@ Type_Mc1State_AE400_AE3F0* mc1State_AE400_AE3F0 = nullptr;
 Type_Mc1Settings_AE408_AE3F8* mc1Settings_AE408_AE3F8 = nullptr;
 Type_Mc1Entity* mc1Entities = nullptr;
 int32_t mc1EntityCount = 1000;
+bool mc1FollowFixActive = false;
 uint8_t* textPointers_AE238_AE228[80];
 uint8_t byte_939CC_939CC = 1;
 uint8_t byte_939CD_939CD = 1;
@@ -53,6 +55,9 @@ uint8_t debugOption_AE45A_AE44A = 0;
 uint8_t mc1AsGame = 0;
 std::string mc1LoadSlot;
 uint8_t mc1ResultsAfterLevel = 0;
+uint8_t mc1StartLevelPending = 0;
+std::string mc1CustomLevelPath;
+uint8_t mc1CustomLevelActive = 0;
 uint8_t inputDevices_90B23_90B23 = 0;
 uint8_t joystickFound_B7700_B76F0 = 0;
 uint8_t byte_A9058_A9058 = 0;
@@ -162,6 +167,7 @@ int TopProcedure_340B0(int argc, char** argv)
 			{
 				seed = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 				LoadLevel_407A0_40AE0();
+				Mc1RewindLevelLoaded(); // port: the level start for Save / Load Level
 				if (*videoMode_12F02E_12F01E == 1 && !*blurBuffer_AE404_AE3F4)
 					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(Mc1BlurBufferSize());
 			}
@@ -290,6 +296,7 @@ int TopProcedure_34470(int argc, char** argv)
 			{
 				seed = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 				LoadLevel_407A0_40AE0();
+				Mc1RewindLevelLoaded(); // port: the level start for Save / Load Level
 				if (*videoMode_12F02E_12F01E == 1 && !*blurBuffer_AE404_AE3F4)
 					*blurBuffer_AE404_AE3F4 = (uint8_t*)Malloc_42540_42880(Mc1BlurBufferSize());
 			}
@@ -518,11 +525,16 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 	mc1Settings_AE408_AE3F8 = (Type_Mc1Settings_AE408_AE3F8*)Malloc_42540_42880(sizeof(Type_Mc1Settings_AE408_AE3F8));
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
-	// port: the regression tests and the input recorded in DOSBox (REMC1_PLAY) always with the 1000 entities of the original
-	const bool asOriginal = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
+	// port: the regression tests, the input recorded in DOSBox (REMC1_PLAY) and the input recorded for the original
+	// (REMC1_RECORD) always with the 1000 entities of the original and without the fixes
+	const bool replayed = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
+	const bool asOriginal = replayed || getenv("REMC1_RECORD");
 	mc1EntityCount = asOriginal ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
+	mc1FollowFixActive = !asOriginal && mc1FollowFix;
 	// port: and only with the recorded input, the real keyboard, mouse and joystick ignored
-	sdlInputLocked = asOriginal;
+	sdlInputLocked = replayed;
+	// port: the mouse steers the carpet, out of a window it would leave the game turning (Ctrl+F10 frees it)
+	SetMouseGrabbed(true);
 	// port: 10000h of them, so the index of a missing entity (FC3Ah) reads a zero entity as in DOS
 	mc1Entities = (Type_Mc1Entity*)Malloc_42540_42880(0x10000 * sizeof(Type_Mc1Entity));
 	ResetDosAddressZero();
@@ -593,6 +605,12 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 		settings->flags_0x00_0 |= 0x80;
 	}
 	settings->password_0x19_25 = password;
+	const int16_t setLevel = CommandLineParams.GetSetLevel();
+	mc1CustomLevelPath = CommandLineParams.GetCustomLevelPath();
+	mc1CustomLevelActive = !mc1CustomLevelPath.empty();
+	if (setLevel >= 0)
+		settings->levelIndex_0x11_17 = (uint16_t)setLevel;
+	mc1StartLevelPending = (setLevel >= 0 || mc1CustomLevelActive) && !(settings->flags_0x00_0 & 0x100) && mc1LoadSlot.empty();
 	if (result != -1)
 		*videoMode_12F02E_12F01E = (int16_t)videoMode;
 	(void)setSound;

@@ -23,6 +23,7 @@ static const uint16_t spellDelays_90034_90034[24] = {
 
 // the C library rand of the original (Watcom: 1 at the start, never seeded by MC1)
 static uint32_t crtRandNext = 1;
+uint32_t& Mc1CrtRandNext() { return crtRandNext; }
 
 static int32_t CrtRand()
 {

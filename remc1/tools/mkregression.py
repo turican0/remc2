@@ -7,17 +7,48 @@ import argparse, os, random, shutil, struct, subprocess, sys, tempfile
 # --pack_mc1. --input actions: a random flight with all spells (the cheat commands 30), idle: no input. --as_game: the
 # level as started from the menu (as dbxrecord.py --asgame; options.txt "-asgame" for the port). --slot <carpdd??.gam>:
 # the saved game (slot.gam, the port -loadslot); with --as_game loaded after the menu is initialised, else the classic
-# game (CARPET.EXE without -custom, as Tomas plays it) with the menu replaced (CLASSIC_SLOT_POKES).
+# game (CARPET.EXE without -custom, as Tomas plays it) with the menu replaced (CLASSIC_SLOT_POKES). The original always
+# runs with the fix of 360C0 / 36480 (fix_pokes, as the port).
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(TOOLS, '..', '..'))
 DBX = r'c:\prenos\dosbox-x-remc1\bin\x64\Release'
+# --dump_from / --keep_dumps (main): the raw dumps of a window of frames instead of the reference
+DUMP_FROM = 0
+KEEP_DUMPS = None
 
 # the addresses of the dumps (linear in DOSBox): the state pointer AE400 / AE3F0 holds 1F690 and the settings pointer
 # AE408 / AE3F8 583A0 in both games; render: the 3D view (2A700 / 2A740), 'ret' written there by --no_render
 GAMES = {
-    'mc1': { 'exe': 'CARPET.EXE', 'play': '20D9D0,26C400', 'maps': (0x28A1E0, 0x29A1E0, 0x2BA1E0), 'render': 0x1FB700 },
-    'mc1hw': { 'exe': 'HIDDEN.EXE', 'play': '20DD10,26C3F0', 'maps': (0x28A1D0, 0x29A1D0, 0x2BA1D0), 'render': 0x1FB740 },
+    'mc1': { 'exe': 'CARPET.EXE', 'play': '20D9D0,26C400', 'maps': (0x28A1E0, 0x29A1E0, 0x2BA1E0), 'render': 0x1FB700,
+             'smooth': 0x2070C0, 'loadLevel': 0x2117A0, 'alloc': 0x2082C0, 'unmap': 0x212DD0 },
+    'mc1hw': { 'exe': 'HIDDEN.EXE', 'play': '20DD10,26C3F0', 'maps': (0x28A1D0, 0x29A1D0, 0x2BA1D0), 'render': 0x1FB740,
+               'smooth': 0x207480, 'loadLevel': 0x211AE0, 'alloc': 0x208680, 'unmap': 0x213110 },
 }
+
+
+def fix_pokes(game):
+    # FIX OF THE ORIGINAL (as the port Mc1Terrain.cpp SmoothTileHeight_360C0_36480): 360C0 / 36480 checks the
+    # corners -101h, -100h, -1, 0 of a tile as mapTerrainType[tile + corner] without the 16-bit wrap, so at the row 0
+    # it reads the globals before the map (the sound driver, garbage); patched at the first 407A0 / 40AE0 (the level
+    # load) to bx = tile + corner in 16 bits: the corner 0 first (ebx = tile), then sub bx,101h / inc bx / add bx,0FFh
+    # in place of xor ebx,ebx + mov bx,ax, all 4 reads from the map (the order does not matter, any steep one returns)
+    g = GAMES[game]
+    at, code = g['smooth'], '%X' % g['loadLevel']
+    disp = struct.pack('<I', g['maps'][0]).hex().upper()
+    parts = [(at + o, b) for o, b in [(0x33, disp), (0x45, '6681EB0101'), (0x4C, disp), (0x5E, '6643909090'), (0x65, disp),
+                                      (0x77, '6681C3FF00'), (0x7E, disp)]]
+    # FIX OF THE ORIGINAL (as the port Mc1Entity.cpp AllocEntity_372C0_37680, MC2 removes them in ReleaseEntity_57F20):
+    # with no free entity 372C0 / 37680 takes the last one of the reusable list (state+11F5h, filled by 37220 with the
+    # flags 20400h), but the list stays after 37220 and its entity may be freed and created again as another one (a
+    # balloon of the castle, taken alive: its index stays in the player data, the panel 22E50 divides by its 88h = 0);
+    # 37307-37363 rewritten shorter (4 lists zeroed by edx, the top decremented in memory, pop ecx) with the check:
+    # test [ebx+10h],20400h / jnz the take / dec top / jmp 372E0 (the next one, or none)
+    state = struct.pack('<I', int(g['play'].split(',')[1], 16)).hex().upper()
+    unmap = struct.pack('<i', g['unmap'] - (g['alloc'] + 0x8D)).hex().upper()
+    parts.append((g['alloc'] + 0x47, '31D2' + ''.join('8990%s8E0000' % o for o in ('72', '76', '6E', '7A')) + 'A1' + state +
+                  '8B90F1110000' + '83C40C' + '8B9C90F5110000' + 'F74310000402007508' + 'FF88F1110000' + 'EB99' +
+                  '53' + 'E8' + unmap + 'A1' + state + 'C6434000' + 'FF88F1110000' + '59' + '90' * 6))
+    return ';'.join('%s,%X,%s' % (code, a, b) for a, b in parts)
 # --as_game (as dbxrecord.py --asgame, the port -asgame), MC1 only: at the call of 34B40 (340D9) the start of -custom
 # patched: jnz 34113 -> nop nop (InitMenu 4A980 called), jmp 3411A -> jmp 3411C (then the -custom start), push 2575D8
 # (ftext) -> 257580 (etext) at 3411F; at the first 20FB0 the flags of -custom (settings 583A0 + 1, 100h: no level won
@@ -36,12 +67,13 @@ def slot_pokes(path, code='20511C'):
     return ';'.join('%s,%X,%s' % (code, a, b.hex().upper()) for a, b in parts)
 
 
-# --slot without --as_game: at the first 4AB20 (RunMenu) the saved game (slot_pokes), menuDone 96880 = 1 and the music
-# off (939CC, 939CD: the sound setup with the MIDI driver is skipped, a song on no driver crashes in 5F420), the menu
-# item 6 of InitMenu kept (4F3F0: the language of language.inf, 0, the English texts), at the first 20FB0 the menu item
-# byte_12CBCE 5 (the results after the level); the port -loadslot
+# --slot without --as_game: at the first 4AB20 (RunMenu) the saved game (slot_pokes), menuDone 96880 = 1, the music
+# and the digital sound off (939CC, 939CD, 939E4, 939E5: the sound setup with the drivers is skipped, a song on no
+# driver crashes in 5F420), the menu item 6 of InitMenu kept (4F3F0: the language of language.inf, 0, the English
+# texts); at the first 20FB0 the menu item byte_12CBCE 5 (the results after the level); the port -loadslot
 def classic_slot_pokes(path):
-    return slot_pokes(path, '21BB20') + ';21BB20,254880,01;21BB20,2519CC,0000;1F1FB0,2EABCE,05'
+    return (slot_pokes(path, '21BB20') + ';21BB20,254880,01;21BB20,2519CC,0000;21BB20,2519E4,0000'
+            + ';1F1FB0,2EABCE,05')
 
 
 def actions_input(frames, seed, spells=tuple(range(24))):
@@ -162,7 +194,9 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
         env['REMC1_DUMP_EVERY'] = str(every)
         env['REMC1_DUMP_HIT'] = str(frames)
         env['REMC1_DUMP_EXIT'] = '1'
-        pokes = []
+        if DUMP_FROM:
+            env['REMC1_DUMP_FROM'] = str(DUMP_FROM)
+        pokes = [fix_pokes(game)]
         if not render:
             # the original without the 3D view: the HW one overwrites its tmap cache and divides by a frame of height 0
             pokes.append('1F1FB0,%X,C3' % g['render'])
@@ -170,10 +204,19 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
             pokes.append(AS_GAME_POKES)
         if slot:
             pokes.append(slot_pokes(slot) if as_game else classic_slot_pokes(slot))
-        if pokes:
-            env['REMC1_POKE'] = ';'.join(pokes)
+        env['REMC1_POKE'] = ';'.join(pokes)
         subprocess.run([os.path.join(DBX, 'dosbox-x.exe'), '-conf', conf], cwd=DBX, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
+        if KEEP_DUMPS:
+            # the raw dumps kept (rand, entities, players, settings, maps: each file all the dumps), no reference
+            os.makedirs(KEEP_DUMPS, exist_ok=True)
+            for name in ('rand.bin', 'entities.bin', 'players.bin', 'settings.bin', 'terrain.bin', 'height.bin', 'angle.bin'):
+                if os.path.exists(os.path.join(work, name)):
+                    shutil.copyfile(os.path.join(work, name), os.path.join(KEEP_DUMPS, name))
+            entities = os.path.join(KEEP_DUMPS, 'entities.bin')
+            dumped = os.path.getsize(entities) // 0x280A0 if os.path.exists(entities) else 0
+            print('%s level %d: %d dumps kept in %s' % (game, level, dumped, KEEP_DUMPS), flush=True)
+            return dumped > 0
         reference = os.path.join(folder, 'reference.binz')
         entities = os.path.join(work, 'entities.bin')
         dumped = os.path.getsize(entities) // 0x280A0 if os.path.exists(entities) else 0
@@ -204,7 +247,11 @@ def main():
     parser.add_argument('--spells', default=None, help='the spells of the actions input, e.g. 0-15,17')
     parser.add_argument('--as_game', action='store_true', help='the level as started from the menu (MC1)')
     parser.add_argument('--slot', default=None, help='the saved game (carpdd??.gam) loaded first (without --as_game: the classic game)')
+    parser.add_argument('--dump_from', type=int, default=0, help='no dumps before this frame (with --keep_dumps)')
+    parser.add_argument('--keep_dumps', default=None, help='the raw dumps written to this folder instead of the reference')
     args = parser.parse_args()
+    global DUMP_FROM, KEEP_DUMPS
+    DUMP_FROM, KEEP_DUMPS = args.dump_from, args.keep_dumps and os.path.abspath(args.keep_dumps)
     out_root = os.path.abspath(args.out or os.path.join(ROOT, 'remc2-regression-test', 'memimages', 'regressions-' + args.game))  # DOSBox runs in its own folder
     spells = tuple(range(24))
     if args.spells:
@@ -221,4 +268,5 @@ def main():
     sys.exit(1 if failed else 0)
 
 
-main()
+if __name__ == '__main__':
+    main()

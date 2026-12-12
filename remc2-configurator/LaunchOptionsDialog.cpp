@@ -1,9 +1,10 @@
 #include "LaunchOptionsDialog.h"
 
 const LaunchOptionsDialog::GameOption LaunchOptionsDialog::s_games[] = {
-	{ "Magic Carpet", "mc1" },
-	{ "Magic Carpet Hidden Worlds", "mc1hw" },
-	{ "Magic Carpet 2", "mc2" },
+	// MC1 and Hidden Worlds: 50 levels (0-49, 50 is the outro); MC2: 25 levels
+	{ "Magic Carpet", "mc1", 49 },
+	{ "Magic Carpet Hidden Worlds", "mc1hw", 49 },
+	{ "Magic Carpet 2", "mc2", 24 },
 };
 static constexpr int kDefaultGame = 2; // Magic Carpet 2, as the game without --game
 
@@ -34,6 +35,7 @@ LaunchOptionsDialog::LaunchOptionsDialog(wxWindow* parent, std::string launchArg
 		wxSP_ARROW_KEYS, 0, 24, 0);
 	m_levelSpin->Enable(false);
 	m_levelSpin->SetToolTip("Jump to a selected Level");
+	UpdateLevelRange();
 	levelSizer->Add(m_setLevel, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 10);
 	levelSizer->Add(m_levelSpin, 0, wxALIGN_CENTER_VERTICAL);
 	mainSizer->Add(levelSizer, 0, wxLEFT | wxRIGHT | wxTOP, 10);
@@ -120,7 +122,7 @@ LaunchOptionsDialog::LaunchOptionsDialog(wxWindow* parent, std::string launchArg
 	SetSizerAndFit(mainSizer);
 
 	// --- Bindings ---
-	m_game->Bind(wxEVT_CHOICE, &LaunchOptionsDialog::OnControlChanged, this);
+	m_game->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { UpdateLevelRange(); BuildCommandLine(); });
 	m_extraArgs->Bind(wxEVT_TEXT, &LaunchOptionsDialog::OnControlChanged, this);
 	m_customMap->Bind(wxEVT_TEXT, &LaunchOptionsDialog::OnControlChanged, this);
 	m_setLevel->Bind(wxEVT_CHECKBOX, &LaunchOptionsDialog::OnSetLevel, this);
@@ -311,6 +313,7 @@ void LaunchOptionsDialog::ParseAndApplyArguments(const std::string& args)
 	for (int i = 0; i < static_cast<int>(std::size(s_games)); i++)
 		if (game == s_games[i].argument)
 			m_game->SetSelection(i);
+	UpdateLevelRange();
 
 	const auto customLevel = ExtractValue(args, "--custom_level");
 	if (!customLevel.empty())
@@ -368,6 +371,16 @@ void LaunchOptionsDialog::OnControlChanged(wxCommandEvent&)
 	BuildCommandLine();
 }
 
+// the levels of --set_level for the selected game; a level past the new end is clamped to it
+void LaunchOptionsDialog::UpdateLevelRange()
+{
+	const int selection = m_game->GetSelection();
+	const int maxLevel = s_games[selection != wxNOT_FOUND ? selection : kDefaultGame].maxLevel;
+	const int value = m_levelSpin->GetValue();
+	m_levelSpin->SetRange(0, maxLevel);
+	m_levelSpin->SetValue(value < maxLevel ? value : maxLevel);
+}
+
 void LaunchOptionsDialog::OnSetLevel(wxCommandEvent&)
 {
 	m_levelSpin->Enable(m_setLevel->IsChecked());
@@ -383,8 +396,16 @@ void LaunchOptionsDialog::OnSetLevel(wxCommandEvent&)
 void LaunchOptionsDialog::OnBrowseMap(wxCommandEvent&)
 {
 	wxFileDialog dlg(this, "Select Map File", "", "",
-		"Map files (*.mc2)|*.mc2|All files (*.*)|*.*",
+		"Map files (*.mc1;*.mchw;*.mc2)|*.mc1;*.mchw;*.mc2"
+		"|Magic Carpet maps (*.mc1)|*.mc1"
+		"|Magic Carpet Hidden Worlds maps (*.mchw)|*.mchw"
+		"|Magic Carpet 2 maps (*.mc2)|*.mc2"
+		"|All files (*.*)|*.*",
 		wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+	// the maps of the selected game first (the filters 1-3 in the order of s_games)
+	const int selection = m_game->GetSelection();
+	if (selection != wxNOT_FOUND)
+		dlg.SetFilterIndex(selection + 1);
 	if (dlg.ShowModal() == wxID_OK)
 		m_customMap->SetValue(dlg.GetPath());
 }

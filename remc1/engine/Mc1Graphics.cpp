@@ -55,7 +55,7 @@ int32_t DrawText_5A180_5A690(const char* text, int32_t posX, int32_t posY, uint8
 	const uint8_t* c = (const uint8_t*)text;
 	int32_t x = posX;
 	const bool low = (*videoMode_12F02E_12F01E & 1) != 0;
-	const int32_t right = low ? 0x280 : (std::max)(0x280, (int32_t)*screenWidth_12EFF0_12EFE0);
+	const int32_t right = low ? (std::max)(0x280, 2 * (int32_t)*screenWidth_12EFF0_12EFE0) : (std::max)(0x280, (int32_t)*screenWidth_12EFF0_12EFE0);
 	if (low)
 		scale = 1;
 	*drawFlags_9ADFC_9ADFC = 0x40;

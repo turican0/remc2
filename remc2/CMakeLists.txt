@@ -310,6 +310,8 @@ set(SOURCE_FILES_REMC1
     "../remc1/engine/Mc1ComputerWizard.cpp"
     "../remc1/engine/Mc1Regression.cpp"
     "../remc1/engine/Mc1Save.cpp"
+    "../remc1/engine/Mc1PauseMenu.cpp"
+    "../remc1/engine/Mc1Rewind.cpp"
     "../remc1/engine/Mc1Network.cpp"
     "../remc1/engine/Mc1Creatures.cpp"
     "../remc1/engine/Mc1Blocks.h"
@@ -317,6 +319,8 @@ set(SOURCE_FILES_REMC1
     "../remc1/engine/Mc1ComputerWizard.h"
     "../remc1/engine/Mc1Regression.h"
     "../remc1/engine/Mc1Save.h"
+    "../remc1/engine/Mc1PauseMenu.h"
+    "../remc1/engine/Mc1Rewind.h"
     "../remc1/engine/Mc1Network.h"
     "../remc1/engine/Mc1Creatures.h"
     "../remc1/engine/Mc1TextureMaps.cpp"
@@ -380,6 +384,16 @@ install(
 install(
     DIRECTORY
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/music-ogg
+    DESTINATION bin/MC1
+)
+install(
+    DIRECTORY
+    ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics
+    DESTINATION bin/MC1
+)
+install(
+    DIRECTORY
+    ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/languages
     DESTINATION bin/MC1
 )
 install(
