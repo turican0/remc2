@@ -5415,7 +5415,7 @@ void DrawGameFrame_2BE30()//20CE30
 				DrawPauseMenu_2FD90(scale);
 				break;
 			case (int)MenuState::SHOW_OK_CANCEL_OPTIONS:
-				DrawOkCancelMenu_30A60(132, 50, scale);
+				DrawOkCancelMenu_30A60(topBarPosX / scale + 132, topBarPosY / scale + 50, scale);   // where the messages go: moves with the top bar
 				break;
 			default:
 				DrawPauseMenu_2FD90(scale);
