@@ -1147,8 +1147,8 @@ uint32_t VulkanPolygonRenderer::UploadTexture(uint32_t index, const uint8_t* ind
 	stagingAllocInfo.usage = VMA_MEMORY_USAGE_CPU_ONLY;
 	stagingAllocInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
 
-	VkBuffer stagingBuffer;
-	VmaAllocation stagingAllocation;
+	VkBuffer stagingBuffer = VK_NULL_HANDLE;
+	VmaAllocation stagingAllocation = VK_NULL_HANDLE;
 	VmaAllocationInfo stagingOut{};
 	vmaCreateBuffer(m_allocator, &stagingInfo, &stagingAllocInfo, &stagingBuffer, &stagingAllocation, &stagingOut);
 	std::memcpy(stagingOut.pMappedData, indexedPixels, (size_t)size);
