@@ -189,13 +189,23 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 		playFrames = 0;
 		if (Mc1RegressionInput().empty())
 		{
-			sdlInputLocked = false; // REMC1_PLAY: the player goes on
+			UnlockSdlInput(); // REMC1_PLAY: the player goes on
 			mc1PauseAfterPlay = true;
 		}
 		return false;
 	}
 	*input = recorded;
 	playAt++;
+	// port: REMC1_PLAY: the player goes on after the last frame already (a recording up to the end of the level
+	// reads no frame more, the menus after it would stay locked and silent)
+	if (playFrames && playAt >= playFrames)
+	{
+		fclose(file);
+		file = nullptr;
+		playFrames = 0;
+		UnlockSdlInput();
+		mc1PauseAfterPlay = true;
+	}
 	return true;
 }
 

@@ -1158,6 +1158,13 @@ void VGA_Set_mouse(int16_t x, int16_t y)
 	joystick_set_env(x, y);
 }
 
+// the input given back to the player: the mouse to where the game warped it while locked
+void UnlockSdlInput()
+{
+	sdlInputLocked = false;
+	VGA_Set_mouse(lastWarpX, lastWarpY);
+}
+
 void ScaleUpMouseCoordsToVga(int16_t& x, int16_t& y)
 {
 	if (lowResScaledUi)
