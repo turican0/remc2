@@ -16,5 +16,6 @@ private:
 	wxCheckBox* m_mc1FollowFix = nullptr;
 	wxChoice* m_mc1Mode = nullptr;
 	wxCheckBox* m_mc1FarActive = nullptr;
+	wxCheckBox* m_mc1FarReflections = nullptr;
 	wxSpinCtrl* m_menuFps = nullptr;
 };

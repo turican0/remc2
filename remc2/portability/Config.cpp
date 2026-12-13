@@ -204,6 +204,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1Enhanced = ReadStringValue(game, "mc1Mode") != "classic";
 		if (game.contains("mc1FarActive"))
 			gameValues.m_Mc1FarActive = ReadBoolValue(game, "mc1FarActive");
+		if (game.contains("mc1FarReflections"))
+			gameValues.m_Mc1FarReflections = ReadBoolValue(game, "mc1FarReflections");
 	}
 	return gameValues;
 }
@@ -886,6 +888,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetBool(game, "mc1FollowFix", gameSettings.m_Mc1FollowFix);
 	SetString(game, "mc1Mode", gameSettings.m_Mc1Enhanced ? "enhanced" : "classic");
 	SetBool(game, "mc1FarActive", gameSettings.m_Mc1FarActive);
+	SetBool(game, "mc1FarReflections", gameSettings.m_Mc1FarReflections);
 	game.erase("mc1MaxGameFps"); // one maxGameFps for all the games now
 }
 

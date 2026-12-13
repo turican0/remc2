@@ -231,6 +231,7 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 	// at 2A700 / 2A740), the state compared does not depend on it
 	if (PackedGameData())
 		return;
+	mc1FarReflections = mc1EnhancedRenderActive && mc1FarReflectionsOption; // port: enhanced, the reflection also from high up
 	if (!mc1Renderer)
 	{
 		mc1Renderer = CreateMc1Renderer();
