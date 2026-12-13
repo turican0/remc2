@@ -93,6 +93,7 @@ class CommandLineParser {
         bool DoUseOldMapDrawing() const { return m_use_old_map_drawing; };
         bool DoVulkanValidation() const { return m_vulkan_validation; };
         int GetMc1FollowFix() const { return m_mc1_follow_fix; }; // -1 config.json, 0 off, 1 on
+        int GetMc1Mode() const { return m_mc1_mode; }; // -1 config.json, 0 classic, 1 enhanced
         GameType GetGameType() const { return m_game_type; };
         const std::vector<std::string>& GetUnknownParams() const { return m_unknown_params; };
 
@@ -167,6 +168,7 @@ class CommandLineParser {
         bool m_use_old_map_drawing;
         bool m_vulkan_validation;
         int m_mc1_follow_fix;
+        int m_mc1_mode;
         GameType m_game_type;
         std::vector<std::string> m_unknown_params;
 		int m_test_save_index;

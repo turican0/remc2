@@ -31,6 +31,8 @@ static GameRenderInterface* mc1Renderer = nullptr;
 // the renderer of the config, as MC2 chooses it (EventsFunctions)
 static GameRenderInterface* CreateMc1Renderer()
 {
+	// port: mc1Mode classic draws as far as the original (the grid of 2A700), enhanced by viewDistanceScale
+	const uint8_t viewDistanceScale = mc1EnhancedRenderActive ? (uint8_t)::viewDistanceScale : 1;
 	if (m_render == "HW")
 		return new GameRenderHW(*workScreen_12EFF4_12EFE4, palette_AE428_AE418, viewDistanceScale);
 	if (m_render == "Original")

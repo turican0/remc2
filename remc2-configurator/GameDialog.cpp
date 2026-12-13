@@ -56,7 +56,17 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
 	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain); a creature of a dead leader goes alone (the original can freeze a puff of smoke).");
 
+	auto* modeLabel = new wxStaticText(mc1Parent, wxID_ANY, "Mode:");
+	const wxString modes[] = { "Enhanced", "Classic" };
+	m_mc1Mode = new wxChoice(mc1Parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, 2, modes);
+	m_mc1Mode->SetSelection(g.m_Mc1Enhanced ? 0 : 1);
+	m_mc1Mode->SetToolTip("Enhanced: the creatures and the mana balls move as far as the view reaches, the entities, the view distance and the reflections by the settings. Classic: the limits of the original (24 tiles, 1000 entities, its view distance and reflections), the fixes and the UI of the port kept.");
+	wxBoxSizer* modeRow = new wxBoxSizer(wxHORIZONTAL);
+	modeRow->Add(modeLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	modeRow->Add(m_mc1Mode, wxSizerFlags(0));
+
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
+	mc1Box->Add(modeRow, innerFlags);
 	mc1Box->Add(entityRow, innerFlags);
 	mc1Box->Add(m_mc1SpellMenu, innerFlags);
 	mc1Box->Add(m_mc1FollowFix, innerFlags);
@@ -94,5 +104,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
 	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
+	g.m_Mc1Enhanced = m_mc1Mode->GetSelection() != 1;
 	return g;
 }
