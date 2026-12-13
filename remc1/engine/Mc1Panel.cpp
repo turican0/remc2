@@ -131,6 +131,13 @@ static bool LargeMapScreen()
 	return mc1LargeMapScreen && !LowRes() && !DefaultResolutions();
 }
 
+// the picture of the spell under the mouse (sprite 1) is taller than the cell (sprite 3), the original reaches over the
+// next row and below the table
+static int32_t SpellHoverBelow()
+{
+	return (std::max)(spritesIndex[1].height_5 - spritesIndex[3].height_5, 0);
+}
+
 static int32_t LargeMapWidth()
 {
 	return UiScreenHeight() * 0x17E / 0x19E;
@@ -141,7 +148,7 @@ uint8_t Mc1SpellTableScale(uint8_t scale)
 	if (!LargeMapScreen())
 		return scale;
 	int32_t tableScale = (UiScreenWidth() - LargeMapWidth() - 2) / (4 * 0x40);
-	while (tableScale > scale && Mc1SpellTableHeight((uint8_t)tableScale) > UiScreenHeight() * 2 / 3)
+	while (tableScale > scale && Mc1SpellTableHeight((uint8_t)tableScale) + SpellHoverBelow() * tableScale > UiScreenHeight() * 2 / 3)
 		tableScale--;
 	return (uint8_t)(std::clamp)(tableScale, (int32_t)scale, 255);
 }
@@ -152,10 +159,10 @@ void Mc1SpellTablePosition(int16_t* posX, int16_t* posY, uint8_t scale)
 	*posY = 0xA2;
 	if (LargeMapScreen())
 	{
-		// port: in the bottom right corner, at the scale of the table
+		// port: in the bottom right corner, at the scale of the table, the room of the spell under the mouse below it
 		const uint8_t tableScale = Mc1SpellTableScale(scale);
 		*posX = (int16_t)(std::max)(UiScreenWidth() - Mc1SpellTableWidth(tableScale), 0);
-		*posY = (int16_t)(std::max)(UiScreenHeight() - Mc1SpellTableHeight(tableScale), 0);
+		*posY = (int16_t)(std::max)(UiScreenHeight() - Mc1SpellTableHeight(tableScale) - SpellHoverBelow() * tableScale, 0);
 		return;
 	}
 	if (LowResScaled())
@@ -529,7 +536,7 @@ static void DrawSpellKey(int32_t x, int32_t y, Type_Mc1Entity* spell, Type_Mc1En
 	}
 }
 
-void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int32_t selected, uint8_t scale, int32_t cellHeight)
+void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int32_t selected, uint8_t scale)
 {
 	if (spell <= Entities())
 		return;
@@ -544,24 +551,14 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 	if (spell->word_0x30_48 < 0x40 && spell->word_0x30_48 && spell->word_0x32_50 > 0x40 && mc1Settings_AE408_AE3F8->colorIndex_0x5D_93[1])
 		return;
 	const int32_t s = scale;
-	bitmap_pos_struct_t back = spritesIndex[spell->word_0x30_48 ? 2 : 1];
-	bitmap_pos_struct_t icon = spritesIndex[(int8_t)spell->model_0x41_65 + 6];
-	// port: cut to the cell of the spells table (cellHeight, enhanced), the bars at its bottom; the original reaches
-	// 6 rows below the cell, over the next row
-	int32_t barY = 0x24;
-	if (cellHeight > 0 && back.height_5 > cellHeight)
-	{
-		back.height_5 = (uint8_t)cellHeight;
-		icon.height_5 = (uint8_t)(std::min)((int32_t)icon.height_5, cellHeight);
-		barY = (std::min)(barY, cellHeight - 5);
-	}
+	const bitmap_pos_struct_t& back = spritesIndex[spell->word_0x30_48 ? 2 : 1];
 	if (selected)
 		DrawSprite(x, y, back, scale);
 	else
 		BlendSprite(x, y, back, -1, scale);
-	DrawSprite(x, y, icon, scale);
+	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
 	// the rest of the mana of the owner to the next cast as the bar, the casts as the dots (two in a column)
-	FillRect(x + 4 * s, y + barY * s, BarLength(owner->mana_0x8C_140 % spell->dword_0x88_136, 0x38, spell->dword_0x88_136, s), 4 * s, bar);
+	FillRect(x + 4 * s, y + 0x24 * s, BarLength(owner->mana_0x8C_140 % spell->dword_0x88_136, 0x38, spell->dword_0x88_136, s), 4 * s, bar);
 	// VR and the enhanced bars (BarLength) at a bigger scale: the casts as a continuous bar, the original dotted
 	const bool solidDots = Mc1HwVr() || (mc1EnhancedRenderActive && s > 1);
 	int32_t casts = owner->mana_0x8C_140 / spell->dword_0x88_136;
@@ -569,16 +566,16 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 		for (int32_t i = 0; i < 2 && casts; i++, casts--)
 		{
 			if (solidDots)
-				FillRect(x + (4 + column * 2) * s, y + (barY + i * 2) * s, 2 * s, 2 * s, dot);
+				FillRect(x + (4 + column * 2) * s, y + (0x24 + i * 2) * s, 2 * s, 2 * s, dot);
 			else if (s == 1)
-				PutPixel(x + 4 + column * 2, y + barY + i * 2, dot);
+				PutPixel(x + 4 + column * 2, y + 0x24 + i * 2, dot);
 			else
-				FillRect(x + (4 + column * 2) * s, y + (barY + i * 2) * s, s, s, dot);
+				FillRect(x + (4 + column * 2) * s, y + (0x24 + i * 2) * s, s, s, dot);
 		}
 	// the charge of the spell
 	if (spell->byte_0x3E_62 && (int8_t)spell->byte_0x3D_61 > 0)
-		FillRect(x + 4 * s, y + barY * s, BarLength((int8_t)spell->byte_0x3D_61, 0x37, (int8_t)spell->byte_0x3E_62, s), 4 * s, colorLookup_AD168_AD158[0xF0]);
-	DrawSpellKey(x, y, spell, owner, back, scale);
+		FillRect(x + 4 * s, y + 0x24 * s, BarLength((int8_t)spell->byte_0x3D_61, 0x37, (int8_t)spell->byte_0x3E_62, s), 4 * s, colorLookup_AD168_AD158[0xF0]);
+	DrawSpellKey(x, y, spell, owner, spritesIndex[1], scale);
 }
 
 void DrawSpellAbsent_23CF0_23CF0(int32_t x, int32_t y, int32_t model, uint8_t scale)

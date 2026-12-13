@@ -408,9 +408,7 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 				selectedX = (std::max)((std::min)(selectedX, UiScreenWidth() - back.width_4 * scale), 0);
 				selectedY = (std::max)((std::min)(selectedY, UiScreenHeight() - back.height_5 * scale), 0);
 			}
-			// port: enhanced within its cell
-			const int32_t cut = mc1EnhancedRenderActive && !(*videoMode_12F02E_12F01E & 1) ? spritesIndex[3].height_5 : 0;
-			DrawSpellIcon_23D40_23D40((int16_t)selectedX, (int16_t)selectedY, &Entities()[index], 1, scale, cut);
+			DrawSpellIcon_23D40_23D40((int16_t)selectedX, (int16_t)selectedY, &Entities()[index], 1, scale);
 		}
 	}
 	DrawMap(state, player, vrWorld);

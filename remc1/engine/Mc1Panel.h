@@ -38,7 +38,7 @@ void Mc1MapSize(int32_t* width, int32_t* height, uint8_t scale);
 void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX = 0, int16_t posY = 0, uint8_t scale = 1);
 // the spell of the slot: the mana of the owner per cast, the charge, the key number (pd+34Ch flash), darkened
 // without castle mana
-void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int32_t selected, uint8_t scale = 1, int32_t cellHeight = 0);
+void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int32_t selected, uint8_t scale = 1);
 // the spells mode: a spell not got (the shape of its icon over the cell)
 void DrawSpellAbsent_23CF0_23CF0(int32_t x, int32_t y, int32_t model, uint8_t scale = 1);
 // the spells mode: the cell of a got spell with its key, darkened without castle mana
