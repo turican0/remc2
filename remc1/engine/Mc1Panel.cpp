@@ -123,10 +123,41 @@ int32_t Mc1SpellTableHeight(uint8_t scale)
 	return 6 * spritesIndex[3].height_5 * scale;
 }
 
+// port: the map screen over 640x480 (not the low res UI): the map down to the bottom of the screen and up to the spells
+// table, the table in the bottom right corner as big as it fits beside the map of 17Eh x 19Eh (an integer scale, at
+// most 2/3 of the height), the view of the world above the table
+static bool LargeMapScreen()
+{
+	return mc1LargeMapScreen && !LowRes() && !DefaultResolutions();
+}
+
+static int32_t LargeMapWidth()
+{
+	return UiScreenHeight() * 0x17E / 0x19E;
+}
+
+uint8_t Mc1SpellTableScale(uint8_t scale)
+{
+	if (!LargeMapScreen())
+		return scale;
+	int32_t tableScale = (UiScreenWidth() - LargeMapWidth() - 2) / (4 * 0x40);
+	while (tableScale > scale && Mc1SpellTableHeight((uint8_t)tableScale) > UiScreenHeight() * 2 / 3)
+		tableScale--;
+	return (uint8_t)(std::clamp)(tableScale, (int32_t)scale, 255);
+}
+
 void Mc1SpellTablePosition(int16_t* posX, int16_t* posY, uint8_t scale)
 {
 	*posX = 0x180;
 	*posY = 0xA2;
+	if (LargeMapScreen())
+	{
+		// port: in the bottom right corner, at the scale of the table
+		const uint8_t tableScale = Mc1SpellTableScale(scale);
+		*posX = (int16_t)(std::max)(UiScreenWidth() - Mc1SpellTableWidth(tableScale), 0);
+		*posY = (int16_t)(std::max)(UiScreenHeight() - Mc1SpellTableHeight(tableScale), 0);
+		return;
+	}
 	if (LowResScaled())
 	{
 		// port: the low res UI at another game resolution: against the right edge and as far up from the bottom as the
@@ -149,6 +180,13 @@ void Mc1MapSize(int32_t* width, int32_t* height, uint8_t scale)
 	// the spells table (2 pixels as the original 17Eh and 180h) and within the screen
 	int16_t tableX, tableY;
 	Mc1SpellTablePosition(&tableX, &tableY, scale);
+	if (LargeMapScreen())
+	{
+		// port: down to the bottom of the screen and up to the spells table
+		*width = (std::max)(tableX - 2, 0);
+		*height = UiScreenHeight();
+		return;
+	}
 	*width = (std::max)((std::min)(0x17E * scale, tableX - 2), 0);
 	*height = (std::min)(0x19E * scale, UiScreenHeight());
 }

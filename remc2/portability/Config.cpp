@@ -210,6 +210,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1MapEdgeFlags = ReadBoolValue(game, "mc1MapEdgeFlags");
 		if (game.contains("mc1MapDiscs"))
 			gameValues.m_Mc1MapDiscs = ReadBoolValue(game, "mc1MapDiscs");
+		if (game.contains("mc1LargeMapScreen"))
+			gameValues.m_Mc1LargeMapScreen = ReadBoolValue(game, "mc1LargeMapScreen");
 	}
 	return gameValues;
 }
@@ -895,6 +897,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetBool(game, "mc1FarReflections", gameSettings.m_Mc1FarReflections);
 	SetBool(game, "mc1MapEdgeFlags", gameSettings.m_Mc1MapEdgeFlags);
 	SetBool(game, "mc1MapDiscs", gameSettings.m_Mc1MapDiscs);
+	SetBool(game, "mc1LargeMapScreen", gameSettings.m_Mc1LargeMapScreen);
 	game.erase("mc1MaxGameFps"); // one maxGameFps for all the games now
 }
 

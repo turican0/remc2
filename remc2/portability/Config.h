@@ -238,6 +238,7 @@ public:
 			bool m_Mc1FarReflections = true; // MC1 / HW: mc1FarReflections
 			bool m_Mc1MapEdgeFlags = true; // MC1 / HW: mc1MapEdgeFlags
 			bool m_Mc1MapDiscs = true; // MC1 / HW: mc1MapDiscs
+			bool m_Mc1LargeMapScreen = true; // MC1 / HW: mc1LargeMapScreen
 		};
 
 		struct Mouse

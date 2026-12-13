@@ -269,7 +269,8 @@
 					"mc1FarActive: Magic Carpet 1 / Hidden Worlds (enhanced): the mana balls fall and roll everywhere (as Magic Carpet 2) and the creatures move as far as the view reaches, the original freezes them 24 tiles away from the player",
 					"mc1FarReflections: Magic Carpet 1 / Hidden Worlds (enhanced): the reflections in the water also from high up, the original stops them over the height 4096",
 					"mc1MapEdgeFlags: Magic Carpet 1 / Hidden Worlds: the flags of the castles out of the map at its edge, towards the castle",
-					"mc1MapDiscs: Magic Carpet 1 / Hidden Worlds: the dots of the map as crosses (640x480) and discs growing with the resolution, false squares"
+					"mc1MapDiscs: Magic Carpet 1 / Hidden Worlds: the dots of the map as crosses (640x480) and discs growing with the resolution, false squares",
+					"mc1LargeMapScreen: Magic Carpet 1 / Hidden Worlds: over 640x480 the map of the map screen down to the bottom, the spells table as big as it fits"
 				],
 				"maxGameFps": 20,
 				"menuFps": 30,
@@ -280,7 +281,8 @@
 				"mc1FarActive": true,
 				"mc1FarReflections": true,
 				"mc1MapEdgeFlags": true,
-				"mc1MapDiscs": true
+				"mc1MapDiscs": true,
+				"mc1LargeMapScreen": true
 			},
 			"controls": {
 				"mouse": [

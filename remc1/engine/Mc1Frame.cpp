@@ -1,5 +1,6 @@
 #include "Mc1Frame.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -340,9 +341,10 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 	Type_Mc1Entity* wizard = &Entities()[player.entityIndex_0x0A_10];
 	const uint8_t* playerData = wizard->playerData_0xA0_160;
 	// port: the table placed and scaled as the MC2 spell menu; the original 180h, A2h / C2h at 640x480 and 320x200
-	const uint8_t scale = Mc1UiScale();
+	const uint8_t uiScale = Mc1UiScale();
 	int16_t tableX, tableY;
-	Mc1SpellTablePosition(&tableX, &tableY, scale);
+	Mc1SpellTablePosition(&tableX, &tableY, uiScale);
+	const uint8_t scale = Mc1SpellTableScale(uiScale); // port: bigger than the UI over 640x480 (the map screen)
 	const int32_t cellWidth = 0x40 * scale;
 	const int32_t cellHeight = spritesIndex[3].height_5 * scale;
 	int32_t x = tableX;
@@ -397,7 +399,17 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 	{
 		const int16_t index = ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[settings->selectedSpell_0x16_22] * 2);
 		if (index > 0)
+		{
+			// port: the bigger picture of the spell under the mouse kept on the screen (the spells table in the corner of
+			// the large map screen, the original has room below the table)
+			if (!(*videoMode_12F02E_12F01E & 1))
+			{
+				const bitmap_pos_struct_t& back = spritesIndex[1];
+				selectedX = (std::max)((std::min)(selectedX, UiScreenWidth() - back.width_4 * scale), 0);
+				selectedY = (std::max)((std::min)(selectedY, UiScreenHeight() - back.height_5 * scale), 0);
+			}
 			DrawSpellIcon_23D40_23D40((int16_t)selectedX, (int16_t)selectedY, &Entities()[index], 1, scale);
+		}
 	}
 	DrawMap(state, player, vrWorld);
 }

@@ -77,6 +77,10 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_mc1MapDiscs = new wxCheckBox(mc1Parent, wxID_ANY, "Round map dots");
 	m_mc1MapDiscs->SetValue(g.m_Mc1MapDiscs);
 	m_mc1MapDiscs->SetToolTip("The dots of the map as a cross of 5 pixels at 640x480 and discs at higher resolutions (else squares).");
+	m_mc1LargeMapScreen = new wxCheckBox(mc1Parent, wxID_ANY, "Large map screen");
+	m_mc1LargeMapScreen->SetValue(g.m_Mc1LargeMapScreen);
+	m_mc1LargeMapScreen->SetToolTip("Over 640x480 the map screen has the map down to the bottom and a bigger spells table, the view of the world smaller.");
+
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
 	mc1Box->Add(modeRow, innerFlags);
 	mc1Box->Add(entityRow, innerFlags);
@@ -86,6 +90,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	mc1Box->Add(m_mc1FarReflections, innerFlags);
 	mc1Box->Add(m_mc1MapEdgeFlags, innerFlags);
 	mc1Box->Add(m_mc1MapDiscs, innerFlags);
+	mc1Box->Add(m_mc1LargeMapScreen, innerFlags);
 
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
@@ -125,5 +130,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1FarReflections = m_mc1FarReflections->GetValue();
 	g.m_Mc1MapEdgeFlags = m_mc1MapEdgeFlags->GetValue();
 	g.m_Mc1MapDiscs = m_mc1MapDiscs->GetValue();
+	g.m_Mc1LargeMapScreen = m_mc1LargeMapScreen->GetValue();
 	return g;
 }
