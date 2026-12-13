@@ -26,7 +26,7 @@ void ProjectileToCastle_53980_53CC0(Type_Mc1Entity* projectile);
 void LowerByBox_524E0_52820(Type_Mc1Entity* entity);
 void AimAt_52500_52840(Type_Mc1Entity* projectile, Type_Mc1Entity* target);
 void HomeTo_52550_52890(Type_Mc1Entity* projectile, Type_Mc1Entity* target);
-void CountHit_526C0(Type_Mc1Entity* projectile, Type_Mc1Entity* hit, Type_Mc1Entity* target);
+void CountHit_526C0_52A00(Type_Mc1Entity* projectile, Type_Mc1Entity* hit, Type_Mc1Entity* target);
 uint32_t AimValue_54A90_54FC0(Type_Mc1Entity* projectile, Type_Mc1Entity* target, uint16_t maxYaw, uint16_t maxPitch);
 uint32_t AimValueCastle_54BD0_55100(Type_Mc1Entity* projectile, Type_Mc1Entity* target, uint16_t maxYaw, uint16_t maxPitch);
 int32_t FindTarget_54520_548B0(Type_Mc1Entity* projectile);
