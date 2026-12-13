@@ -313,6 +313,17 @@ static void FillRect(int32_t x, int32_t y, int32_t width, int32_t height, uint8_
 		memset(row, color, columns);
 }
 
+// port (mc1Mode enhanced): the length of a bar (value * full / total) at the scale continuous, as MC2, the original
+// in steps of the scale (value * full / total * scale)
+static int32_t BarLength(int32_t value, int32_t full, int32_t total, int32_t scale)
+{
+	if (!total)
+		return 0;
+	if (mc1EnhancedRenderActive)
+		return (int32_t)((int64_t)value * full * scale / total);
+	return value * full / total * scale;
+}
+
 // 22810: the bar of the value up to the width
 static void DrawBar(int32_t x, int32_t y, int32_t width, int32_t height, int32_t value, uint8_t color)
 {
@@ -392,21 +403,21 @@ void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX, int16_t p
 			BlendSprite(x, y, spritesIndex[MC1_HEALTH_PANEL], -1, scale);
 		DrawSprite(x + 2 * s, y, spritesIndex[castle->word_0x1A_26 + 0x2B], scale);
 		DrawSprite(x + 0x26 * s, y, spritesIndex[42], scale);
-		DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, castle->life_0x0C_12 * 64 / castle->maxLife_0x08_8 * s, life);
+		DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, BarLength(castle->life_0x0C_12, 64, castle->maxLife_0x08_8, s), life);
 		// the mana of the castle and of the balloons (pd+134h) of the mana of the level; blinking when full
 		const int32_t total = settings->manaStats_0xB8_184.total_0x04;
 		const int32_t held = castle->mana_0x8C_140 + ReadS32(playerData + 0x134);
 		if (held == castle->dword_0x88_136)
 		{
 			if (settings->colorIndex_0x5D_93[2] == 1)
-				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, castle->dword_0x88_136 * 64 / total * s, maxMana);
+				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(castle->dword_0x88_136, 64, total, s), maxMana);
 			else
-				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, held * 64 / total * s, mana);
+				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(held, 64, total, s), mana);
 		}
 		else
 		{
-			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, castle->dword_0x88_136 * 64 / total * s, maxMana);
-			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, held * 64 / total * s, mana);
+			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(castle->dword_0x88_136, 64, total, s), maxMana);
+			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(held, 64, total, s), mana);
 		}
 		if (!(settings->flags_0x00_0 & 0x10))
 		{
@@ -454,8 +465,8 @@ void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX, int16_t p
 			if (balloon <= Entities())
 				continue;
 			if (balloon->life_0x0C_12 >= 0)
-				DrawBar(x + 0x3A * s, y + (0x0A + i * 2) * s, 0x40 * s, 2 * s, balloon->life_0x0C_12 * 0x40 / balloon->maxLife_0x08_8 * s, life);
-			DrawBar(x + 0x3A * s, y + (0x1C + i * 2) * s, 0x40 * s, 2 * s, balloon->mana_0x8C_140 * 0x40 / balloon->dword_0x88_136 * s, mana);
+				DrawBar(x + 0x3A * s, y + (0x0A + i * 2) * s, 0x40 * s, 2 * s, BarLength(balloon->life_0x0C_12, 0x40, balloon->maxLife_0x08_8, s), life);
+			DrawBar(x + 0x3A * s, y + (0x1C + i * 2) * s, 0x40 * s, 2 * s, BarLength(balloon->mana_0x8C_140, 0x40, balloon->dword_0x88_136, s), mana);
 		}
 	}
 	else
@@ -479,9 +490,9 @@ void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX, int16_t p
 		DrawSprite(x + 2 * s, y, spritesIndex[43], scale);
 		DrawSprite(x + 0x26 * s, y, spritesIndex[42], scale);
 	}
-	DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, wizard->life_0x0C_12 * 64 / wizard->maxLife_0x08_8 * s, life);
-	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, wizard->dword_0x88_136 * 64 / settings->manaStats_0xB8_184.total_0x04 * s, maxMana);
-	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, wizard->mana_0x8C_140 * 64 / settings->manaStats_0xB8_184.total_0x04 * s, mana);
+	DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, BarLength(wizard->life_0x0C_12, 64, wizard->maxLife_0x08_8, s), life);
+	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(wizard->dword_0x88_136, 64, settings->manaStats_0xB8_184.total_0x04, s), maxMana);
+	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(wizard->mana_0x8C_140, 64, settings->manaStats_0xB8_184.total_0x04, s), mana);
 	if (!(settings->flags_0x00_0 & 0x10))
 	{
 		FillRect(x + 0x3A * s + markX, y + 0x18 * s, 2 * s, 2 * s, mark);
@@ -540,8 +551,9 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 		BlendSprite(x, y, back, -1, scale);
 	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
 	// the rest of the mana of the owner to the next cast as the bar, the casts as the dots (two in a column)
-	FillRect(x + 4 * s, y + 0x24 * s, owner->mana_0x8C_140 % spell->dword_0x88_136 * 0x38 / spell->dword_0x88_136 * s, 4 * s, bar);
-	const bool solidDots = Mc1HwVr();
+	FillRect(x + 4 * s, y + 0x24 * s, BarLength(owner->mana_0x8C_140 % spell->dword_0x88_136, 0x38, spell->dword_0x88_136, s), 4 * s, bar);
+	// VR and the enhanced bars (BarLength) at a bigger scale: the casts as a continuous bar, the original dotted
+	const bool solidDots = Mc1HwVr() || (mc1EnhancedRenderActive && s > 1);
 	int32_t casts = owner->mana_0x8C_140 / spell->dword_0x88_136;
 	for (int32_t column = 0; column < 0x1B && casts; column++)
 		for (int32_t i = 0; i < 2 && casts; i++, casts--)
@@ -555,7 +567,7 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 		}
 	// the charge of the spell
 	if (spell->byte_0x3E_62 && (int8_t)spell->byte_0x3D_61 > 0)
-		FillRect(x + 4 * s, y + 0x24 * s, (int8_t)spell->byte_0x3D_61 * 0x37 / (int8_t)spell->byte_0x3E_62 * s, 4 * s, colorLookup_AD168_AD158[0xF0]);
+		FillRect(x + 4 * s, y + 0x24 * s, BarLength((int8_t)spell->byte_0x3D_61, 0x37, (int8_t)spell->byte_0x3E_62, s), 4 * s, colorLookup_AD168_AD158[0xF0]);
 	DrawSpellKey(x, y, spell, owner, spritesIndex[1], scale);
 }
 
