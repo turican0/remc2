@@ -206,6 +206,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1FarActive = ReadBoolValue(game, "mc1FarActive");
 		if (game.contains("mc1FarReflections"))
 			gameValues.m_Mc1FarReflections = ReadBoolValue(game, "mc1FarReflections");
+		if (game.contains("mc1MapEdgeFlags"))
+			gameValues.m_Mc1MapEdgeFlags = ReadBoolValue(game, "mc1MapEdgeFlags");
 		if (game.contains("mc1MapDiscs"))
 			gameValues.m_Mc1MapDiscs = ReadBoolValue(game, "mc1MapDiscs");
 	}
@@ -891,6 +893,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetString(game, "mc1Mode", gameSettings.m_Mc1Enhanced ? "enhanced" : "classic");
 	SetBool(game, "mc1FarActive", gameSettings.m_Mc1FarActive);
 	SetBool(game, "mc1FarReflections", gameSettings.m_Mc1FarReflections);
+	SetBool(game, "mc1MapEdgeFlags", gameSettings.m_Mc1MapEdgeFlags);
 	SetBool(game, "mc1MapDiscs", gameSettings.m_Mc1MapDiscs);
 	game.erase("mc1MaxGameFps"); // one maxGameFps for all the games now
 }

@@ -53,6 +53,7 @@ bool mc1FollowFix = true;
 bool mc1Enhanced = true;
 bool mc1FarActive = true;
 bool mc1FarReflectionsOption = true;
+bool mc1MapEdgeFlags = true;
 bool mc1MapDiscs = true;
 int menuFps = 30;
 int displayIndex = 0;
@@ -231,6 +232,7 @@ bool SetConfig() {
 	mc1Enhanced = settingsValue.m_Game.m_Mc1Enhanced;
 	mc1FarActive = settingsValue.m_Game.m_Mc1FarActive;
 	mc1FarReflectionsOption = settingsValue.m_Game.m_Mc1FarReflections;
+	mc1MapEdgeFlags = settingsValue.m_Game.m_Mc1MapEdgeFlags;
 	mc1MapDiscs = settingsValue.m_Game.m_Mc1MapDiscs;
 	if (CommandLineParams.GetMc1Mode() >= 0)
 		mc1Enhanced = CommandLineParams.GetMc1Mode() != 0; // --mc1_enhanced / --mc1_classic

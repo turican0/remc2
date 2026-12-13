@@ -236,6 +236,7 @@ public:
 			bool m_Mc1Enhanced = true; // MC1 / HW: mc1Mode enhanced (true) or classic (false, the limits of the original)
 			bool m_Mc1FarActive = true; // MC1 / HW: mc1FarActive
 			bool m_Mc1FarReflections = true; // MC1 / HW: mc1FarReflections
+			bool m_Mc1MapEdgeFlags = true; // MC1 / HW: mc1MapEdgeFlags
 			bool m_Mc1MapDiscs = true; // MC1 / HW: mc1MapDiscs
 		};
 
