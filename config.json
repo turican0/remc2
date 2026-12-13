@@ -267,7 +267,8 @@
 					"mc1FollowFix: Magic Carpet 1 / Hidden Worlds fixed creature chains (dragon segments, a dead leader), false as the original",
 					"mc1Mode: Magic Carpet 1 / Hidden Worlds: enhanced (mc1FarActive, mc1EntityLimit, the view distance of gameDetail and mc1FarReflections as set) or classic (as the original: 24 tiles, 1000 entities, the view distance and the reflections of the original; the fixes and the UI of the port kept)",
 					"mc1FarActive: Magic Carpet 1 / Hidden Worlds (enhanced): the mana balls fall and roll everywhere (as Magic Carpet 2) and the creatures move as far as the view reaches, the original freezes them 24 tiles away from the player",
-					"mc1FarReflections: Magic Carpet 1 / Hidden Worlds (enhanced): the reflections in the water also from high up, the original stops them over the height 4096"
+					"mc1FarReflections: Magic Carpet 1 / Hidden Worlds (enhanced): the reflections in the water also from high up, the original stops them over the height 4096",
+					"mc1MapDiscs: Magic Carpet 1 / Hidden Worlds: the dots of the map as crosses (640x480) and discs growing with the resolution, false squares"
 				],
 				"maxGameFps": 20,
 				"menuFps": 30,
@@ -276,7 +277,8 @@
 				"mc1FollowFix": true,
 				"mc1Mode": "enhanced",
 				"mc1FarActive": true,
-				"mc1FarReflections": true
+				"mc1FarReflections": true,
+				"mc1MapDiscs": true
 			},
 			"controls": {
 				"mouse": [

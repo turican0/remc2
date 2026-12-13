@@ -82,6 +82,7 @@ extern bool mc1FollowFix; // MC1 / HW: the fixed creature chain (not in the regr
 extern bool mc1Enhanced; // MC1 / HW: mc1Mode enhanced, false classic (not in the regressions and the DOSBox input)
 extern bool mc1FarActive; // MC1 / HW: mc1FarActive of config.json
 extern bool mc1FarReflectionsOption; // MC1 / HW: mc1FarReflections of config.json
+extern bool mc1MapDiscs; // MC1 / HW: mc1MapDiscs of config.json
 extern int menuFps; // the menus of both games (config.json game menuFps), 0 unlocked
 extern int displayIndex;
 extern int windowResWidth;

@@ -9,6 +9,7 @@
 #include "Mc1Graphics.h"
 #include "Mc1Shared.h"
 #include "../../remc2/engine/CommandLineParser.h"
+#include "../../remc2/engine/read_config.h"
 
 static_assert(MAP_SPANS_COUNT / 2 >= GAME_RES_MAX_HEIGHT, "the rows of the minimap in mapSpans_F4960");
 int16_t (* const minimapRows_12C1F0_12C1E0)[2] = reinterpret_cast<int16_t (*)[2]>(mapSpans_F4960);
@@ -179,6 +180,35 @@ static bool MinimapPoint(const Type_Mc1Position& position, int32_t worldX, int32
 	return *x >= minimapRows_12C1F0_12C1E0[*y][1] && *x < minimapRows_12C1F0_12C1E0[*y][0];
 }
 
+// port: the radius of the dots of the map by their size (markScale): 0 a pixel (320), 1 a cross of 5 pixels (640x480),
+// then filled discs growing with the resolution
+static int32_t MarkRadius(uint8_t markScale)
+{
+	return markScale <= 1 ? 0 : (markScale + 1) / 2;
+}
+
+// port: a dot of the map as a filled disc of the radius centred on (x, y), within the rows of the minimap: 0 a pixel,
+// 1 a cross of 5 pixels, more round (x^2 + y^2 <= r^2 + r)
+static void DrawMarkDisc(uint8_t* screen, uint32_t pitch, int32_t x, int32_t y, int32_t width, int32_t height, int32_t radius, uint8_t color)
+{
+	const int32_t limit = radius <= 1 ? radius * radius : radius * radius + radius;
+	for (int32_t dy = -radius; dy <= radius; dy++)
+	{
+		const int32_t py = y + dy;
+		if (py < 0 || py >= height)
+			continue;
+		for (int32_t dx = -radius; dx <= radius; dx++)
+		{
+			const int32_t px = x + dx;
+			if (dx * dx + dy * dy > limit || px < 0 || px >= width)
+				continue;
+			if (px < minimapRows_12C1F0_12C1E0[py][1] || px >= minimapRows_12C1F0_12C1E0[py][0])
+				continue;
+			screen[px + py * pitch] = color;
+		}
+	}
+}
+
 void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t worldX, int32_t worldY, int32_t width, int32_t height,
 	int32_t yaw, int32_t scale, int32_t /*unused*/, int32_t /*mode*/, uint8_t uiScale)
 {
@@ -339,7 +369,11 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 		{
 			if (markScale > 1)
 			{
-				DrawMapBlock(screen, nullptr, x - blipShift, y - blipShift, (uint16_t)width, (uint16_t)height, size * markScale, color, false);
+				// port: a cross, then a disc (MarkRadius), the big ones (size 2) a step bigger; else a block
+				if (mc1MapDiscs)
+					DrawMarkDisc(screen, pitch, x, y, width, height, MarkRadius(markScale) + size - 1, color);
+				else
+					DrawMapBlock(screen, nullptr, x - blipShift, y - blipShift, (uint16_t)width, (uint16_t)height, size * markScale, color, false);
 				continue;
 			}
 			pixel[0] = color;

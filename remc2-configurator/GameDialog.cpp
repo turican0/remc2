@@ -71,6 +71,9 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	m_mc1FarReflections = new wxCheckBox(mc1Parent, wxID_ANY, "Reflections from high up");
 	m_mc1FarReflections->SetValue(g.m_Mc1FarReflections);
 	m_mc1FarReflections->SetToolTip("Enhanced: the water reflects also from high up (the original switches the reflection off over the height 4096).");
+	m_mc1MapDiscs = new wxCheckBox(mc1Parent, wxID_ANY, "Round map dots");
+	m_mc1MapDiscs->SetValue(g.m_Mc1MapDiscs);
+	m_mc1MapDiscs->SetToolTip("The dots of the map as a cross of 5 pixels at 640x480 and discs at higher resolutions (else squares).");
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
 	mc1Box->Add(modeRow, innerFlags);
 	mc1Box->Add(entityRow, innerFlags);
@@ -78,6 +81,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	mc1Box->Add(m_mc1FollowFix, innerFlags);
 	mc1Box->Add(m_mc1FarActive, innerFlags);
 	mc1Box->Add(m_mc1FarReflections, innerFlags);
+	mc1Box->Add(m_mc1MapDiscs, innerFlags);
 
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
@@ -115,5 +119,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1Enhanced = m_mc1Mode->GetSelection() != 1;
 	g.m_Mc1FarActive = m_mc1FarActive->GetValue();
 	g.m_Mc1FarReflections = m_mc1FarReflections->GetValue();
+	g.m_Mc1MapDiscs = m_mc1MapDiscs->GetValue();
 	return g;
 }
