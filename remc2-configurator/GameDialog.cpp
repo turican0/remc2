@@ -65,11 +65,15 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	modeRow->Add(modeLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
 	modeRow->Add(m_mc1Mode, wxSizerFlags(0));
 
+	m_mc1FarActive = new wxCheckBox(mc1Parent, wxID_ANY, "Far mana balls and creatures move");
+	m_mc1FarActive->SetValue(g.m_Mc1FarActive);
+	m_mc1FarActive->SetToolTip("Enhanced: the mana balls fall and roll everywhere and the creatures move as far as the view reaches (the original freezes them 24 tiles away). Not while recording for DOSBox.");
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
 	mc1Box->Add(modeRow, innerFlags);
 	mc1Box->Add(entityRow, innerFlags);
 	mc1Box->Add(m_mc1SpellMenu, innerFlags);
 	mc1Box->Add(m_mc1FollowFix, innerFlags);
+	mc1Box->Add(m_mc1FarActive, innerFlags);
 
 	// ── OK / Cancel ──────────────────────────────────────────────────────────
 	wxStdDialogButtonSizer* btnSizer = new wxStdDialogButtonSizer();
@@ -105,5 +109,6 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
 	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
 	g.m_Mc1Enhanced = m_mc1Mode->GetSelection() != 1;
+	g.m_Mc1FarActive = m_mc1FarActive->GetValue();
 	return g;
 }

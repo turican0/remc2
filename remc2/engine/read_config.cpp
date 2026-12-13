@@ -51,6 +51,7 @@ int mc1EntityLimit = 32767;
 bool mc1SpellMenu = true;
 bool mc1FollowFix = true;
 bool mc1Enhanced = true;
+bool mc1FarActive = true;
 int menuFps = 30;
 int displayIndex = 0;
 int windowResWidth = 640;
@@ -226,6 +227,7 @@ bool SetConfig() {
 	if (CommandLineParams.GetMc1FollowFix() >= 0)
 		mc1FollowFix = CommandLineParams.GetMc1FollowFix() != 0; // --mc1_follow_fix / --no_mc1_follow_fix
 	mc1Enhanced = settingsValue.m_Game.m_Mc1Enhanced;
+	mc1FarActive = settingsValue.m_Game.m_Mc1FarActive;
 	if (CommandLineParams.GetMc1Mode() >= 0)
 		mc1Enhanced = CommandLineParams.GetMc1Mode() != 0; // --mc1_enhanced / --mc1_classic
 	if (settingsValue.m_Game.m_SkipIntro)
