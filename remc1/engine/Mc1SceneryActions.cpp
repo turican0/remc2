@@ -761,6 +761,17 @@ void WizardManaAction_275C0_275C0(Type_Mc1Entity* entity)
 				entities[i].owner_0x90_144 = taker;
 		}
 	}
+	// enhanced: else the balls to its owner (possessed) or none, not to the freed index (a new spell there got their mana
+	// as the cost)
+	else if (mc1EnhancedActive)
+	{
+		Type_Mc1Entity* entities = mc1Entities;
+		for (int i = 1; i < mc1EntityCount; i++)
+		{
+			if (entities[i].owner_0x90_144 == (uint16_t)EntityIndex(entity))
+				entities[i].owner_0x90_144 = entity->owner_0x90_144;
+		}
+	}
 	entity->mails_0x5A_90[1].sender_4 = 0;
 	MarkToFree_41E80_421C0(entity);
 }
