@@ -147,6 +147,7 @@ namespace remc2_installer
 								new File(new Id("TIFF_DLL"), @"..\x64\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\x64\Release\vulkan-1.dll"),
 								new File(new Id("OPENXR_LOADER_DLL"), @"..\x64\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\x64\Release\jsoncpp.dll"),
 								new File(new Id("MC_HD_LOGO_PNG"), @"..\x64\Release\mc2_hd_logo.png"),
 #else
 								new File(new Id("BROTLICOMMON_DLL"), @"..\Release\brotlicommon.dll"),
@@ -171,6 +172,7 @@ namespace remc2_installer
 								new File(new Id("TIFF_DLL"), @"..\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\Release\vulkan-1.dll"),
 								new File(new Id("OPENXR_LOADER_DLL"), @"..\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\Release\jsoncpp.dll"),
 								new File(new Id("MC_HD_LOGO_PNG"), @"..\Release\mc2_hd_logo.png"),
 #endif
 #if WIN64
