@@ -139,6 +139,7 @@ namespace remc2_installer
 								new File(new Id("TIFF_DLL"), @"..\x64\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\x64\Release\vulkan-1.dll"),
 								new File(new Id("OPENXR_LOADER_DLL"), @"..\x64\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\x64\Release\jsoncpp.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\x64\Release\images\*.png")),
 #else
@@ -164,6 +165,7 @@ namespace remc2_installer
 								new File(new Id("TIFF_DLL"), @"..\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\Release\vulkan-1.dll"),
 								new File(new Id("OPENXR_LOADER_DLL"), @"..\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\Release\jsoncpp.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\Release\images\*.png")),
 #endif
@@ -210,7 +212,6 @@ namespace remc2_installer
 									{
 										ComponentCondition = "MC1FIXEDMENUGRAPHICS=\"yes\""
 									}),
-								// the MC1 pause and spell menus: the PNGs only (not the .xcf they are made from), always installed
 								new Dir(new Id("MC1MENUGRAPHICS_INSTALLDIR"), @"MC1\graphics\menu",
 									new Files(@"..\enhancedassets\MC1\graphics\menu\*.png")),
 								new Dir(new Id("MC1LANGUAGES_INSTALLDIR"), @"MC1\languages",
