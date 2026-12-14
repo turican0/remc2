@@ -442,6 +442,21 @@ void TurnToEntity_52610_52950(Type_Mc1Entity* projectile, Type_Mc1Entity* target
 	ProjectileSteer(projectile);
 }
 
+// enhanced: the wizard of the projectile with a castle, or one of its castles before the first size (not in 32h yet)
+static bool CastleBegun(Type_Mc1Entity* projectile)
+{
+	if (ReadS16(Entities()[(int16_t)projectile->id_0x18_24].playerData_0xA0_160 + 0x32))
+		return true;
+	for (int32_t i = 1; i < mc1EntityCount; i++)
+	{
+		const Type_Mc1Entity* entity = &Entities()[i];
+		if (entity->class_0x40_64 == 3 && entity->model_0x41_65 == 2 && entity->id_0x18_24 == projectile->id_0x18_24
+			&& !entity->word_0x1A_26 && !(entity->flags_0x10_16 & 0x400))
+			return true;
+	}
+	return false;
+}
+
 void ProjectileToPlace_53B50_53E90(Type_Mc1Entity* projectile)
 {
 	// to target_0x96 (the ground ahead), there the entity of byte_0x44 / byte_0x45 (the castle); the first frame checks
@@ -483,6 +498,13 @@ void ProjectileToPlace_53B50_53E90(Type_Mc1Entity* projectile)
 	}
 	if (!done)
 		return;
+	// enhanced: another castle of the wizard landed first (standing or begun): this one gone (more may fly, the place
+	// looked for)
+	if (mc1EnhancedActive && projectile->byte_0x44_68 == 3 && projectile->byte_0x45_69 == 2 && CastleBegun(projectile))
+	{
+		MarkToFree_41E80_421C0(projectile);
+		return;
+	}
 	if (blocked)
 		ProjectileFly(projectile, (uint16_t)((projectile->word_0x1E_30 + 0x400) & 0x7FF));
 	if (Type_Mc1Entity* created = CreateEntity_373F0_377B0(&projectile->position_0x48_72, (int8_t)projectile->byte_0x44_68, (int8_t)projectile->byte_0x45_69))
