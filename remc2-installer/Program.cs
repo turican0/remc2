@@ -138,6 +138,7 @@ namespace remc2_installer
 								new File(new Id("PCRE2_16_DLL"), @"..\x64\Release\pcre2-16.dll"),
 								new File(new Id("TIFF_DLL"), @"..\x64\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\x64\Release\vulkan-1.dll"),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\x64\Release\openxr_loader.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\x64\Release\images\*.png")),
 #else
@@ -162,6 +163,7 @@ namespace remc2_installer
 								new File(new Id("PCRE2_16_DLL"), @"..\Release\pcre2-16.dll"),
 								new File(new Id("TIFF_DLL"), @"..\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\Release\vulkan-1.dll"),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\Release\openxr_loader.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\Release\images\*.png")),
 #endif
