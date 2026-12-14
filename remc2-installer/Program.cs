@@ -210,6 +210,11 @@ namespace remc2_installer
 									{
 										ComponentCondition = "MC1FIXEDMENUGRAPHICS=\"yes\""
 									}),
+								// the MC1 pause and spell menus: the PNGs only (not the .xcf they are made from), always installed
+								new Dir(new Id("MC1MENUGRAPHICS_INSTALLDIR"), @"MC1\graphics\menu",
+									new Files(@"..\enhancedassets\MC1\graphics\menu\*.png")),
+								new Dir(new Id("MC1LANGUAGES_INSTALLDIR"), @"MC1\languages",
+									new Files(@"..\enhancedassets\MC1\languages\*.*")),
 								new Dir(new Id("SPEECH_INSTALLDIR"), @"MC2\CD_Files\SPEECH",
 									new Files(@"..\enhancedassets\MC2\sound\speech\*.*")
 									{
