@@ -805,10 +805,10 @@ void PuffAction_24F60_24F60(Type_Mc1Entity* entity)
 	if (!(entity->flags_0x10_16 & 2))
 	{
 		const uint16_t tile = Tile((entity->position_0x48_72.x + 0x80) >> 8, (entity->position_0x48_72.y + 0x80) >> 8);
-		// 33800 gets cl and dl as the registers are left: cl the flags byte 2 (dl after 11F50 not known: 0), after
-		// 120B0 cl 0 (its last cell row) and dl the radius
+		// 33800 gets cl and dl as the registers are left: cl the flags byte 2, dl the DOS address of the position (11F50
+		// edx = entity + 48h, the entities at 26AF3h); after 120B0 cl 0 (its last cell row) and dl the radius
 		uint8_t callerCl = (uint8_t)(entity->flags_0x10_16 >> 16);
-		uint8_t callerDl = 0;
+		uint8_t callerDl = (uint8_t)(0x26AF3 + EntityIndex(entity) * 0xA4 + 0x48);
 		if (!(entity->flags_0x10_16 & 0x10000))
 		{
 			SendMailAround_120B0_120B0(entity, 0, (uint16_t)entity->word_0x2C_44);
