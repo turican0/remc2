@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "Mc1Blocks.h"
 #include "Mc1Files.h"
@@ -14,6 +16,8 @@
 #include "Mc1Screen.h"
 #include "Mc1Shared.h"
 #include "../../remc2/engine/read_config.h"
+#include "../../remc2/portability/port_filesystem.h"
+#include "../../remc2/utilities/BitmapIO.h"
 
 static Type_Mc1Entity* Entities()
 {
@@ -723,6 +727,87 @@ bool Mc1SpellMenuUsable(Type_Mc1Entity* wizard, int32_t index)
 	return !entity->dword_0x84_132 || (castle && entity->dword_0x84_132 <= Entities()[castle].mana_0x8C_140);
 }
 
+// port: the back of the spell under the mouse in the spell menu, enhancedassets/MC1/graphics/menu/spell_selected.png
+// stretched over the cell (so it stays within the menu); the colours to the palette of the game (alpha < 128
+// transparent), again when the palette changes
+static bool spellSelectedLoaded = false;
+static int32_t spellSelectedWidth = 0;
+static int32_t spellSelectedHeight = 0;
+static std::vector<uint8_t> spellSelectedRgba; // empty: the PNG is missing
+static std::vector<int16_t> spellSelectedPixels; // the colours of the palette, -1 transparent
+static uint64_t spellSelectedPalette = 0;
+
+static bool PrepareSpellSelected()
+{
+	if (!spellSelectedLoaded)
+	{
+		spellSelectedLoaded = true;
+		const std::string folder = GetSubDirectoryPath("MC1/graphics/menu");
+		RGBAImage image;
+		const std::string path = folder + "/spell_selected.png";
+		if (!folder.empty() && BitmapIO::ReadImagePNG(path.c_str(), image) && image.width > 0 && image.height > 0)
+		{
+			spellSelectedWidth = image.width;
+			spellSelectedHeight = image.height;
+			spellSelectedRgba = image.pixels;
+		}
+	}
+	if (spellSelectedRgba.empty() || !palette_AE428_AE418)
+		return false;
+	uint64_t palette = 0xCBF29CE484222325ull;
+	for (int i = 0; i < 768; i++)
+		palette = (palette ^ palette_AE428_AE418[i]) * 0x100000001B3ull;
+	if (palette != spellSelectedPalette)
+	{
+		spellSelectedPalette = palette;
+		spellSelectedPixels.assign((size_t)spellSelectedWidth * spellSelectedHeight, -1);
+		for (size_t i = 0; i < spellSelectedPixels.size(); i++)
+		{
+			const uint8_t* rgba = &spellSelectedRgba[i * 4];
+			if (rgba[3] >= 128)
+				spellSelectedPixels[i] = FindNearestColor_5CC70_5D180(palette_AE428_AE418, rgba[0] >> 2, rgba[1] >> 2, rgba[2] >> 2);
+		}
+	}
+	return true;
+}
+
+static void DrawSpellSelected(int32_t x, int32_t y, int32_t width, int32_t height)
+{
+	const int32_t step = LowRes() ? 2 : 1; // the low res UI: a pixel of the screen for 2 of the coordinates
+	for (int32_t dy = 0; dy < height; dy += step)
+	{
+		const int16_t* row = &spellSelectedPixels[(size_t)(dy * spellSelectedHeight / height) * spellSelectedWidth];
+		for (int32_t dx = 0; dx < width; dx += step)
+		{
+			const int16_t pixel = row[dx * spellSelectedWidth / width];
+			if (pixel >= 0)
+				PutPixel(x + dx, y + dy, (uint8_t)pixel);
+		}
+	}
+}
+
+// the spell under the mouse: as its cell (24230) on the back of spell_selected.png; without the PNG the cell drawn
+// solid (selected)
+static void DrawSpellMenuSelected(int32_t x, int32_t y, int32_t width, int32_t height, Type_Mc1Entity* spell, uint8_t scale)
+{
+	if (!PrepareSpellSelected())
+	{
+		DrawSpellCell_24230_24230(x, y, spell, 1, scale);
+		return;
+	}
+	if (spell <= Entities())
+		return;
+	SetFont_5A3C0_5A8D0(1);
+	Type_Mc1Entity* owner = &Entities()[spell->word_0x2A_42];
+	if (owner <= Entities())
+		return;
+	if (spell->word_0x30_48 < 0x40 && spell->word_0x30_48 && spell->word_0x32_50 > 0x40 && mc1Settings_AE408_AE3F8->colorIndex_0x5D_93[1])
+		return;
+	DrawSpellSelected(x, y, width, height);
+	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
+	DrawSpellKey(x, y, spell, owner, spritesIndex[3], scale);
+}
+
 void DrawMc1SpellMenu(Type_Mc1Entity* wizard, uint8_t scale)
 {
 	const uint8_t* playerData = wizard->playerData_0xA0_160;
@@ -738,11 +823,12 @@ void DrawMc1SpellMenu(Type_Mc1Entity* wizard, uint8_t scale)
 		else if (index != hover || !Mc1SpellMenuUsable(wizard, index))
 			DrawSpellCell_24230_24230(x, y, &Entities()[entityIndex], 0, scale);
 	}
-	// the usable spell under the mouse larger, over its neighbours (as the spells table)
+	// port: the usable spell under the mouse on the back of spell_selected.png, within its cell (the larger icon of the
+	// spells table, 23D40, would hang below the menu and off the screen)
 	if (Mc1SpellMenuUsable(wizard, hover))
 	{
 		int32_t x, y, width, height;
 		Mc1SpellMenuCell(hover, scale, &x, &y, &width, &height);
-		DrawSpellIcon_23D40_23D40(x, y, &Entities()[ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[hover] * 2)], 1, scale);
+		DrawSpellMenuSelected(x, y, width, height, &Entities()[ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[hover] * 2)], scale);
 	}
 }

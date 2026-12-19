@@ -388,11 +388,6 @@ install(
 )
 install(
     DIRECTORY
-    ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics
-    DESTINATION bin/MC1
-)
-install(
-    DIRECTORY
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/languages
     DESTINATION bin/MC1
 )
@@ -412,6 +407,13 @@ install(
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/high-res
     ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/fixed
     DESTINATION bin/MC1/graphics
+)
+# the pause and spell menus: the PNGs only, not the .xcf they are made from
+install(
+    DIRECTORY
+    ${CMAKE_SOURCE_DIR}/enhancedassets/MC1/graphics/menu
+    DESTINATION bin/MC1/graphics
+    FILES_MATCHING PATTERN "*.png"
 )
 install(
     DIRECTORY
