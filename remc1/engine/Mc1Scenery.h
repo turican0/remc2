@@ -53,3 +53,6 @@ Type_Mc1Entity* CreateScenery54_3B970_3BCB0(Type_Mc1Position* position);
 Type_Mc1Entity* CreateScenery55_3BA00_3BD40(Type_Mc1Position* position);
 Type_Mc1Entity* CreateScenery56_3BA90_3BDD0(Type_Mc1Position* position);
 void SetManaSprite_274D0_274D0(Type_Mc1Entity* entity);
+// the sprite of a mana ball by its mana and the colour of its owner (274D0), step: the size 0-7
+int16_t ManaSprite(const Type_Mc1Entity* entity, int16_t* step);
+bool IsManaSprite(int16_t sprite);

@@ -965,7 +965,8 @@ void LevelResults_4E5B0_4E8F0()
 	mainMenuItem_12CBCE_12CBBE = mc1Settings_AE408_AE3F8->levelIndex_0x11_17 == 50 ? 10 : 2;
 }
 
-// 4D560 / 4D8A0 (the menu item 10, after the last level): the outro, then the game ends
+// 4D560 / 4D8A0 (the menu item 10, after the last level): the outro, then the game ends (port: started again to the
+// main menu, Mc1Main)
 void PlayOutro_4D560_4D8A0()
 {
 	if (!inputDevices_90B23_90B23)
@@ -985,6 +986,7 @@ void PlayOutro_4D560_4D8A0()
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
 	menuDone_96880_96880 = 1;
 	state->players_0x340B_13323[state->currentPlayer_0x08_8].exitGame_0x04_4 = 1;
+	mc1RestartToMenu = 1; // port
 	const uint32_t start = timerTicks_AC5D4_AC5C4;
 	while (timerTicks_AC5D4_AC5C4 - start < 0x1E0)
 		WaitForEvents();

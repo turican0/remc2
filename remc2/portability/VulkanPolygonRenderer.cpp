@@ -374,7 +374,7 @@ bool VulkanPolygonRenderer::CreateSwapchain(int width, int height)
 		.build();
 
 	if (!swapRet)
-		throw std::runtime_error("Failed to create swapchain: " + swapRet.error().message());
+		return false; // a minimized window (the extent 0 x 0): tried again in BeginFrame
 
 	m_vkbSwapchain = swapRet.value();
 	m_swapchain = m_vkbSwapchain.swapchain;
@@ -396,6 +396,7 @@ void VulkanPolygonRenderer::DestroySwapchain()
 	m_swapchainImages.clear();
 
 	vkb::destroy_swapchain(m_vkbSwapchain);
+	m_vkbSwapchain = vkb::Swapchain{};
 	m_swapchain = VK_NULL_HANDLE;
 }
 
@@ -406,8 +407,18 @@ void VulkanPolygonRenderer::Resize(int windowWidth, int windowHeight)
 	m_windowWidth = windowWidth;
 	m_windowHeight = windowHeight;
 
+	// a minimized window has no surface to draw into (the extent 0 x 0, the swapchain not made: an exception before)
+	VkSurfaceCapabilitiesKHR capabilities{};
+	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_physicalDevice, m_surface, &capabilities);
+	if (windowWidth <= 0 || windowHeight <= 0 || capabilities.currentExtent.width == 0 || capabilities.currentExtent.height == 0)
+	{
+		m_swapchainLost = true;
+		return;
+	}
 	DestroySwapchain();
-	CreateSwapchain(windowWidth, windowHeight);
+	m_swapchainLost = !CreateSwapchain(windowWidth, windowHeight);
+	if (m_swapchainLost)
+		return;
 
 	m_framebuffers.resize(m_swapchainImageViews.size());
 	for (size_t i = 0; i < m_swapchainImageViews.size(); i++)
@@ -2092,6 +2103,12 @@ void VulkanPolygonRenderer::DestroyFrameData()
 
 bool VulkanPolygonRenderer::BeginFrame(SDL_Surface* hudSurface, const uint8_t* hudAlpha, SDL_Rect srcRect, SDL_Rect destRect)
 {
+	if (m_swapchainLost)
+	{
+		Resize(m_windowWidth, m_windowHeight);
+		if (m_swapchainLost)
+			return false; // still minimized: the frame skipped
+	}
 	OnBeginFrame();
 
 	FrameData& frame = m_frames[m_currentFrame];

@@ -47,6 +47,10 @@ extern uint8_t mc1StartLevelPending;
 // RNC packed) instead of the level of levels.dat / ddlevels.dat (LoadLevelData_3E100_3E440) until the menu is back
 extern std::string mc1CustomLevelPath;
 extern uint8_t mc1CustomLevelActive;
+// port: -menu, the game straight to the main menu without the intros (SkipSoundSetup)
+extern uint8_t mc1StartInMenu;
+// port: the outro played: the game started again in a new process with -menu (Mc1Main), the original ends
+extern uint8_t mc1RestartToMenu;
 extern uint8_t inputDevices_90B23_90B23;
 extern uint8_t joystickFound_B7700_B76F0;
 extern uint8_t byte_A9058_A9058;

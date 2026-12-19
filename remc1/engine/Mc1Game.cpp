@@ -58,6 +58,8 @@ uint8_t mc1ResultsAfterLevel = 0;
 uint8_t mc1StartLevelPending = 0;
 std::string mc1CustomLevelPath;
 uint8_t mc1CustomLevelActive = 0;
+uint8_t mc1StartInMenu = 0;
+uint8_t mc1RestartToMenu = 0;
 uint8_t inputDevices_90B23_90B23 = 0;
 uint8_t joystickFound_B7700_B76F0 = 0;
 uint8_t byte_A9058_A9058 = 0;
@@ -416,6 +418,8 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 			mc1AsGame = 1; // port
 		else if (!_stricmp("loadslot", option) && i + 1 < argc)
 			mc1LoadSlot = argv[++i]; // port
+		else if (!_stricmp("menu", option))
+			mc1StartInMenu = 1; // port
 		else if (!_stricmp("setsound", option))
 			setSound = 1;
 		else if (!_stricmp("demo", option))

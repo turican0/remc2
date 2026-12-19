@@ -492,6 +492,6 @@ void SkipSoundSetup()
 	if ((menuFlags_12CBD5_12CBC5 & 2) && (menuFlags_12CBD5_12CBC5 & 4) && !(inputFlags_12CAE4_12CAD4[0] & 0x40))
 		mainMenuItem_12CBCE_12CBBE = 2;
 	else
-		mainMenuItem_12CBCE_12CBBE = 7;
+		mainMenuItem_12CBCE_12CBBE = mc1StartInMenu ? 2 : 7; // -menu: no intros
 	inputFlags_12CAE4_12CAD4[0] &= 0xBE;
 }
