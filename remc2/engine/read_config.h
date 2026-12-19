@@ -84,7 +84,7 @@ extern bool mc1FarActive; // MC1 / HW: mc1FarActive of config.json
 extern bool mc1FarReflectionsOption; // MC1 / HW: mc1FarReflections of config.json
 extern bool mc1MapEdgeFlags; // MC1 / HW: mc1MapEdgeFlags of config.json
 extern bool mc1MapDiscs; // MC1 / HW: mc1MapDiscs of config.json
-extern bool mc1LargeMapScreen; // MC1 / HW: mc1LargeMapScreen of config.json
+extern bool mc1ContinuousManaBars; // MC1 / HW: mc1ContinuousManaBars of config.json
 extern int menuFps; // the menus of both games (config.json game menuFps), 0 unlocked
 extern int displayIndex;
 extern int windowResWidth;

@@ -5,10 +5,17 @@
 
 class GameDialog : public SaveCancelDialog {
 public:
-	GameDialog(wxWindow* parent, const Config::Settings::Game& g);
+	GameDialog(wxWindow* parent, const Config::Settings::Game& g, const Config::Settings::Graphics& graphics);
 	Config::Settings::Game GetSettings() const;
+	// the graphics with the changes of the Enhanced / Classic buttons; GraphicsChanged false without them
+	Config::Settings::Graphics GetGraphics() const { return m_graphics; }
+	bool GraphicsChanged() const { return m_graphicsChanged; }
 
 private:
+	void ApplyPreset(bool enhanced);
+
+	Config::Settings::Graphics m_graphics;
+	bool m_graphicsChanged = false;
 	wxSpinCtrl* m_maxGameFps = nullptr;
 	wxCheckBox* m_skipIntro = nullptr;
 	wxSpinCtrl* m_mc1EntityLimit = nullptr;
@@ -19,6 +26,6 @@ private:
 	wxCheckBox* m_mc1FarReflections = nullptr;
 	wxCheckBox* m_mc1MapEdgeFlags = nullptr;
 	wxCheckBox* m_mc1MapDiscs = nullptr;
-	wxCheckBox* m_mc1LargeMapScreen = nullptr;
+	wxCheckBox* m_mc1ContinuousManaBars = nullptr;
 	wxSpinCtrl* m_menuFps = nullptr;
 };

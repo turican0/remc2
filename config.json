@@ -270,7 +270,7 @@
 					"mc1FarReflections: Magic Carpet 1 / Hidden Worlds (enhanced): the reflections in the water also from high up, the original stops them over the height 4096",
 					"mc1MapEdgeFlags: Magic Carpet 1 / Hidden Worlds: the flags of the castles out of the map at its edge, towards the castle",
 					"mc1MapDiscs: Magic Carpet 1 / Hidden Worlds: the dots of the map as crosses (640x480) and discs growing with the resolution, false squares",
-					"mc1LargeMapScreen: Magic Carpet 1 / Hidden Worlds: over 640x480 the map of the map screen down to the bottom, the spells table as big as it fits"
+					"mc1ContinuousManaBars: Magic Carpet 1 / Hidden Worlds: shows spell mana bars using solid bars the same as Magic Carpet 2"
 				],
 				"maxGameFps": 20,
 				"menuFps": 30,
@@ -280,9 +280,9 @@
 				"mc1Mode": "enhanced",
 				"mc1FarActive": true,
 				"mc1FarReflections": true,
-				"mc1MapEdgeFlags": true,
+				"mc1MapEdgeFlags": false,
 				"mc1MapDiscs": true,
-				"mc1LargeMapScreen": true
+				"mc1ContinuousManaBars": true
 			},
 			"controls": {
 				"mouse": [

@@ -127,12 +127,12 @@ int32_t Mc1SpellTableHeight(uint8_t scale)
 	return 6 * spritesIndex[3].height_5 * scale;
 }
 
-// port: the map screen over 640x480 (not the low res UI): the map down to the bottom of the screen and up to the spells
+// port: the map screen at any resolution but 320x200 and 640x480 (DefaultResolutions, not the low res UI): the map down to the bottom of the screen and up to the spells
 // table, the table in the bottom right corner as big as it fits beside the map of 17Eh x 19Eh (an integer scale, at
 // most 2/3 of the height), the view of the world above the table
 static bool LargeMapScreen()
 {
-	return mc1LargeMapScreen && !LowRes() && !DefaultResolutions();
+	return !LowRes() && !DefaultResolutions();
 }
 
 // the picture of the spell under the mouse (sprite 1) is taller than the cell (sprite 3), the original reaches over the
@@ -324,13 +324,13 @@ static void FillRect(int32_t x, int32_t y, int32_t width, int32_t height, uint8_
 		memset(row, color, columns);
 }
 
-// port (mc1Mode enhanced): the length of a bar (value * full / total) at the scale continuous, as MC2, the original
+// port (mc1ContinuousManaBars): the length of a bar (value * full / total) at the scale continuous, as MC2, the original
 // in steps of the scale (value * full / total * scale)
 static int32_t BarLength(int32_t value, int32_t full, int32_t total, int32_t scale)
 {
 	if (!total)
 		return 0;
-	if (mc1EnhancedRenderActive)
+	if (mc1ContinuousManaBars)
 		return (int32_t)((int64_t)value * full * scale / total);
 	return value * full / total * scale;
 }
@@ -563,8 +563,8 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
 	// the rest of the mana of the owner to the next cast as the bar, the casts as the dots (two in a column)
 	FillRect(x + 4 * s, y + 0x24 * s, BarLength(owner->mana_0x8C_140 % spell->dword_0x88_136, 0x38, spell->dword_0x88_136, s), 4 * s, bar);
-	// VR and the enhanced bars (BarLength) at a bigger scale: the casts as a continuous bar, the original dotted
-	const bool solidDots = Mc1HwVr() || (mc1EnhancedRenderActive && s > 1);
+	// mc1ContinuousManaBars: the casts as a continuous bar, the original dotted
+	const bool solidDots = mc1ContinuousManaBars;
 	int32_t casts = owner->mana_0x8C_140 / spell->dword_0x88_136;
 	for (int32_t column = 0; column < 0x1B && casts; column++)
 		for (int32_t i = 0; i < 2 && casts; i++, casts--)

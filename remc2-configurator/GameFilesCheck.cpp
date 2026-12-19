@@ -161,6 +161,11 @@ std::vector<wxString> GameFilesCheck::Missing(const Config::Settings::Paths& pat
 	return missing;
 }
 
+bool GameFilesCheck::HasFiles(const std::string& folder)
+{
+	return FolderHasFiles(folder);
+}
+
 wxString GameFilesCheck::ToText(const std::vector<wxString>& missing)
 {
 	wxString text;
