@@ -962,7 +962,8 @@ void LevelResults_4E5B0_4E8F0()
 		StopMusic_20E60_20E60();
 		StopAllSamples_5D010_5D520();
 	}
-	mainMenuItem_12CBCE_12CBBE = mc1Settings_AE408_AE3F8->levelIndex_0x11_17 == 50 ? 10 : 2;
+	// 4EE42 / 4F182: the last level 32h, HW 19h
+	mainMenuItem_12CBCE_12CBBE = mc1Settings_AE408_AE3F8->levelIndex_0x11_17 == (mc1Variant == MC1_VARIANT_HW ? 25 : 50) ? 10 : 2;
 }
 
 // 4D560 / 4D8A0 (the menu item 10, after the last level): the outro, then the game ends (port: started again to the
