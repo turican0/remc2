@@ -1,5 +1,6 @@
 #include "Mc1World.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "Mc1Entity.h"
@@ -17,6 +18,7 @@
 #include "Mc1Shared.h"
 #include "Mc1Screen.h"
 #include "Mc1Sound.h"
+#include "../../remc2/engine/read_config.h"
 #include "../../remc2/engine/Scene.h"
 #include "../../remc2/portability/port_sdl_vga_mouse.h"
 #include "../../remc2/shared/EventDispatcher.h"
@@ -258,6 +260,17 @@ void UpdateCreatureAlerts_54F00_55430()
 		UpdateCreatureAlert_54F80_554B0(entity);
 }
 
+// port (mc1Mode enhanced): the mana balls (class 10, models 27h, 28h) always, as MC2 moves its mana everywhere (the
+// original leaves a ball 24 tiles away hanging in the air till the player comes near); the creatures within the view
+// distance (24 tiles times viewDistanceScale), without the wrap of the original
+static bool AlertedEnhanced(const Type_Mc1Entity* entity, int32_t dx, int32_t dy)
+{
+	if (entity->class_0x40_64 == 0x0A)
+		return true;
+	const int64_t range = 0x1800LL * (std::max)(viewDistanceScale, 1);
+	return (int64_t)dx * dx + (int64_t)dy * dy < range * range;
+}
+
 int32_t UpdateCreatureAlert_54F80_554B0(Type_Mc1Entity* entity)
 {
 	// byte_0x3A counts down and is passed to the segments (word_0x36), byte_0x3B waits; near the player it starts at 10h
@@ -276,7 +289,7 @@ int32_t UpdateCreatureAlert_54F80_554B0(Type_Mc1Entity* entity)
 	Type_Mc1Entity* player = &Entities()[CurrentPlayer().entityIndex_0x0A_10];
 	int32_t dy = (int16_t)(player->position_0x48_72.y - entity->position_0x48_72.y);
 	int32_t dx = (int16_t)(player->position_0x48_72.x - entity->position_0x48_72.x);
-	if ((int32_t)((uint32_t)(dx * dx) + (uint32_t)(dy * dy)) < 0x2400000) // wraps like the original
+	if (mc1EnhancedActive && mc1FarActive ? AlertedEnhanced(entity, dx, dy) : (int32_t)((uint32_t)(dx * dx) + (uint32_t)(dy * dy)) < 0x2400000) // wraps like the original
 	{
 		// the original passes edx of the distance, dy * dy
 		entity->word_0x30_48 = (int16_t)IntegerSqrt_410CE_4140E(dy * dy);

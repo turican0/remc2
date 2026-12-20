@@ -200,6 +200,18 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1SpellMenu = ReadBoolValue(game, "mc1SpellMenu");
 		if (game.contains("mc1FollowFix"))
 			gameValues.m_Mc1FollowFix = ReadBoolValue(game, "mc1FollowFix");
+		if (game.contains("mc1Mode"))
+			gameValues.m_Mc1Enhanced = ReadStringValue(game, "mc1Mode") != "classic";
+		if (game.contains("mc1FarActive"))
+			gameValues.m_Mc1FarActive = ReadBoolValue(game, "mc1FarActive");
+		if (game.contains("mc1FarReflections"))
+			gameValues.m_Mc1FarReflections = ReadBoolValue(game, "mc1FarReflections");
+		if (game.contains("mc1MapEdgeFlags"))
+			gameValues.m_Mc1MapEdgeFlags = ReadBoolValue(game, "mc1MapEdgeFlags");
+		if (game.contains("mc1MapDiscs"))
+			gameValues.m_Mc1MapDiscs = ReadBoolValue(game, "mc1MapDiscs");
+		if (game.contains("mc1ContinuousManaBars"))
+			gameValues.m_Mc1ContinuousManaBars = ReadBoolValue(game, "mc1ContinuousManaBars");
 	}
 	return gameValues;
 }
@@ -880,6 +892,13 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetInt(game, "mc1EntityLimit", gameSettings.m_Mc1EntityLimit);
 	SetBool(game, "mc1SpellMenu", gameSettings.m_Mc1SpellMenu);
 	SetBool(game, "mc1FollowFix", gameSettings.m_Mc1FollowFix);
+	SetString(game, "mc1Mode", gameSettings.m_Mc1Enhanced ? "enhanced" : "classic");
+	SetBool(game, "mc1FarActive", gameSettings.m_Mc1FarActive);
+	SetBool(game, "mc1FarReflections", gameSettings.m_Mc1FarReflections);
+	SetBool(game, "mc1MapEdgeFlags", gameSettings.m_Mc1MapEdgeFlags);
+	SetBool(game, "mc1MapDiscs", gameSettings.m_Mc1MapDiscs);
+	game.erase("mc1LargeMapScreen"); // the large map screen at any resolution but 320x200 and 640x480 now
+	SetBool(game, "mc1ContinuousManaBars", gameSettings.m_Mc1ContinuousManaBars);
 	game.erase("mc1MaxGameFps"); // one maxGameFps for all the games now
 }
 

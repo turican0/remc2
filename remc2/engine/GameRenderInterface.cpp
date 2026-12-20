@@ -38,6 +38,8 @@ bool Mc1TerrainTypeFlat(uint8_t terrainType)
 	return terrainType == 8 || terrainType == 9;
 }
 
+bool mc1FarReflections = false;
+
 bool Mc1StereogramMode()
 {
 	return RenderMc1() && world_D41A0.m_GameSettings.m_Display.m_uiScreenSize == 2 && !world_D41A0.m_GameSettings.graphics_0x2192.xxxx_0x2193;

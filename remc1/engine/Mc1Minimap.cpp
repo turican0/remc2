@@ -1,6 +1,7 @@
 #include "Mc1Minimap.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "Mc1Blocks.h"
@@ -9,6 +10,7 @@
 #include "Mc1Graphics.h"
 #include "Mc1Shared.h"
 #include "../../remc2/engine/CommandLineParser.h"
+#include "../../remc2/engine/read_config.h"
 
 static_assert(MAP_SPANS_COUNT / 2 >= GAME_RES_MAX_HEIGHT, "the rows of the minimap in mapSpans_F4960");
 int16_t (* const minimapRows_12C1F0_12C1E0)[2] = reinterpret_cast<int16_t (*)[2]>(mapSpans_F4960);
@@ -179,6 +181,68 @@ static bool MinimapPoint(const Type_Mc1Position& position, int32_t worldX, int32
 	return *x >= minimapRows_12C1F0_12C1E0[*y][1] && *x < minimapRows_12C1F0_12C1E0[*y][0];
 }
 
+// port: a point of the minimap within its rows
+static bool InMinimap(int32_t x, int32_t y, int32_t width, int32_t height)
+{
+	return x >= 0 && x < width && y >= 0 && y < height && x >= minimapRows_12C1F0_12C1E0[y][1] && x < minimapRows_12C1F0_12C1E0[y][0];
+}
+
+// port: a castle out of the map at its edge, towards the castle (the way to it): the farthest point on the line from
+// the centre where the flag (left, top, right, bottom from the point) fits in the rows of the map
+static bool MinimapEdgePoint(const Type_Mc1Position& position, int32_t worldX, int32_t worldY, const Mc1MapProjection& projection,
+	int32_t centreX, int32_t centreY, int32_t width, int32_t height, int32_t left, int32_t top, int32_t right, int32_t bottom, int32_t* x, int32_t* y)
+{
+	const int32_t dx = (int16_t)(position.x - worldX);
+	const int32_t dy = (int16_t)(position.y - worldY);
+	const int64_t toX = projection.X(dx, dy);
+	const int64_t toY = projection.Y(dx, dy);
+	const int32_t length = (int32_t)std::sqrt((double)(toX * toX + toY * toY));
+	if (length <= 0)
+		return false;
+	for (int32_t r = (std::min)(length, width + height); r > 0; r--)
+	{
+		const int32_t px = centreX + (int32_t)(toX * r / length);
+		const int32_t py = centreY + (int32_t)(toY * r / length);
+		if (InMinimap(px - left, py - top, width, height) && InMinimap(px + right, py - top, width, height)
+			&& InMinimap(px - left, py + bottom, width, height) && InMinimap(px + right, py + bottom, width, height))
+		{
+			*x = px;
+			*y = py;
+			return true;
+		}
+	}
+	return false;
+}
+
+// port: the radius of the dots of the map by their size (markScale): 0 a pixel (320), 1 a cross of 5 pixels (640x480),
+// then filled discs growing with the resolution
+static int32_t MarkRadius(uint8_t markScale)
+{
+	return markScale <= 1 ? 0 : (markScale + 1) / 2;
+}
+
+// port: a dot of the map as a filled disc of the radius centred on (x, y), within the rows of the minimap: 0 a pixel,
+// 1 a cross of 5 pixels, more round (x^2 + y^2 <= r^2 + r)
+static void DrawMarkDisc(uint8_t* screen, uint32_t pitch, int32_t x, int32_t y, int32_t width, int32_t height, int32_t radius, uint8_t color)
+{
+	const int32_t limit = radius <= 1 ? radius * radius : radius * radius + radius;
+	for (int32_t dy = -radius; dy <= radius; dy++)
+	{
+		const int32_t py = y + dy;
+		if (py < 0 || py >= height)
+			continue;
+		for (int32_t dx = -radius; dx <= radius; dx++)
+		{
+			const int32_t px = x + dx;
+			if (dx * dx + dy * dy > limit || px < 0 || px >= width)
+				continue;
+			if (px < minimapRows_12C1F0_12C1E0[py][1] || px >= minimapRows_12C1F0_12C1E0[py][0])
+				continue;
+			screen[px + py * pitch] = color;
+		}
+	}
+}
+
 void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t worldX, int32_t worldY, int32_t width, int32_t height,
 	int32_t yaw, int32_t scale, int32_t /*unused*/, int32_t /*mode*/, uint8_t uiScale)
 {
@@ -333,13 +397,28 @@ void DrawMinimapEntities_48710_48A50(int32_t screenX, int32_t screenY, int32_t w
 			continue;
 		int32_t x, y;
 		if (!MinimapPoint(entity->position_0x48_72, worldX, worldY, projection, centreX, centreY, width, height, &x, &y))
-			continue;
+		{
+			// port: the flag of a castle out of the map at its edge, towards the castle (not in the 320 UI)
+			if (!mc1MapEdgeFlags || sprite < 0x3A || sprite >= 0x42 || (*videoMode_12F02E_12F01E & 1))
+				continue;
+			const bitmap_pos_struct_t& flag = spritesIndex[sprite];
+			const int32_t flagWidth = flag.width_4 * iconScale;
+			const int32_t flagHeight = flag.height_5 * iconScale;
+			const int32_t left = sprite < 0x3C ? 0 : flagWidth / 2;
+			if (!MinimapEdgePoint(entity->position_0x48_72, worldX, worldY, projection, centreX, centreY, width, height, left, flagHeight,
+				flagWidth - left, 0, &x, &y))
+				continue;
+		}
 		uint8_t* pixel = screen + x + y * pitch;
 		if (sprite <= 1)
 		{
 			if (markScale > 1)
 			{
-				DrawMapBlock(screen, nullptr, x - blipShift, y - blipShift, (uint16_t)width, (uint16_t)height, size * markScale, color, false);
+				// port: a cross, then a disc (MarkRadius), the big ones (size 2) a step bigger; else a block
+				if (mc1MapDiscs)
+					DrawMarkDisc(screen, pitch, x, y, width, height, MarkRadius(markScale) + size - 1, color);
+				else
+					DrawMapBlock(screen, nullptr, x - blipShift, y - blipShift, (uint16_t)width, (uint16_t)height, size * markScale, color, false);
 				continue;
 			}
 			pixel[0] = color;

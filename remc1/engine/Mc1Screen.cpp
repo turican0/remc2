@@ -419,7 +419,7 @@ void SetMapViewPort_309D0_30A10(int32_t size)
 		int32_t mapWidth, mapHeight;
 		Mc1MapSize(&mapWidth, &mapHeight, scale);
 		const int32_t left = (mapWidth / uiFactor + 3) & ~3;
-		const int32_t right = (tableX + Mc1SpellTableWidth(scale)) / uiFactor;
+		const int32_t right = (tableX + Mc1SpellTableWidth(Mc1SpellTableScale(scale))) / uiFactor;
 		*viewPortOffset_B5CA0_B5C90 = left;
 		width = (uint16_t)((std::max)(right - left, 0) & ~3);
 		height = (uint16_t)((std::max)(tableY / uiFactor, 0) & ~3);

@@ -441,7 +441,7 @@ void GameRenderNG::DrawTerrainAndParticles_3C080(__int16 posX, __int16 posY, __i
 	{
 		ProjectTiles(TerrainProjection::Reflections, mapX, mapY, steps, quadrant, posZ);
 		RotateTiles(true);
-		if (posZ < 4096)
+		if (ReflectionFromHeight(posZ)) // MC1 enhanced: also from high up
 		{
 			ForEachTileFarToNear([&](int tile) {
 				DrawReflectedTile(quad, tile);
