@@ -80,12 +80,17 @@ VR headset controllers (OpenXR: Meta Touch, Valve Index, Windows Mixed Reality, 
 
   with a VR headset (the HW renderer with openXR enabled) the hand controllers become a joystick, once the runtime
 reports them: it is used in place of the gamepad (controllerId), which comes back when the controllers go.
-  the joystick is laid out as SDL shows an XBOX controller, so the "XBox Controller" gamePad entry of config.json
-works as it is (axisYaw 3, axisPitch 4, axisLong 2, axisTrans 1, axisFireL 5, axisFireR 6, buttonMenuSelect 1, ...):
+  the active gamePad entry of config.json sets what the controls do. The "VR Controllers" button of the configurator
+fills in a layout made for them, with slower turning than for a gamepad. The axes and buttons are numbered:
   axes    1 left stick x, 2 left stick y, 3 right stick x, 4 right stick y, 5 left trigger, 6 right trigger
-  buttons 1 A, 2 B, 3 X, 4 Y, 5 left grip, 6 right grip, 8 menu (left), 9 left stick click, 10 right stick click
+  buttons 1 A, 2 B, 3 X, 4 Y, 5 left grip, 6 right grip, 7 (none), 8 menu (left), 9 left stick click, 10 right stick click
   Index: the left controller's A and B are X and Y. Mixed Reality: the touchpad clicks are A (right) and X (left).
   Vive: the touchpads are the sticks. Simple controller: select is the trigger.
+  outside flight (the main menus, and in game the pause, options, volume, chat and spell menus) the mouse pointer goes
+where a controller points. The right hand has it first; pulling the other hand's trigger gives it to that hand (that pull
+doesn't click, the next one does). Either trigger or A clicks; in the spell menu the triggers are the left and right mouse
+buttons, as in flight, so the hand that points gets the spell.
+  a red laser beam comes from the controller that has the pointer (in the headset only, not in the window).
 
 
 Logitech Attack 3 (the joystick shares flight and navigation modes, the 3-rd axis can be used for fwd-back movement)

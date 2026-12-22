@@ -256,6 +256,11 @@ void ControlsDialog::CreateJoystickPage()
 	presetSizer->Add(m_thrustmasterPresetButton, 0, wxEXPAND | wxALL, 5);
 	m_thrustmasterPresetButton->Bind(wxEVT_BUTTON, &ControlsDialog::OnThrustmasterPreset, this);
 
+	m_vrPresetButton = new wxButton(m_joystickPage, wxID_ANY, "VR Controllers");
+	m_vrPresetButton->SetToolTip("For the hand controllers of a VR headset.");
+	presetSizer->Add(m_vrPresetButton, 0, wxEXPAND | wxALL, 5);
+	m_vrPresetButton->Bind(wxEVT_BUTTON, &ControlsDialog::OnVrPreset, this);
+
 	leftCol->Add(presetSizer, 0, wxEXPAND | wxALL, 5);
 
 	// -- Controller --
@@ -690,6 +695,92 @@ void ControlsDialog::OnThrustmasterPreset(wxCommandEvent&)
 	// No zones: CurveCoords falls back to a factor of 1.0, i.e. a straight linear response
 	m_axisYawSensitivity.clear();
 	m_axisPitchSensitivity.clear();
+}
+
+// VR headset controllers (OpenXR, 1-based indices as in OpenXRControllers.h; 0 = disabled)
+// Axes:    1 = left stick X, 2 = left stick Y, 3 = right stick X, 4 = right stick Y, 5 = left trigger, 6 = right trigger
+// Buttons: 1 = A, 2 = B, 3 = X, 4 = Y, 5 = left grip, 6 = right grip, 7 = none, 8 = menu,
+//          9 = left stick click, 10 = right stick click
+void ControlsDialog::OnVrPreset(wxCommandEvent&)
+{
+	m_controllerId->SetValue(0);
+	m_buttonMiniMap->SetValue(4);
+	m_buttonSpell->SetValue(3);
+	m_buttonPauseMenu->SetValue(10);   // right stick click
+	m_buttonEsc->SetValue(8);
+	m_buttonFireL->SetValue(5);
+	m_buttonFireR->SetValue(6);
+	m_buttonMenuSelect->SetValue(1);
+	m_triggerDeadZone->SetValue(3000);
+	m_hapticEnabled->SetValue(true);
+	m_hapticMaxGain->SetValue(75);
+	m_hatNav->SetValue(0);
+	m_hatMov->SetValue(0);
+	m_hatNavInv->SetValue(false);
+	m_hatMovInv->SetValue(false);
+	m_axisLong->SetValue(2);
+	m_axisLongDeadZone->SetValue(12000);
+	m_axisLongNavDeadZone->SetValue(6000);
+	m_axisLongInv->SetValue(true);
+	m_axisTrans->SetValue(1);
+	m_axisTransInv->SetValue(false);
+	m_axisTransDeadZone->SetValue(12000);
+	m_axisTransNavDeadZone->SetValue(6000);
+	m_axisNavNs->SetValue(2);
+	m_axisNavNsInv->SetValue(false);
+	m_axisNavEw->SetValue(1);
+	m_axisNavEwInv->SetValue(false);
+	m_axisFireR->SetValue(6);
+	m_axisFireL->SetValue(5);
+	m_axisYaw->SetValue(3);
+	m_axisYawInv->SetValue(false);
+	// The yaw and pitch dead zones are compared after the sensitivity below
+	m_axisYawDeadZone->SetValue(250);
+	m_axisPitch->SetValue(4);
+	m_axisPitchInv->SetValue(false);
+	m_axisPitchDeadZone->SetValue(500);
+
+	m_axisYawSensitivity.clear();
+	m_axisYawSensitivity = {
+		{    0,  1000, 0.0055},
+		{ 1000,  2000, 0.0175},
+		{ 2000,  3000, 0.0285},
+		{ 3000,  4000, 0.0400},
+		{ 4000,  5000, 0.0515},
+		{ 5000,  6000, 0.0630},
+		{ 6000,  7000, 0.0745},
+		{ 7000,  8000, 0.0860},
+		{ 8000,  9000, 0.0970},
+		{ 9000, 10000, 0.1085},
+		{10000, 11000, 0.1200},
+		{11000, 12000, 0.1315},
+		{12000, 13000, 0.1430},
+		{13000, 14000, 0.1545},
+		{14000, 15000, 0.1660},
+		{15000, 16000, 0.1775},
+		{16000, 17000, 0.1890},
+		{17000, 18000, 0.2005},
+		{18000, 19000, 0.2120},
+		{19000, 20000, 0.2230},
+		{20000, 21000, 0.2350},
+		{21000, 22000, 0.2460},
+		{22000, 23000, 0.2575},
+		{23000, 24000, 0.2690},
+		{24000, 25000, 0.2805},
+		{25000, 26000, 0.2920},
+		{26000, 27000, 0.3035},
+		{27000, 28000, 0.3145},
+		{28000, 29000, 0.3260},
+		{29000, 30000, 0.3375},
+		{30000, 31000, 0.3490},
+		{31000, 32000, 0.3605},
+		{32000, 32768, 0.3750}
+	};
+
+	m_axisPitchSensitivity.clear();
+	m_axisPitchSensitivity = {
+		{    0, 32768, 0.3000}
+	};
 }
 
 void ControlsDialog::LoadKeyboardLayout(const wxString& layoutName)
