@@ -20,7 +20,9 @@
 // the player (a quad layer), so the headset always shows the game rather than the runtime's own home or dashboard.
 // In play, a carpet (vr/Carpet-Day.png, -Night or -Cave by the level's type) is under the player, where they sit: a
 // grid waving gently (carpet.vert), drawn into each eye over the game's view and under the HUD.
-// The hand controllers are read each frame too (OpenXRControllers) and given to the game as a joystick.
+// The hand controllers are read each frame too (OpenXRControllers) and given to the game as a joystick. Where they point
+// on the flat screen or the HUD's panel (the in-game menus are on it) moves the game's mouse outside flight, and a laser
+// beam (a thin quad layer) shows where the hand that moves it points.
 //
 // Without an OpenXR runtime or a headset it renders to the window as the base renderer does.
 class OpenXRRenderer : public VulkanPolygonRenderer
@@ -76,6 +78,10 @@ private:
 	void PollXrEvents();
 	void EndXrFrame(bool submit);
 	void SendHeadPose(bool active, const XrPosef* pose = nullptr);
+	void UpdatePointer();
+	// The laser beam from the hand that moves the mouse
+	void PlaceBeam(const XrPosef& aim, float length, XrSpace space);
+	bool CreateBeam();
 	std::vector<std::string> GetXrVulkanExtensions(const char* functionName);
 
 	// The stereo image the eyes' cells are drawn into (or, for a flat frame, its one cell)
@@ -87,6 +93,8 @@ private:
 	// The HUD on its own layer, a panel in front of the head: drawn alone (on transparent black) into m_hudTarget,
 	// copied into its headset image
 	bool HudPanelActive() const;
+	XrPosef HudPanelPose() const;
+	float HudPanelWidth() const;   // metres
 	bool EnsureHudTarget(uint32_t width, uint32_t height);
 	void DrawHudPanel(VkCommandBuffer commandBuffer);
 	// The carpet: its pictures as textures, and the pipeline that draws it (into the stereo image's render pass)
@@ -118,6 +126,13 @@ private:
 	bool m_screenPlaced = false;
 	bool m_headPoseActive = false;
 	OpenXRControllers m_controllers;   // the hand controllers: a joystick for the game
+
+	int64_t m_xrFormat = 0;            // the headset images' format (CreateEyeSwapchains)
+	EyeSwapchain m_beam;               // the laser beam's picture, written once
+	bool m_beamTried = false;          // CreateBeam was called this session
+	XrSpace m_beamSpace = XR_NULL_HANDLE;   // this frame's beam: the space it is placed in (none: no beam)
+	XrPosef m_beamPose{};
+	XrExtent2Df m_beamSize{ 0.0f, 0.0f };
 
 	VkRenderPass m_stereoRenderPass = VK_NULL_HANDLE;
 	ColourTarget m_stereoTarget;

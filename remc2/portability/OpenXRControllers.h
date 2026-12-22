@@ -17,9 +17,14 @@
 //
 // The virtual joystick is there only while the session has a controller (the runtime says which with an interaction
 // profile): it is then used in place of the configured gamepad, which comes back when the controllers go.
+//
+// Where each hand points (its aim pose) is there too, for the renderer: outside flight it moves the game's mouse
+// (OpenXRRenderer::UpdatePointer, gamepad_vr_pointer).
 class OpenXRControllers
 {
 public:
+	enum Hand { LeftHand, RightHand, HandCount };
+
 	// The actions and their bindings: after the instance, before the session
 	bool Create(XrInstance instance);
 	// The actions are used by this session (once, after it was created)
@@ -28,6 +33,10 @@ public:
 	void OnInteractionProfileChanged();
 	// Once a frame: reads the controllers (focused: the session has the input, otherwise all released)
 	void Update(bool focused);
+	// Where the hand points at that time, in baseSpace: from the pose's position along its -z. False: not tracked now
+	bool LocateAim(Hand hand, XrSpace baseSpace, XrTime time, XrPosef& pose) const;
+	// The hand's trigger as the joystick has it: -32768 released, 32767 pulled
+	Sint16 GetTrigger(Hand hand) const { return m_triggerValues[hand]; }
 	// The session goes: the joystick goes with it
 	void DetachSession();
 	void Destroy();
@@ -52,6 +61,10 @@ private:
 	XrAction m_sticks[StickCount] = { XR_NULL_HANDLE, XR_NULL_HANDLE };
 	XrAction m_triggers[TriggerCount] = { XR_NULL_HANDLE, XR_NULL_HANDLE };
 	XrAction m_buttons[ButtonCount] = {};
+	XrAction m_aims[HandCount] = { XR_NULL_HANDLE, XR_NULL_HANDLE };
+	XrSpace m_aimSpaces[HandCount] = { XR_NULL_HANDLE, XR_NULL_HANDLE };   // the session's
+	bool m_focused = false;                                // the last Update read the controllers
+	Sint16 m_triggerValues[TriggerCount] = { SDL_JOYSTICK_AXIS_MIN, SDL_JOYSTICK_AXIS_MIN };
 
 	SDL_Joystick* m_joystick = nullptr;   // the virtual joystick (this side's handle, which sets its values)
 	SDL_JoystickID m_joystickId = -1;

@@ -79,7 +79,9 @@ bool OpenXRControllers::Create(XrInstance instance)
 		CreateAction(m_buttons[RightGrip], XR_ACTION_TYPE_BOOLEAN_INPUT, "right_grip", "Right grip") &&
 		CreateAction(m_buttons[Menu], XR_ACTION_TYPE_BOOLEAN_INPUT, "menu", "Menu") &&
 		CreateAction(m_buttons[LeftStickClick], XR_ACTION_TYPE_BOOLEAN_INPUT, "left_stick_click", "Left stick click") &&
-		CreateAction(m_buttons[RightStickClick], XR_ACTION_TYPE_BOOLEAN_INPUT, "right_stick_click", "Right stick click");
+		CreateAction(m_buttons[RightStickClick], XR_ACTION_TYPE_BOOLEAN_INPUT, "right_stick_click", "Right stick click") &&
+		CreateAction(m_aims[LeftHand], XR_ACTION_TYPE_POSE_INPUT, "left_aim", "Left aim") &&
+		CreateAction(m_aims[RightHand], XR_ACTION_TYPE_POSE_INPUT, "right_aim", "Right aim");
 	if (!created)
 	{
 		Destroy();
@@ -170,6 +172,9 @@ void OpenXRControllers::SuggestBindings()
 		std::vector<XrActionSuggestedBinding> suggested;
 		for (const Binding& binding : profile.bindings)
 			suggested.push_back({ binding.action, Path(binding.path) });
+		// every controller has its aim
+		suggested.push_back({ m_aims[LeftHand], Path("/user/hand/left/input/aim/pose") });
+		suggested.push_back({ m_aims[RightHand], Path("/user/hand/right/input/aim/pose") });
 		XrInteractionProfileSuggestedBinding suggestion{ XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING };
 		suggestion.interactionProfile = Path(profile.path);
 		suggestion.countSuggestedBindings = static_cast<uint32_t>(suggested.size());
@@ -189,6 +194,17 @@ bool OpenXRControllers::AttachSession(XrSession session)
 	if (XR_FAILED(xrAttachSessionActionSets(session, &attachInfo)))
 		return false;
 	m_session = session;
+	for (int i = 0; i < HandCount; i++)
+	{
+		XrActionSpaceCreateInfo spaceInfo{ XR_TYPE_ACTION_SPACE_CREATE_INFO };
+		spaceInfo.action = m_aims[i];
+		spaceInfo.poseInActionSpace.orientation.w = 1.0f;
+		if (XR_FAILED(xrCreateActionSpace(m_session, &spaceInfo, &m_aimSpaces[i])))
+		{
+			m_aimSpaces[i] = XR_NULL_HANDLE;   // the hand does not move the mouse, the rest works
+			Logger->warn("OpenXR: the {} controller can not point", i == LeftHand ? "left" : "right");
+		}
+	}
 	return true;
 }
 
@@ -299,10 +315,23 @@ void OpenXRControllers::Update(bool focused)
 		XrActionsSyncInfo syncInfo{ XR_TYPE_ACTIONS_SYNC_INFO };
 		syncInfo.countActiveActionSets = 1;
 		syncInfo.activeActionSets = &activeSet;
-		// XR_SESSION_NOT_FOCUSED (a success) leaves the actions inactive: they read as released
-		focused = XR_SUCCEEDED(xrSyncActions(m_session, &syncInfo));
+		// XR_SESSION_NOT_FOCUSED (also a success code) counts as not focused: all released
+		focused = xrSyncActions(m_session, &syncInfo) == XR_SUCCESS;
 	}
+	m_focused = focused;
 	WriteJoystick(focused);
+}
+
+bool OpenXRControllers::LocateAim(Hand hand, XrSpace baseSpace, XrTime time, XrPosef& pose) const
+{
+	if (!m_focused || m_joystick == nullptr || m_aimSpaces[hand] == XR_NULL_HANDLE)
+		return false;
+	XrSpaceLocation location{ XR_TYPE_SPACE_LOCATION };
+	constexpr XrSpaceLocationFlags kValid = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+	if (XR_FAILED(xrLocateSpace(m_aimSpaces[hand], baseSpace, time, &location)) || (location.locationFlags & kValid) != kValid)
+		return false;
+	pose = location.pose;
+	return true;
 }
 
 // The actions' states into the joystick; not focused: all released
@@ -328,7 +357,8 @@ void OpenXRControllers::WriteJoystick(bool focused)
 		XrActionStateFloat state{ XR_TYPE_ACTION_STATE_FLOAT };
 		getInfo.action = m_triggers[i];
 		const bool active = focused && XR_SUCCEEDED(xrGetActionStateFloat(m_session, &getInfo, &state)) && state.isActive;
-		SDL_JoystickSetVirtualAxis(m_joystick, kTriggerAxes[i], TriggerAxis(active ? state.currentState : 0.0f));
+		m_triggerValues[i] = TriggerAxis(active ? state.currentState : 0.0f);
+		SDL_JoystickSetVirtualAxis(m_joystick, kTriggerAxes[i], m_triggerValues[i]);
 	}
 
 	for (int i = 0; i < ButtonCount; i++)
@@ -346,6 +376,13 @@ void OpenXRControllers::WriteJoystick(bool focused)
 void OpenXRControllers::DetachSession()
 {
 	DetachJoystick();
+	for (XrSpace& space : m_aimSpaces)
+	{
+		if (space != XR_NULL_HANDLE)
+			xrDestroySpace(space);
+		space = XR_NULL_HANDLE;
+	}
+	m_focused = false;
 	m_session = XR_NULL_HANDLE;
 }
 
@@ -360,6 +397,8 @@ void OpenXRControllers::Destroy()
 	for (XrAction& action : m_triggers)
 		action = XR_NULL_HANDLE;
 	for (XrAction& action : m_buttons)
+		action = XR_NULL_HANDLE;
+	for (XrAction& action : m_aims)
 		action = XR_NULL_HANDLE;
 	m_instance = XR_NULL_HANDLE;
 }

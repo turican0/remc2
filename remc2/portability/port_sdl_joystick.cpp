@@ -15,6 +15,7 @@
 #include <SDL2/SDL.h>"
 
 #include "../shared/EventDispatcher.h"
+#include "../engine/Basic.h"
 #include "../engine/sub_main_mouse.h"
 #include "../engine/read_config.h"
 #include "../utilities/Maths.h"
@@ -52,6 +53,8 @@ struct gamepad_state {
 	int32_t mouse_x;                ///< last seen real mouse x position
 	int32_t mouse_y;                ///< last seen real mouse y position
 	uint8_t mouse_buttons;          ///< mouse buttons held by the joystick: 0x2 left, 0x8 right
+	uint8_t trig_fire_R_button;     ///< mouse button the right trigger pressed (0x2 or 0x8), the one it releases. 0 none
+	uint8_t trig_fire_L_button;     ///< mouse button the left trigger pressed (0x2), the one it releases. 0 none
 };
 typedef struct gamepad_state gamepad_state_t;
 
@@ -95,6 +98,22 @@ haptic_state_t hs = {};
 SDL_JoystickID m_gameControllerInstanceId = -1;
 bool m_gamepadVr = false;        ///< the open joystick is the VR headset's controllers (OpenXRControllers)
 bool m_gamepadSdlClosed = false; ///< gamepad_sdl_close was called: no joystick is opened again
+
+#define      GP_VR_TAKE_OVER  0.02f  ///< how far (of the screen's size) a VR controller must move to take the pointer back
+
+///< the VR controllers as a mouse, outside flight
+struct vr_pointer_state {
+	gamepad_vr_hit_t hits[GP_VR_HANDS]; ///< where the hands point this frame
+	bool trigger[GP_VR_HANDS];      ///< triggers pulled the last time
+	bool taking[GP_VR_HANDS];       ///< the trigger is held from the pull that took the pointer: that pull is not a click
+	int hand;                       ///< the hand that moves the pointer
+	bool waiting;                   ///< something else moved the pointer: it stays until the hand moves away from the anchor
+	float anchor_x;
+	float anchor_y;
+};
+typedef struct vr_pointer_state vr_pointer_state_t;
+
+vr_pointer_state_t vrp = { {}, {}, {}, GP_VR_RIGHT, false, 0.0f, 0.0f };
 
 void haptic_open(void)
 {
@@ -216,6 +235,7 @@ void gamepad_vr_detach(void)
 		return;
 	}
 	m_gamepadVr = false;
+	gamepad_vr_pointer(nullptr);
 	if (EventDispatcher::I != nullptr) {
 		gamepad_release_all();
 	}
@@ -223,6 +243,25 @@ void gamepad_vr_detach(void)
 	if (!m_gamepadSdlClosed && (gpc.controller_id < SDL_NumJoysticks())) {
 		gamepad_open(gpc.controller_id);
 	}
+}
+
+/// \brief where the VR headset's controllers point, each frame. it is used by the next gamepad_event_mgr()
+/// \param hits one per hand (GP_VR_LEFT, GP_VR_RIGHT), or nullptr when none points at the screen
+void gamepad_vr_pointer(const gamepad_vr_hit_t *hits)
+{
+	for (int i = 0; i < GP_VR_HANDS; i++) {
+		vrp.hits[i] = (hits != nullptr) ? hits[i] : gamepad_vr_hit_t{ false, false, 0.0f, 0.0f, INT16_MIN };
+	}
+}
+
+/// \brief the hand whose VR controller moves the mouse pointer (its beam is shown in the headset)
+/// \return GP_VR_LEFT or GP_VR_RIGHT, -1 when the controllers are not a mouse: in flight, or not in use
+int gamepad_vr_pointer_hand(void)
+{
+	if (!m_gamepadVr || (gps.scene_id == Scene::FLIGHT) || (gps.scene_id == Scene::DEAD)) {
+		return -1;
+	}
+	return vrp.hand;
 }
 
 void gamepad_device_added(const int device_index)
@@ -564,6 +603,63 @@ void gamepad_axis_bool_conv(const int16_t input, bool *ret)
 	}
 }
 
+/// \brief the VR hand that moves the pointer: pulling the other hand's trigger gives it the pointer, in every menu.
+///        that pull only takes the pointer, the next one clicks
+/// \param pointing the controllers are a mouse now (outside flight). otherwise the triggers are only followed, so that
+///        one still held when a menu opens is not a new pull
+void gamepad_vr_hand_conv(const bool pointing)
+{
+	for (int i = 0; i < GP_VR_HANDS; i++) {
+		bool trigger = false;
+		gamepad_axis_bool_conv(vrp.hits[i].trigger, &trigger);
+		if (!trigger || !pointing) {
+			vrp.taking[i] = false;
+		} else if (!vrp.trigger[i] && (i != vrp.hand) && vrp.hits[i].tracked) {
+			vrp.hand = i;
+			vrp.taking[i] = true;
+			vrp.waiting = false;
+		}
+		vrp.trigger[i] = trigger;
+	}
+	// the hand's controller is off or out of sight: the other one, if it is there
+	if (pointing && !vrp.hits[vrp.hand].tracked && vrp.hits[1 - vrp.hand].tracked) {
+		vrp.hand = 1 - vrp.hand;
+		vrp.waiting = false;
+	}
+}
+
+/// \brief outside flight, the VR controller's aim as the mouse position
+/// \param  moved_elsewhere the mouse, the stick or the game itself (a menu placing the pointer on a button) moved the pointer
+/// \param  x output, in the game's mouse coordinates
+/// \param  y output, in the game's mouse coordinates
+/// \return true if the pointer goes to x, y
+bool gamepad_vr_pointer_conv(const bool moved_elsewhere, int32_t *x, int32_t *y)
+{
+	const gamepad_vr_hit_t &hit = vrp.hits[vrp.hand];
+	if (!hit.hit) {
+		vrp.waiting = false;
+		return false;
+	}
+	if (moved_elsewhere) {
+		vrp.waiting = true;
+		vrp.anchor_x = hit.x;
+		vrp.anchor_y = hit.y;
+	}
+	if (vrp.waiting) {
+		if ((SDL_fabsf(hit.x - vrp.anchor_x) < GP_VR_TAKE_OVER) && (SDL_fabsf(hit.y - vrp.anchor_y) < GP_VR_TAKE_OVER)) {
+			return false;
+		}
+		vrp.waiting = false;
+	}
+
+	// the mouse area of UpdateMouseEventData_8CB3A, which stops the pointer 2 short of the right and bottom edges
+	const int32_t width = DefaultResolutions() ? 640 : UiScreenWidth();
+	const int32_t height = DefaultResolutions() ? 480 : UiScreenHeight();
+	*x = (int32_t)(hit.x * (width - 2));
+	*y = (int32_t)(hit.y * (height - 2));
+	return true;
+}
+
 /// \brief emulate a mouse based on data provided by a gamepad or joystick
 /// \param gpe  gamepad_event_t event structure populated thru SDL_PollEvent()
 void gamepad_event_mgr(gamepad_event_t *gpe)
@@ -655,6 +751,26 @@ void gamepad_event_mgr(gamepad_event_t *gpe)
 		gps.y = gps.max_y;
 	}
 
+	// a VR controller pointing at the screen moves the pointer there
+	int32_t vr_x = 0;
+	int32_t vr_y = 0;
+	bool vr_pointer = false;
+	bool vr_pointing = false;
+	gamepad_vr_hand_conv(gamepad_vr_pointer_hand() >= 0);
+	const bool vr_taking = vrp.taking[GP_VR_LEFT] || vrp.taking[GP_VR_RIGHT];
+	if (gamepad_vr_pointer_hand() >= 0) {
+		vr_pointer = gamepad_vr_pointer_conv(mouse_moved || (conv_state & GP_NAV_UPDATE), &vr_x, &vr_y);
+		vr_pointing = vrp.hits[vrp.hand].hit;
+	}
+	if (vr_pointer) {
+		// the stick continues from there
+		int16_t window_x = (int16_t)vr_x;
+		int16_t window_y = (int16_t)vr_y;
+		ScaleDownMouseCoordsToVga(window_x, window_y);
+		gps.x = window_x;
+		gps.y = window_y;
+	}
+
 	// longitudinal/transversal movement 
 	// (aka forward/back/strafe right/strafe left)
 	// the hat and the axes can both be enabled: combine them before touching the keys
@@ -686,9 +802,16 @@ void gamepad_event_mgr(gamepad_event_t *gpe)
 		gamepad_axis_bool_conv(gpe->axis_fire_R, &trig_fire_R);
 		if (trig_fire_R != gps.last_trig_fire_R) {
 			if (trig_fire_R) {
-				button_state |= 0x8;
+				// pointing at a menu, either trigger is a click: the menus only take the left button.
+				// the spell menu has a use for both: they give the spell to the left or the right hand
+				gps.trig_fire_R_button = (vr_pointing && (gps.scene_id != Scene::SPELL_MENU)) ? 0x2 : 0x8;
+				if (vr_taking) {
+					gps.trig_fire_R_button = 0;
+				}
+				button_state |= gps.trig_fire_R_button;
 			} else {
-				button_state |= 0x10;
+				// the release of 0x2 is 0x4, of 0x8 0x10
+				button_state |= gps.trig_fire_R_button << 1;
 			}
 			gps.last_trig_fire_R = trig_fire_R;
 		}
@@ -698,9 +821,10 @@ void gamepad_event_mgr(gamepad_event_t *gpe)
 		gamepad_axis_bool_conv(gpe->axis_fire_L, &trig_fire_L);
 		if (trig_fire_L != gps.last_trig_fire_L) {
 			if (trig_fire_L) {
-				button_state |= 0x2;
+				gps.trig_fire_L_button = vr_taking ? 0 : 0x2;
+				button_state |= gps.trig_fire_L_button;
 			} else {
-				button_state |= 0x4;
+				button_state |= gps.trig_fire_L_button << 1;
 			}
 			gps.last_trig_fire_L = trig_fire_L;
 		}
@@ -801,6 +925,12 @@ void gamepad_event_mgr(gamepad_event_t *gpe)
 		if (button_state) {
 			MouseButtonEvents(button_state & 0x7f);
 		}
+		return;
+	}
+
+	if (vr_pointer) {
+		// straight to the game's coordinates, 0x1: the position changed
+		MouseEvents((button_state & 0x7f) | 0x1, vr_x, vr_y);
 		return;
 	}
 

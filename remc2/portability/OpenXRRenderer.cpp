@@ -1,5 +1,6 @@
 #include "OpenXRRenderer.h"
 #include "OpenXRDevice.h"
+#include "port_sdl_joystick.h"
 #include "../shared/VrHeadPose.h"
 #include "../utilities/BitmapIO.h"
 
@@ -26,6 +27,30 @@ namespace
 			v.z + q.w * t.z + (q.x * t.y - q.y * t.x) };
 	}
 
+	// Where a hand's aim (from its position along its -z) meets a panel (its middle at panel, facing its +z), both in the
+	// same space: x and y 0..1 from the panel's top left, and how far from the hand. A little beside the panel counts as
+	// its edge
+	bool AimAtPanel(const XrPosef& aim, const XrPosef& panel, float width, float height, float& x, float& y, float& distance)
+	{
+		constexpr float kMargin = 0.05f;   // of the panel's size
+		const XrQuaternionf& q = panel.orientation;
+		const XrQuaternionf toPanel{ -q.x, -q.y, -q.z, q.w };
+		const Vec3 origin = Rotate(toPanel, Vec3{ aim.position.x - panel.position.x, aim.position.y - panel.position.y,
+			aim.position.z - panel.position.z });
+		const Vec3 direction = Rotate(toPanel, Rotate(aim.orientation, Vec3{ 0.0f, 0.0f, -1.0f }));
+		// in front of the panel and pointing at it
+		if (origin.z <= 0.0f || direction.z > -0.001f || width <= 0.0f || height <= 0.0f)
+			return false;
+		distance = -origin.z / direction.z;
+		x = (origin.x + direction.x * distance) / width + 0.5f;
+		y = 0.5f - (origin.y + direction.y * distance) / height;
+		if (x < -kMargin || x > 1.0f + kMargin || y < -kMargin || y > 1.0f + kMargin)
+			return false;
+		x = (std::clamp)(x, 0.0f, 1.0f);
+		y = (std::clamp)(y, 0.0f, 1.0f);
+		return true;
+	}
+
 	template <typename T>
 	bool GetXrFunction(XrInstance instance, const char* name, T& function)
 	{
@@ -38,6 +63,13 @@ namespace
 	constexpr uint32_t kScreenImageHeight = 1440;
 	constexpr float kScreenDistance = 2.0f;   // metres
 	constexpr float kScreenWidth = 2.4f;      // metres
+
+	// The laser beam from the hand that moves the mouse: a thin strip, its picture red with soft sides, fading a little
+	// towards its far end so the game's pointer shows through it
+	constexpr uint32_t kBeamImageWidth = 8;
+	constexpr uint32_t kBeamImageHeight = 64;
+	constexpr float kBeamWidth = 0.008f;        // metres, the soft sides included
+	constexpr float kBeamFreeLength = 1.5f;     // metres, when it points beside the panel
 
 	// The carpet under the player: its picture's long side (its width) along straight ahead, the player sitting behind
 	// its middle so more of it is in front. Metres
@@ -436,6 +468,7 @@ bool OpenXRRenderer::CreateEyeSwapchains()
 		Logger->warn("OpenXR: the headset takes none of the 8 bit colour formats");
 		return false;
 	}
+	m_xrFormat = format;
 	if (format == VK_FORMAT_B8G8R8A8_SRGB || format == VK_FORMAT_R8G8B8A8_SRGB)
 		Logger->warn("OpenXR: the headset only takes sRGB images: the colours will look washed out");
 
@@ -596,7 +629,7 @@ void OpenXRRenderer::Shutdown()
 void OpenXRRenderer::DestroyXrSession()
 {
 	SendHeadPose(false);
-	for (EyeSwapchain* swapchain : { &m_eyes[0], &m_eyes[1], &m_screen, &m_hud })
+	for (EyeSwapchain* swapchain : { &m_eyes[0], &m_eyes[1], &m_screen, &m_hud, &m_beam })
 	{
 		if (swapchain->handle != XR_NULL_HANDLE)
 			xrDestroySwapchain(swapchain->handle);
@@ -604,6 +637,8 @@ void OpenXRRenderer::DestroyXrSession()
 		swapchain->images.clear();
 		swapchain->acquired = false;
 	}
+	m_beamTried = false;
+	m_beamSpace = XR_NULL_HANDLE;
 	if (m_viewSpace != XR_NULL_HANDLE)
 		xrDestroySpace(m_viewSpace);
 	if (m_localSpace != XR_NULL_HANDLE)
@@ -684,6 +719,8 @@ void OpenXRRenderer::OnBeginFrame()
 	// The controllers into the game's joystick, read by the next PollSdlEvents (only focused: the session has the
 	// input; otherwise they read as released)
 	m_controllers.Update(m_sessionRunning && m_sessionState == XR_SESSION_STATE_FOCUSED);
+	gamepad_vr_pointer(nullptr);   // no hand points until this frame's are located (UpdatePointer)
+	m_beamSpace = XR_NULL_HANDLE;
 	if (!m_sessionRunning)
 	{
 		SendHeadPose(false);
@@ -729,6 +766,8 @@ void OpenXRRenderer::OnBeginFrame()
 	else
 		SendHeadPose(false);
 
+	UpdatePointer();
+
 	if (!m_frameState.shouldRender || !m_renderedViewsValid)
 		return;
 	for (EyeSwapchain& eye : m_eyes)
@@ -741,6 +780,219 @@ void OpenXRRenderer::OnBeginFrame()
 		imageWaitInfo.timeout = XR_INFINITE_DURATION;
 		xrWaitSwapchainImage(eye.handle, &imageWaitInfo);
 	}
+}
+
+// Where the hands point on what the last frame showed: the flat screen (it floats in the room), or the HUD's panel (it
+// moves with the head, so the hands are located from the head). Each shows the whole game screen, so the point on it is
+// the point on the screen. The game's mouse goes there outside flight (port_sdl_joystick.cpp)
+void OpenXRRenderer::UpdatePointer()
+{
+	XrPosef panel{};
+	XrSpace space = XR_NULL_HANDLE;
+	float width = 0.0f;
+	float height = 0.0f;
+	if (m_frameScreen && m_screenPlaced)
+	{
+		space = m_localSpace;
+		panel = m_screenPose;
+		width = kScreenWidth;
+		height = kScreenWidth / m_screenAspect;
+	}
+	else if (m_frameStereo && m_frameHasHud && !DrawHudInCells())
+	{
+		space = m_viewSpace;
+		panel = HudPanelPose();
+		width = HudPanelWidth();
+		height = width / m_hudAspect;
+	}
+	// (no panel: only the triggers, so the game sees when they are pulled)
+
+	const int pointerHand = gamepad_vr_pointer_hand();
+	gamepad_vr_hit_t hits[GP_VR_HANDS] = {};
+	for (int hand = 0; hand < GP_VR_HANDS; hand++)
+	{
+		const auto controller = hand == GP_VR_LEFT ? OpenXRControllers::LeftHand : OpenXRControllers::RightHand;
+		XrPosef aim{};
+		hits[hand].trigger = m_controllers.GetTrigger(controller);
+		if (space == XR_NULL_HANDLE || !m_controllers.LocateAim(controller, space, m_frameState.predictedDisplayTime, aim))
+			continue;
+		hits[hand].tracked = true;
+		float distance = kBeamFreeLength;
+		hits[hand].hit = AimAtPanel(aim, panel, width, height, hits[hand].x, hits[hand].y, distance);
+		if (hand == pointerHand)
+			PlaceBeam(aim, hits[hand].hit ? distance : kBeamFreeLength, space);
+	}
+	gamepad_vr_pointer(hits);
+}
+
+// This frame's laser beam: a strip from the hand along its aim (its picture's top at the far end), turned about its own
+// length to face the head. EndXrFrame puts it over the panel in the same space
+void OpenXRRenderer::PlaceBeam(const XrPosef& aim, float length, XrSpace space)
+{
+	if (!m_beamTried)
+	{
+		m_beamTried = true;
+		if (!CreateBeam())
+		{
+			Logger->warn("OpenXR: could not create the laser beam's image: the controllers point without a beam");
+			if (m_beam.handle != XR_NULL_HANDLE)
+				xrDestroySwapchain(m_beam.handle);
+			m_beam = EyeSwapchain{};
+		}
+	}
+	if (m_beam.handle == XR_NULL_HANDLE || length <= 0.0f)
+		return;
+
+	const Vec3 along = Rotate(aim.orientation, Vec3{ 0.0f, 0.0f, -1.0f });   // the strip's y
+	const Vec3 middle{ aim.position.x + along.x * length * 0.5f, aim.position.y + along.y * length * 0.5f,
+		aim.position.z + along.z * length * 0.5f };
+	// The strip's z: from the beam to the head, square to the beam. The head is the origin of its own space
+	Vec3 facing{ -middle.x, -middle.y, -middle.z };
+	if (space == m_localSpace)
+	{
+		if (!m_headPoseValid)
+			return;
+		facing = Vec3{ facing.x + m_headPose.position.x, facing.y + m_headPose.position.y, facing.z + m_headPose.position.z };
+	}
+	const float dot = facing.x * along.x + facing.y * along.y + facing.z * along.z;
+	facing = Vec3{ facing.x - along.x * dot, facing.y - along.y * dot, facing.z - along.z * dot };
+	const float offset = std::sqrt(facing.x * facing.x + facing.y * facing.y + facing.z * facing.z);
+	if (offset < 0.01f)
+		return;   // the beam goes through the head: there is no side to show
+	facing = Vec3{ facing.x / offset, facing.y / offset, facing.z / offset };
+
+	// From the aim (its -z is the beam) to the strip: lay the strip's y along the beam, then turn it about its y until its
+	// z is towards the head
+	const float half = std::sqrt(0.5f);
+	const Vec3 aimUp = Rotate(aim.orientation, Vec3{ 0.0f, 1.0f, 0.0f });
+	const Vec3 aimRight = Rotate(aim.orientation, Vec3{ 1.0f, 0.0f, 0.0f });
+	const float turn = std::atan2(facing.x * aimRight.x + facing.y * aimRight.y + facing.z * aimRight.z,
+		facing.x * aimUp.x + facing.y * aimUp.y + facing.z * aimUp.z);
+	const float s = std::sin(turn * 0.5f), c = std::cos(turn * 0.5f);
+	// a quarter turn about x (y to -z, z to y), times the turn about y
+	const XrQuaternionf strip{ -half * c, half * s, -half * s, half * c };
+	const XrQuaternionf& q = aim.orientation;
+	m_beamPose.orientation = {
+		q.w * strip.x + q.x * strip.w + q.y * strip.z - q.z * strip.y,
+		q.w * strip.y - q.x * strip.z + q.y * strip.w + q.z * strip.x,
+		q.w * strip.z + q.x * strip.y - q.y * strip.x + q.z * strip.w,
+		q.w * strip.w - q.x * strip.x - q.y * strip.y - q.z * strip.z };
+	m_beamPose.position = { middle.x, middle.y, middle.z };
+	m_beamSize = { kBeamWidth, length };
+	m_beamSpace = space;
+}
+
+// The laser beam's headset image, written once (the runtime keeps showing the last image released): through a staging
+// buffer on a submission of its own, waited for
+bool OpenXRRenderer::CreateBeam()
+{
+	m_beam.width = (int32_t)kBeamImageWidth;
+	m_beam.height = (int32_t)kBeamImageHeight;
+	if (!CreateSwapchain(m_beam, m_xrFormat))
+		return false;
+
+	VkBufferCreateInfo bufferInfo{};
+	bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+	bufferInfo.size = (VkDeviceSize)kBeamImageWidth * kBeamImageHeight * 4;
+	bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+	VmaAllocationCreateInfo allocationInfo{};
+	allocationInfo.usage = VMA_MEMORY_USAGE_CPU_ONLY;
+	allocationInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
+	VkBuffer staging = VK_NULL_HANDLE;
+	VmaAllocation stagingAllocation = VK_NULL_HANDLE;
+	VmaAllocationInfo stagingInfo{};
+	if (vmaCreateBuffer(m_allocator, &bufferInfo, &allocationInfo, &staging, &stagingAllocation, &stagingInfo) != VK_SUCCESS)
+		return false;
+	if (!stagingInfo.pMappedData)
+	{
+		vmaDestroyBuffer(m_allocator, staging, stagingAllocation);
+		return false;
+	}
+
+	// Red, whiter in the middle, premultiplied by its alpha as the HUD's panel is
+	const bool blueFirst = m_xrFormat == VK_FORMAT_B8G8R8A8_UNORM || m_xrFormat == VK_FORMAT_B8G8R8A8_SRGB;
+	uint8_t* out = static_cast<uint8_t*>(stagingInfo.pMappedData);
+	for (uint32_t row = 0; row < kBeamImageHeight; row++)
+	{
+		const float alongAlpha = 0.45f + 0.45f * (float)row / (float)(kBeamImageHeight - 1);   // the last row is at the hand
+		for (uint32_t column = 0; column < kBeamImageWidth; column++, out += 4)
+		{
+			const float side = std::fabs(((float)column + 0.5f) / (float)kBeamImageWidth * 2.0f - 1.0f);   // 0 middle, 1 edge
+			const float alpha = alongAlpha * (1.0f - side * side);
+			const float white = 0.1f + 0.5f * (std::max)(0.0f, 1.0f - 2.0f * side);
+			out[blueFirst ? 2 : 0] = (uint8_t)(255.0f * alpha);
+			out[1] = (uint8_t)(255.0f * alpha * white);
+			out[blueFirst ? 0 : 2] = (uint8_t)(255.0f * alpha * white);
+			out[3] = (uint8_t)(255.0f * alpha);
+		}
+	}
+	vmaFlushAllocation(m_allocator, stagingAllocation, 0, VK_WHOLE_SIZE);
+
+	bool written = false;
+	VkCommandPoolCreateInfo poolInfo{};
+	poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+	poolInfo.queueFamilyIndex = m_graphicsQueueFamily;
+	poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+	VkCommandPool pool = VK_NULL_HANDLE;
+	XrSwapchainImageAcquireInfo acquireInfo{ XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO };
+	if (vkCreateCommandPool(m_device, &poolInfo, nullptr, &pool) == VK_SUCCESS &&
+		XR_SUCCEEDED(xrAcquireSwapchainImage(m_beam.handle, &acquireInfo, &m_beam.acquiredIndex)))
+	{
+		XrSwapchainImageWaitInfo imageWaitInfo{ XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO };
+		imageWaitInfo.timeout = XR_INFINITE_DURATION;
+		VkCommandBufferAllocateInfo commandBufferInfo{};
+		commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		commandBufferInfo.commandPool = pool;
+		commandBufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		commandBufferInfo.commandBufferCount = 1;
+		VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+		if (XR_SUCCEEDED(xrWaitSwapchainImage(m_beam.handle, &imageWaitInfo)) &&
+			vkAllocateCommandBuffers(m_device, &commandBufferInfo, &commandBuffer) == VK_SUCCESS)
+		{
+			const VkImage image = m_beam.images[m_beam.acquiredIndex].image;
+			VkCommandBufferBeginInfo begin{};
+			begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+			begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+			vkBeginCommandBuffer(commandBuffer, &begin);
+			ImageBarrier(commandBuffer, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+				VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+			VkBufferImageCopy copy{};
+			copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+			copy.imageExtent = { kBeamImageWidth, kBeamImageHeight, 1 };
+			vkCmdCopyBufferToImage(commandBuffer, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+			ImageBarrier(commandBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+				VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+				VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+			vkEndCommandBuffer(commandBuffer);
+
+			VkSubmitInfo submit{};
+			submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+			submit.commandBufferCount = 1;
+			submit.pCommandBuffers = &commandBuffer;
+			written = vkQueueSubmit(m_graphicsQueue, 1, &submit, VK_NULL_HANDLE) == VK_SUCCESS &&
+				vkQueueWaitIdle(m_graphicsQueue) == VK_SUCCESS;
+		}
+		XrSwapchainImageReleaseInfo releaseInfo{ XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
+		written = XR_SUCCEEDED(xrReleaseSwapchainImage(m_beam.handle, &releaseInfo)) && written;
+	}
+	if (pool != VK_NULL_HANDLE)
+		vkDestroyCommandPool(m_device, pool, nullptr);
+	vmaDestroyBuffer(m_allocator, staging, stagingAllocation);
+	return written;
+}
+
+// The HUD's panel, in the head's space: straight ahead, hudAngle wide
+XrPosef OpenXRRenderer::HudPanelPose() const
+{
+	XrPosef pose{};
+	pose.orientation = { 0.0f, 0.0f, 0.0f, 1.0f };
+	pose.position = { 0.0f, 0.0f, -m_hudDistance };
+	return pose;
+}
+
+float OpenXRRenderer::HudPanelWidth() const
+{
+	return 2.0f * m_hudDistance * std::tan(m_hudAngle * 3.14159265f / 360.0f);
 }
 
 // After the frame's commands are submitted: hand the headset its images (they were copied into in this submission)
@@ -774,8 +1026,10 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 	XrCompositionLayerProjection layer{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
 	XrCompositionLayerQuad screenLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
 	XrCompositionLayerQuad hudLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
-	const XrCompositionLayerBaseHeader* layers[2]{};   // the eyes (the carpet is drawn into them), then the HUD when it is shown
-	const XrCompositionLayerBaseHeader* screenLayers[] = { reinterpret_cast<const XrCompositionLayerBaseHeader*>(&screenLayer) };
+	XrCompositionLayerQuad beamLayer{ XR_TYPE_COMPOSITION_LAYER_QUAD };
+	// The eyes (the carpet is drawn into them), then the HUD when it is shown; or the flat screen. The laser beam last
+	const XrCompositionLayerBaseHeader* layers[3]{};
+	XrSpace panelSpace = XR_NULL_HANDLE;   // the space of the panel shown: the beam must have been placed for it
 
 	XrFrameEndInfo endInfo{ XR_TYPE_FRAME_END_INFO };
 	endInfo.displayTime = m_frameState.predictedDisplayTime;
@@ -815,8 +1069,10 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 		screenLayer.subImage.imageArrayIndex = 0;
 		screenLayer.pose = m_screenPose;
 		screenLayer.size = { kScreenWidth, kScreenWidth / m_screenAspect };
+		layers[0] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&screenLayer);
 		endInfo.layerCount = 1;
-		endInfo.layers = screenLayers;
+		endInfo.layers = layers;
+		panelSpace = m_localSpace;
 	}
 	else if (submitEyes && m_frameState.shouldRender && m_renderedViewsValid)
 	{
@@ -843,7 +1099,7 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 		// Its alpha blends it: drawn on transparent black, its colour is already multiplied by it
 		if (submitHud)
 		{
-			const float width = 2.0f * m_hudDistance * std::tan(m_hudAngle * 3.14159265f / 360.0f);
+			const float width = HudPanelWidth();
 			hudLayer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
 			hudLayer.space = m_viewSpace;
 			hudLayer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
@@ -851,11 +1107,25 @@ void OpenXRRenderer::EndXrFrame(bool submit)
 			hudLayer.subImage.imageRect.offset = { 0, 0 };
 			hudLayer.subImage.imageRect.extent = { m_hud.width, m_hud.height };
 			hudLayer.subImage.imageArrayIndex = 0;
-			hudLayer.pose.orientation = { 0.0f, 0.0f, 0.0f, 1.0f };
-			hudLayer.pose.position = { 0.0f, 0.0f, -m_hudDistance };
+			hudLayer.pose = HudPanelPose();
 			hudLayer.size = { width, width / m_hudAspect };
 			layers[endInfo.layerCount++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&hudLayer);
+			panelSpace = m_viewSpace;
 		}
+	}
+	// The laser beam, over everything (layers aren't depth tested, and it ends on the panel)
+	if (panelSpace != XR_NULL_HANDLE && m_beamSpace == panelSpace && gamepad_vr_pointer_hand() >= 0)
+	{
+		beamLayer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+		beamLayer.space = m_beamSpace;
+		beamLayer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+		beamLayer.subImage.swapchain = m_beam.handle;
+		beamLayer.subImage.imageRect.offset = { 0, 0 };
+		beamLayer.subImage.imageRect.extent = { m_beam.width, m_beam.height };
+		beamLayer.subImage.imageArrayIndex = 0;
+		beamLayer.pose = m_beamPose;
+		beamLayer.size = m_beamSize;
+		layers[endInfo.layerCount++] = reinterpret_cast<const XrCompositionLayerBaseHeader*>(&beamLayer);
 	}
 	xrEndFrame(m_session, &endInfo);
 	m_xrFrameBegun = false;
