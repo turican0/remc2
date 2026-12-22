@@ -93,6 +93,8 @@ gamepad_state_t gps = {};
 haptic_state_t hs = {};
 
 SDL_JoystickID m_gameControllerInstanceId = -1;
+bool m_gamepadVr = false;        ///< the open joystick is the VR headset's controllers (OpenXRControllers)
+bool m_gamepadSdlClosed = false; ///< gamepad_sdl_close was called: no joystick is opened again
 
 void haptic_open(void)
 {
@@ -188,6 +190,39 @@ void gamepad_sdl_init(void)
 void gamepad_sdl_close(void)
 {
 	gamepad_close();
+	m_gamepadVr = false;
+	m_gamepadSdlClosed = true;
+}
+
+/// \brief the VR headset's controllers became a (virtual) joystick: it is used in place of the configured gamepad
+/// \param device_index the virtual joystick's device index
+void gamepad_vr_attach(const int device_index)
+{
+	if (m_gamepadSdlClosed) {
+		return;
+	}
+	if (m_gameController != NULL) {
+		gamepad_release_all();
+		gamepad_close();
+	}
+	gamepad_open(device_index);
+	m_gamepadVr = (m_gameController != NULL);
+}
+
+/// \brief the VR headset's controllers' joystick is gone: back to the configured gamepad, if it is there
+void gamepad_vr_detach(void)
+{
+	if (!m_gamepadVr) {
+		return;
+	}
+	m_gamepadVr = false;
+	if (EventDispatcher::I != nullptr) {
+		gamepad_release_all();
+	}
+	gamepad_close();
+	if (!m_gamepadSdlClosed && (gpc.controller_id < SDL_NumJoysticks())) {
+		gamepad_open(gpc.controller_id);
+	}
 }
 
 void gamepad_device_added(const int device_index)
@@ -203,6 +238,7 @@ void gamepad_device_removed(const SDL_JoystickID instance_id)
 		Logger->info("joystick (instance {}) disconnected", instance_id);
 		gamepad_release_all();
 		gamepad_close();
+		m_gamepadVr = false;
 	}
 }
 

@@ -447,6 +447,7 @@
     <ClInclude Include="portability\LookingGlassRenderer.h" />
     <ClInclude Include="portability\AnaglyphRenderer.h" />
     <ClInclude Include="portability\OpenXRDevice.h" />
+    <ClInclude Include="portability\OpenXRControllers.h" />
     <ClInclude Include="portability\OpenXRRenderer.h" />
     <ClInclude Include="portability\VulkanPolygonRenderer.h" />
     <ClInclude Include="shared\Event.h" />
@@ -602,6 +603,7 @@
     <ClCompile Include="portability\LookingGlassBridge.cpp" />
     <ClCompile Include="portability\LookingGlassRenderer.cpp" />
     <ClCompile Include="portability\AnaglyphRenderer.cpp" />
+    <ClCompile Include="portability\OpenXRControllers.cpp" />
     <ClCompile Include="portability\OpenXRRenderer.cpp" />
     <ClCompile Include="portability\VulkanPolygonRenderer.cpp" />
     <ClCompile Include="shared\EventDispatcher.cpp" />

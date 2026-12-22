@@ -312,6 +312,10 @@ bool OpenXRRenderer::CreateXrInstance()
 	XrSystemProperties systemProperties{ XR_TYPE_SYSTEM_PROPERTIES };
 	if (XR_SUCCEEDED(xrGetSystemProperties(m_xrInstance, m_systemId, &systemProperties)))
 		Logger->info("OpenXR: headset {}, {}x{} per eye", systemProperties.systemName, m_eyes[0].width, m_eyes[0].height);
+
+	// The hand controllers' actions and bindings (before the session)
+	if (!m_controllers.Create(m_xrInstance))
+		Logger->warn("OpenXR: could not set up the controllers' actions: no controllers");
 	return true;
 }
 
@@ -400,7 +404,12 @@ bool OpenXRRenderer::CreateXrSession()
 	if (XR_FAILED(xrCreateReferenceSpace(m_session, &spaceInfo, &m_localSpace)))
 		return false;
 	spaceInfo.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
-	return XR_SUCCEEDED(xrCreateReferenceSpace(m_session, &spaceInfo, &m_viewSpace));
+	if (XR_FAILED(xrCreateReferenceSpace(m_session, &spaceInfo, &m_viewSpace)))
+		return false;
+
+	if (!m_controllers.AttachSession(m_session))
+		Logger->warn("OpenXR: the controllers' actions could not be attached: no controllers");
+	return true;
 }
 
 bool OpenXRRenderer::CreateEyeSwapchains()
@@ -600,6 +609,7 @@ void OpenXRRenderer::DestroyXrSession()
 	if (m_localSpace != XR_NULL_HANDLE)
 		xrDestroySpace(m_localSpace);
 	m_viewSpace = m_localSpace = XR_NULL_HANDLE;
+	m_controllers.DetachSession();   // the controllers' joystick goes with the session
 	if (m_session != XR_NULL_HANDLE)
 	{
 		if (m_sessionRunning)
@@ -613,6 +623,7 @@ void OpenXRRenderer::DestroyXrSession()
 
 void OpenXRRenderer::DestroyXrInstance()
 {
+	m_controllers.Destroy();
 	if (m_xrInstance != XR_NULL_HANDLE)
 		xrDestroyInstance(m_xrInstance);
 	m_xrInstance = XR_NULL_HANDLE;
@@ -651,6 +662,11 @@ void OpenXRRenderer::PollXrEvents()
 		{
 			m_sessionRunning = false;
 		}
+		else if (event.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED)
+		{
+			// controllers picked up or put away: the game's joystick comes or goes
+			m_controllers.OnInteractionProfileChanged();
+		}
 		event = XrEventDataBuffer{ XR_TYPE_EVENT_DATA_BUFFER };
 	}
 }
@@ -665,6 +681,9 @@ void OpenXRRenderer::OnBeginFrame()
 	EndXrFrame(false);
 
 	PollXrEvents();
+	// The controllers into the game's joystick, read by the next PollSdlEvents (only focused: the session has the
+	// input; otherwise they read as released)
+	m_controllers.Update(m_sessionRunning && m_sessionState == XR_SESSION_STATE_FOCUSED);
 	if (!m_sessionRunning)
 	{
 		SendHeadPose(false);

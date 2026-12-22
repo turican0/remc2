@@ -3,6 +3,7 @@
 #define OPENXRRENDERER_H
 
 #include "VulkanPolygonRenderer.h"
+#include "OpenXRControllers.h"
 
 #define XR_USE_GRAPHICS_API_VULKAN
 #include <openxr/openxr.h>
@@ -19,6 +20,7 @@
 // the player (a quad layer), so the headset always shows the game rather than the runtime's own home or dashboard.
 // In play, a carpet (vr/Carpet-Day.png, -Night or -Cave by the level's type) is under the player, where they sit: a
 // grid waving gently (carpet.vert), drawn into each eye over the game's view and under the HUD.
+// The hand controllers are read each frame too (OpenXRControllers) and given to the game as a joystick.
 //
 // Without an OpenXR runtime or a headset it renders to the window as the base renderer does.
 class OpenXRRenderer : public VulkanPolygonRenderer
@@ -115,6 +117,7 @@ private:
 	XrPosef m_screenPose{};    // where the flat screen floats: in front of the head when the flat frames began
 	bool m_screenPlaced = false;
 	bool m_headPoseActive = false;
+	OpenXRControllers m_controllers;   // the hand controllers: a joystick for the game
 
 	VkRenderPass m_stereoRenderPass = VK_NULL_HANDLE;
 	ColourTarget m_stereoTarget;

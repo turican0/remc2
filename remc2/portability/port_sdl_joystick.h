@@ -39,6 +39,8 @@ void gamepad_device_added(const int device_index);
 void gamepad_device_removed(const int32_t instance_id);
 void gamepad_release_all(void);
 bool gamepad_is_used(const int32_t instance_id);
+void gamepad_vr_attach(const int device_index);
+void gamepad_vr_detach(void);
 void gamepad_init(const int gameResWidth, const int gameResHeight);
 void gamepad_poll_data(gamepad_event_t *gpe);
 void OnResolutionChanged(uint32_t width, uint32_t height);
