@@ -12,6 +12,9 @@ public:
 	ControlsDialog(wxWindow* parent, const Config::Settings::Controls& cfg);
 	Config::Settings::Controls GetSettings() const;
 
+	// The "VR Controllers" preset; also set when the VR headset is turned on (SettingsDialog::OnGraphics)
+	static void SetVrPreset(Config::Settings::GamePad& gamePad);
+
 private:
 
 	static ConfigToSdlScancode m_configToSdlScancode;

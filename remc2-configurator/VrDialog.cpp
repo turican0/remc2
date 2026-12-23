@@ -141,7 +141,8 @@ void VrDialog::OnEnabledChanged(wxCommandEvent&)
 	changes << wxString::Format(
 		"-Top bar: %d pixels down from the top\n"
 		"-Spell icons: %d pixels down from the top\n"
-		"-Spell menu: centred, %d pixels up from the bottom\n",
+		"-Spell menu: centred, %d pixels up from the bottom\n"
+		"-Controls: the VR Controllers preset, in place of the current controller settings\n",
 		kUiMarginTop, kUiMarginTop, kSpellMenuMarginBottom);
 	wxMessageBox(
 		"For the VR headset, these settings have been auto-changed:\n" + changes +
