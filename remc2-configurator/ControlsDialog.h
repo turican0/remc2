@@ -44,6 +44,7 @@ private:
 
 	wxButton* m_xboxPresetButton = nullptr;
 	wxButton* m_thrustmasterPresetButton = nullptr;
+	wxButton* m_vrPresetButton = nullptr;
 	wxSpinCtrl* m_controllerId = nullptr;
 	wxSpinCtrl* m_buttonMiniMap = nullptr;
 	wxSpinCtrl* m_buttonSpell = nullptr;
@@ -96,6 +97,7 @@ private:
 	void OnClassicLayout(wxCommandEvent&);
 	void OnXBoxPreset(wxCommandEvent& evt);
 	void OnThrustmasterPreset(wxCommandEvent& evt);
+	void OnVrPreset(wxCommandEvent& evt);
 	void LoadKeyboardLayout(const wxString& layoutName);
 
 	void CreateMousePage();

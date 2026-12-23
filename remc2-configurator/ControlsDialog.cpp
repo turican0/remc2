@@ -256,6 +256,11 @@ void ControlsDialog::CreateJoystickPage()
 	presetSizer->Add(m_thrustmasterPresetButton, 0, wxEXPAND | wxALL, 5);
 	m_thrustmasterPresetButton->Bind(wxEVT_BUTTON, &ControlsDialog::OnThrustmasterPreset, this);
 
+	m_vrPresetButton = new wxButton(m_joystickPage, wxID_ANY, "VR Controllers");
+	m_vrPresetButton->SetToolTip("For the hand controllers of a VR headset.");
+	presetSizer->Add(m_vrPresetButton, 0, wxEXPAND | wxALL, 5);
+	m_vrPresetButton->Bind(wxEVT_BUTTON, &ControlsDialog::OnVrPreset, this);
+
 	leftCol->Add(presetSizer, 0, wxEXPAND | wxALL, 5);
 
 	// -- Controller --
@@ -682,6 +687,125 @@ void ControlsDialog::OnThrustmasterPreset(wxCommandEvent&)
 	// No zones: CurveCoords falls back to a factor of 1.0, i.e. a straight linear response
 	m_axisYawSensitivity.clear();
 	m_axisPitchSensitivity.clear();
+}
+
+// VR headset controllers (OpenXR, 1-based indices as in OpenXRControllers.h; 0 = disabled)
+// Axes:    1 = left stick X, 2 = left stick Y, 3 = right stick X, 4 = right stick Y, 5 = left trigger, 6 = right trigger
+// Buttons: 1 = A, 2 = B, 3 = X, 4 = Y, 5 = left grip, 6 = right grip, 7 = none, 8 = menu,
+//          9 = left stick click, 10 = right stick click
+void ControlsDialog::OnVrPreset(wxCommandEvent&)
+{
+	m_controllerId->SetValue(0);
+	m_buttonMiniMap->SetValue(4);
+	m_buttonSpell->SetValue(3);
+	m_buttonPauseMenu->SetValue(10);   // right stick click
+	m_buttonEsc->SetValue(8);
+	m_buttonFireL->SetValue(5);
+	m_buttonFireR->SetValue(6);
+	m_buttonMenuSelect->SetValue(1);
+	m_triggerDeadZone->SetValue(3000);
+	m_hapticEnabled->SetValue(true);
+	m_hapticMaxGain->SetValue(75);
+	m_hatNav->SetValue(0);
+	m_hatMov->SetValue(0);
+	m_hatNavInv->SetValue(false);
+	m_hatMovInv->SetValue(false);
+	m_axisLong->SetValue(2);
+	m_axisLongDeadZone->SetValue(12000);
+	m_axisLongNavDeadZone->SetValue(6000);
+	m_axisLongInv->SetValue(true);
+	m_axisTrans->SetValue(1);
+	m_axisTransInv->SetValue(false);
+	m_axisTransDeadZone->SetValue(12000);
+	m_axisTransNavDeadZone->SetValue(6000);
+	m_axisNavNs->SetValue(2);
+	m_axisNavNsInv->SetValue(false);
+	m_axisNavEw->SetValue(1);
+	m_axisNavEwInv->SetValue(false);
+	m_axisFireR->SetValue(6);
+	m_axisFireL->SetValue(5);
+	m_axisYaw->SetValue(3);
+	m_axisYawInv->SetValue(false);
+	// The yaw and pitch dead zones are compared after the sensitivity below
+	m_axisYawDeadZone->SetValue(250);
+	m_axisPitch->SetValue(4);
+	m_axisPitchInv->SetValue(false);
+	m_axisPitchDeadZone->SetValue(200);
+
+	// A mild curve for roll and pitch: gentler around the centre, up to 0.75 (roll) and 0.6 (pitch) at the edge
+	m_axisYawSensitivity.clear();
+	m_axisYawSensitivity = {
+		{    0,  1000, 0.1310},
+		{ 1000,  2000, 0.1429},
+		{ 2000,  3000, 0.1549},
+		{ 3000,  4000, 0.1670},
+		{ 4000,  5000, 0.1793},
+		{ 5000,  6000, 0.1918},
+		{ 6000,  7000, 0.2046},
+		{ 7000,  8000, 0.2177},
+		{ 8000,  9000, 0.2311},
+		{ 9000, 10000, 0.2450},
+		{10000, 11000, 0.2593},
+		{11000, 12000, 0.2741},
+		{12000, 13000, 0.2894},
+		{13000, 14000, 0.3054},
+		{14000, 15000, 0.3220},
+		{15000, 16000, 0.3393},
+		{16000, 17000, 0.3574},
+		{17000, 18000, 0.3762},
+		{18000, 19000, 0.3959},
+		{19000, 20000, 0.4165},
+		{20000, 21000, 0.4380},
+		{21000, 22000, 0.4604},
+		{22000, 23000, 0.4840},
+		{23000, 24000, 0.5086},
+		{24000, 25000, 0.5343},
+		{25000, 26000, 0.5612},
+		{26000, 27000, 0.5893},
+		{27000, 28000, 0.6187},
+		{28000, 29000, 0.6494},
+		{29000, 30000, 0.6815},
+		{30000, 31000, 0.7150},
+		{31000, 32000, 0.7500},
+		{32000, 32768, 0.7500}
+	};
+
+	m_axisPitchSensitivity.clear();
+	m_axisPitchSensitivity = {
+		{    0,  1000, 0.1048},
+		{ 1000,  2000, 0.1143},
+		{ 2000,  3000, 0.1239},
+		{ 3000,  4000, 0.1336},
+		{ 4000,  5000, 0.1434},
+		{ 5000,  6000, 0.1534},
+		{ 6000,  7000, 0.1637},
+		{ 7000,  8000, 0.1741},
+		{ 8000,  9000, 0.1849},
+		{ 9000, 10000, 0.1960},
+		{10000, 11000, 0.2074},
+		{11000, 12000, 0.2193},
+		{12000, 13000, 0.2315},
+		{13000, 14000, 0.2443},
+		{14000, 15000, 0.2576},
+		{15000, 16000, 0.2714},
+		{16000, 17000, 0.2859},
+		{17000, 18000, 0.3010},
+		{18000, 19000, 0.3167},
+		{19000, 20000, 0.3332},
+		{20000, 21000, 0.3504},
+		{21000, 22000, 0.3684},
+		{22000, 23000, 0.3872},
+		{23000, 24000, 0.4069},
+		{24000, 25000, 0.4274},
+		{25000, 26000, 0.4490},
+		{26000, 27000, 0.4715},
+		{27000, 28000, 0.4950},
+		{28000, 29000, 0.5196},
+		{29000, 30000, 0.5452},
+		{30000, 31000, 0.5720},
+		{31000, 32000, 0.6000},
+		{32000, 32768, 0.6000}
+	};
 }
 
 void ControlsDialog::LoadKeyboardLayout(const wxString& layoutName)
