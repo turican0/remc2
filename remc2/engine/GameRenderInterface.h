@@ -78,6 +78,7 @@ Type_Sprite** RenderLoadedTmap(uint16_t tmap);
 bool RenderLoadTmap(uint16_t tmap);
 void RenderTmapUsed(uint16_t tmap);
 Type_SpriteDef_D951C* RenderSpriteDef(int16_t index);
+int16_t RenderSpriteIndex(const type_entity_0x6E8E* entity); // the sprite to draw, a mana sphere in the colour of its owner
 type_animations1* RenderTmapAnimation(uint16_t tmap);
 
 class GameRenderInterface

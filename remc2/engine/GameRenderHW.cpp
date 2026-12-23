@@ -941,7 +941,7 @@ void GameRenderHW::DrawTileBillboards_3FD60(int tileIndex, std::vector<RenderPol
 				if (depth > 64 && distance < m_cutOffDistance)
 				{
 					spriteRender_F2C20.fogShade_0x00 = SpriteLight(distance);
-					const Type_SpriteDef_D951C& def = *RenderSpriteDef(entity->spriteIndex_0x5A_90);
+					const Type_SpriteDef_D951C& def = *RenderSpriteDef(RenderSpriteIndex(entity));
 					ProjectSprite(across, height, depth);
 					Type_Sprite* sprite = nullptr;
 					int spriteBase = 0, spriteFrame = 0;
@@ -1332,7 +1332,7 @@ void GameRenderHW::DrawSprites_3E360(int tileIndex, std::vector<RenderPolygon>* 
 				if (depth > 64 && distance < m_cutOffDistance)
 				{
 					spriteRender_F2C20.fogShade_0x00 = SpriteLight(distance);
-					const Type_SpriteDef_D951C& def = *RenderSpriteDef(entity->spriteIndex_0x5A_90);
+					const Type_SpriteDef_D951C& def = *RenderSpriteDef(RenderSpriteIndex(entity));
 					if (!def.lightingTableIdx_10)
 					{
 						ProjectSprite(across, height, depth);
@@ -1384,7 +1384,7 @@ void GameRenderHW::DrawSprites_3E360(int tileIndex, std::vector<RenderPolygon>* 
 			if (depth > 64 && distance < m_cutOffDistance)
 			{
 				spriteRender_F2C20.fogShade_0x00 = SpriteLight(distance);
-				const Type_SpriteDef_D951C& def = *RenderSpriteDef(spriteRender_F2C20.entity_0x14x->spriteIndex_0x5A_90);
+				const Type_SpriteDef_D951C& def = *RenderSpriteDef(RenderSpriteIndex(spriteRender_F2C20.entity_0x14x));
 				ProjectSprite(across, z - spriteRender_F2C20.cameraZ_0x20, depth);
 				if (ChooseSprite(spriteRender_F2C20.entity_0x14x, def, depth, true, true, sprite, spriteBase, spriteFrame) == SpriteChoice::Draw)
 				{
