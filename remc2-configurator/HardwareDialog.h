@@ -1,9 +1,10 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/wx.h>
 #include <wx/statline.h>
 
-class HardwareDialog : public wxDialog
+class HardwareDialog : public SaveCancelDialog
 {
 public:
 	HardwareDialog(wxWindow* parent, const Config::Settings::Hardware& cfg);

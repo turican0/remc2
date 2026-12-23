@@ -20,7 +20,7 @@ static constexpr int kMaxEyeWidth = 3840;    // the game's largest resolution
 static constexpr int kMaxEyeHeight = 2160;
 
 VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg, int mapEntityScale)
-	: wxDialog(parent, wxID_ANY, "VR Headset Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "VR Headset Settings",
 		wxDefaultPosition, wxSize(460, 300),
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
@@ -54,6 +54,7 @@ VrDialog::VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg, int ma
 	m_choicePreset->SetToolTip("Sets the eye resolution for a headset.");
 	grid->Add(m_choicePreset, 0, wxEXPAND);
 	m_choicePreset->Bind(wxEVT_CHOICE, &VrDialog::OnPreset, this);
+	IgnoreChanges(m_choicePreset);   // it only fills in the eye sizes, which are the setting
 
 	grid->Add(new wxStaticText(this, wxID_ANY, "Eye width:"), 0, wxALIGN_CENTER_VERTICAL);
 	m_spinEyeWidth = new wxSpinCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(80, -1),
@@ -127,7 +128,7 @@ void VrDialog::UpdateEnabled()
 		control->Enable(enabled);
 }
 
-// Ticked when it was off: says what turning it on also sets (applied when this dialog is OK'd)
+// Ticked when it was off: says what turning it on also sets (applied when this dialog is saved)
 void VrDialog::OnEnabledChanged(wxCommandEvent&)
 {
 	UpdateEnabled();
@@ -144,7 +145,7 @@ void VrDialog::OnEnabledChanged(wxCommandEvent&)
 		kUiMarginTop, kUiMarginTop, kSpellMenuMarginBottom);
 	wxMessageBox(
 		"For the VR headset, these settings have been auto-changed:\n" + changes +
-		"They are applied when you press OK in the VR Headset Settings Dialog",
+		"They are applied when you press Save in the VR Headset Settings Dialog",
 		"Settings auto changed!", wxOK | wxICON_INFORMATION, this);
 }
 

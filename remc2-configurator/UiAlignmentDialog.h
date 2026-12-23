@@ -1,11 +1,12 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/wx.h>
 #include <wx/statline.h>
 
 // Edits the position of the in-game UI elements (graphics.inGameUi): the top bar, the spell icons and the spell menu.
 // Each has an alignment (left, center, right) and an X / Y margin. Not used at the 320x200 / 640x480 resolutions.
-class UiAlignmentDialog : public wxDialog
+class UiAlignmentDialog : public SaveCancelDialog
 {
 public:
 	UiAlignmentDialog(wxWindow* parent, const Config::Settings::InGameUi& cfg);

@@ -3,7 +3,7 @@
 ConfigToSdlScancode ControlsDialog::m_configToSdlScancode;
 
 ControlsDialog::ControlsDialog(wxWindow* parent, const Config::Settings::Controls& cfg)
-	: wxDialog(parent, wxID_ANY, "Controls Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Controls Settings",
 		wxDefaultPosition, wxSize(666, 950), 
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
@@ -409,7 +409,11 @@ void ControlsDialog::CreateJoystickPage()
 		{
 			ZoneEditorDialog dlg(this, m_axisYawSensitivity);
 			if (dlg.ShowModal() == wxID_OK)
+			{
 				m_axisYawSensitivity = dlg.GetZones();
+				if (dlg.HasChanges()) // Save with nothing changed is no change
+					MarkChanged();
+			}
 		});
 	yawGroup->Add(m_axisYawSensitivityButton, 0, wxEXPAND | wxALL, 5);
 
@@ -446,7 +450,11 @@ void ControlsDialog::CreateJoystickPage()
 		{
 			ZoneEditorDialog dlg(this, m_axisPitchSensitivity);
 			if (dlg.ShowModal() == wxID_OK)
+			{
 				m_axisPitchSensitivity = dlg.GetZones();
+				if (dlg.HasChanges()) // Save with nothing changed is no change
+					MarkChanged();
+			}
 		});
 	pitchGroup->Add(m_axisPitchSensitivityButton, 0, wxEXPAND | wxALL, 5);
 

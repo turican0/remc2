@@ -2,7 +2,7 @@
 #include "PathHelpers.h"
 
 GraphicsFoldersDialog::GraphicsFoldersDialog(wxWindow* parent, const Config::Settings::GameDetail& d)
-	: wxDialog(parent, wxID_ANY, "Select Graphics Files Folders", wxDefaultPosition, wxSize(600, 260), 
+	: SaveCancelDialog(parent, wxID_ANY, "Select Graphics Files Folders", wxDefaultPosition, wxSize(600, 260), 
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX), m_initialDetail(d)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
@@ -130,10 +130,11 @@ Config::Settings::GameDetail GraphicsFoldersDialog::GetFolders() const
 	Config::Settings::GameDetail d = m_initialDetail;
 	d.m_UseHighResGraphics = m_chkHighRes->GetValue();
 	d.m_UseFixedMenuGraphics = m_chkFixedMenu->GetValue();
+	d.m_UseFixedTmaps = m_chkFixedTmaps->GetValue();
 	d.m_UseExtendedFonts = m_chkFonts->GetValue();
 	d.m_HighResGraphicsFolder = m_graphicsFolderCtrl->GetValue();
 	d.m_FixedMenuGraphicsFolder = m_menuFolderCtrl->GetValue();
-	d.m_FixedTmapsFolder = m_menuFolderCtrl->GetValue();
+	d.m_FixedTmapsFolder = m_tmapsFolderCtrl->GetValue();
 	d.m_ExtendedFontsFolder = m_fontFolderCtrl->GetValue();
 	return d;
 }

@@ -1,10 +1,11 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/wx.h>
 #include <wx/spinctrl.h>
 #include <wx/statline.h>
 
-class ThreadingDialog : public wxDialog
+class ThreadingDialog : public SaveCancelDialog
 {
 public:
 	ThreadingDialog(wxWindow* parent, const Config::Settings::Threading& cfg);

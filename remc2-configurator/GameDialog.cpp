@@ -4,7 +4,7 @@
 #include <wx/dirdlg.h>
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
-	: wxDialog(parent, wxID_ANY, "Speed Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Speed Settings",
 		wxDefaultPosition, wxSize(286, 194), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);

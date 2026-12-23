@@ -1,9 +1,10 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 #include <wx/display.h>
 
-class DisplayDialog : public wxDialog
+class DisplayDialog : public SaveCancelDialog
 {
 public:
 	DisplayDialog(wxWindow* parent, const Config::Settings::Graphics& cfg);
