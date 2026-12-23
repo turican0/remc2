@@ -37,6 +37,14 @@ inline bool RenderMc1()
 	return renderGame != RenderGame::MC2;
 }
 
+// MC1 mc1Mode enhanced (set by remc1 Mc1Render.cpp): the reflection also from high up, where the original (both games)
+// stops it at the height 4096 and the water turns to the sky blended over it
+extern bool mc1FarReflections;
+inline bool ReflectionFromHeight(int posZ)
+{
+	return posZ < 4096 || (RenderMc1() && mc1FarReflections);
+}
+
 // MC1 helpers shared by the renderers (GameRenderInterface.cpp)
 int Mc1ProjectionScale(uint16_t width, uint16_t height, int fov); // 2A700: isqrt(w*w+h*h)*fov >> 8 (MC2 7*...>>11)
 bool Mc1TerrainTypeFlat(uint8_t terrainType); // 90168: the types shaded flat (mode 7), MC2 uses the flat setting

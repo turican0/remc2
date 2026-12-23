@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "Mc1Blocks.h"
 #include "Mc1Files.h"
@@ -14,6 +16,8 @@
 #include "Mc1Screen.h"
 #include "Mc1Shared.h"
 #include "../../remc2/engine/read_config.h"
+#include "../../remc2/portability/port_filesystem.h"
+#include "../../remc2/utilities/BitmapIO.h"
 
 static Type_Mc1Entity* Entities()
 {
@@ -123,10 +127,48 @@ int32_t Mc1SpellTableHeight(uint8_t scale)
 	return 6 * spritesIndex[3].height_5 * scale;
 }
 
+// port: the map screen at any resolution but 320x200 and 640x480 (DefaultResolutions, not the low res UI): the map down to the bottom of the screen and up to the spells
+// table, the table in the bottom right corner as big as it fits beside the map of 17Eh x 19Eh (an integer scale, at
+// most 2/3 of the height), the view of the world above the table
+static bool LargeMapScreen()
+{
+	return !LowRes() && !DefaultResolutions();
+}
+
+// the picture of the spell under the mouse (sprite 1) is taller than the cell (sprite 3), the original reaches over the
+// next row and below the table
+static int32_t SpellHoverBelow()
+{
+	return (std::max)(spritesIndex[1].height_5 - spritesIndex[3].height_5, 0);
+}
+
+static int32_t LargeMapWidth()
+{
+	return UiScreenHeight() * 0x17E / 0x19E;
+}
+
+uint8_t Mc1SpellTableScale(uint8_t scale)
+{
+	if (!LargeMapScreen())
+		return scale;
+	int32_t tableScale = (UiScreenWidth() - LargeMapWidth() - 2) / (4 * 0x40);
+	while (tableScale > scale && Mc1SpellTableHeight((uint8_t)tableScale) + SpellHoverBelow() * tableScale > UiScreenHeight() * 2 / 3)
+		tableScale--;
+	return (uint8_t)(std::clamp)(tableScale, (int32_t)scale, 255);
+}
+
 void Mc1SpellTablePosition(int16_t* posX, int16_t* posY, uint8_t scale)
 {
 	*posX = 0x180;
 	*posY = 0xA2;
+	if (LargeMapScreen())
+	{
+		// port: in the bottom right corner, at the scale of the table, the room of the spell under the mouse below it
+		const uint8_t tableScale = Mc1SpellTableScale(scale);
+		*posX = (int16_t)(std::max)(UiScreenWidth() - Mc1SpellTableWidth(tableScale), 0);
+		*posY = (int16_t)(std::max)(UiScreenHeight() - Mc1SpellTableHeight(tableScale) - SpellHoverBelow() * tableScale, 0);
+		return;
+	}
 	if (LowResScaled())
 	{
 		// port: the low res UI at another game resolution: against the right edge and as far up from the bottom as the
@@ -149,6 +191,13 @@ void Mc1MapSize(int32_t* width, int32_t* height, uint8_t scale)
 	// the spells table (2 pixels as the original 17Eh and 180h) and within the screen
 	int16_t tableX, tableY;
 	Mc1SpellTablePosition(&tableX, &tableY, scale);
+	if (LargeMapScreen())
+	{
+		// port: down to the bottom of the screen and up to the spells table
+		*width = (std::max)(tableX - 2, 0);
+		*height = UiScreenHeight();
+		return;
+	}
 	*width = (std::max)((std::min)(0x17E * scale, tableX - 2), 0);
 	*height = (std::min)(0x19E * scale, UiScreenHeight());
 }
@@ -275,6 +324,17 @@ static void FillRect(int32_t x, int32_t y, int32_t width, int32_t height, uint8_
 		memset(row, color, columns);
 }
 
+// port (mc1ContinuousManaBars): the length of a bar (value * full / total) at the scale continuous, as MC2, the original
+// in steps of the scale (value * full / total * scale)
+static int32_t BarLength(int32_t value, int32_t full, int32_t total, int32_t scale)
+{
+	if (!total)
+		return 0;
+	if (mc1ContinuousManaBars)
+		return (int32_t)((int64_t)value * full * scale / total);
+	return value * full / total * scale;
+}
+
 // 22810: the bar of the value up to the width
 static void DrawBar(int32_t x, int32_t y, int32_t width, int32_t height, int32_t value, uint8_t color)
 {
@@ -354,21 +414,21 @@ void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX, int16_t p
 			BlendSprite(x, y, spritesIndex[MC1_HEALTH_PANEL], -1, scale);
 		DrawSprite(x + 2 * s, y, spritesIndex[castle->word_0x1A_26 + 0x2B], scale);
 		DrawSprite(x + 0x26 * s, y, spritesIndex[42], scale);
-		DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, castle->life_0x0C_12 * 64 / castle->maxLife_0x08_8 * s, life);
+		DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, BarLength(castle->life_0x0C_12, 64, castle->maxLife_0x08_8, s), life);
 		// the mana of the castle and of the balloons (pd+134h) of the mana of the level; blinking when full
 		const int32_t total = settings->manaStats_0xB8_184.total_0x04;
 		const int32_t held = castle->mana_0x8C_140 + ReadS32(playerData + 0x134);
 		if (held == castle->dword_0x88_136)
 		{
 			if (settings->colorIndex_0x5D_93[2] == 1)
-				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, castle->dword_0x88_136 * 64 / total * s, maxMana);
+				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(castle->dword_0x88_136, 64, total, s), maxMana);
 			else
-				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, held * 64 / total * s, mana);
+				DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(held, 64, total, s), mana);
 		}
 		else
 		{
-			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, castle->dword_0x88_136 * 64 / total * s, maxMana);
-			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, held * 64 / total * s, mana);
+			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(castle->dword_0x88_136, 64, total, s), maxMana);
+			DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(held, 64, total, s), mana);
 		}
 		if (!(settings->flags_0x00_0 & 0x10))
 		{
@@ -416,8 +476,8 @@ void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX, int16_t p
 			if (balloon <= Entities())
 				continue;
 			if (balloon->life_0x0C_12 >= 0)
-				DrawBar(x + 0x3A * s, y + (0x0A + i * 2) * s, 0x40 * s, 2 * s, balloon->life_0x0C_12 * 0x40 / balloon->maxLife_0x08_8 * s, life);
-			DrawBar(x + 0x3A * s, y + (0x1C + i * 2) * s, 0x40 * s, 2 * s, balloon->mana_0x8C_140 * 0x40 / balloon->dword_0x88_136 * s, mana);
+				DrawBar(x + 0x3A * s, y + (0x0A + i * 2) * s, 0x40 * s, 2 * s, BarLength(balloon->life_0x0C_12, 0x40, balloon->maxLife_0x08_8, s), life);
+			DrawBar(x + 0x3A * s, y + (0x1C + i * 2) * s, 0x40 * s, 2 * s, BarLength(balloon->mana_0x8C_140, 0x40, balloon->dword_0x88_136, s), mana);
 		}
 	}
 	else
@@ -441,9 +501,9 @@ void DrawPlayerPanel_22E50_22E50(Type_Mc1Entity* wizard, int16_t posX, int16_t p
 		DrawSprite(x + 2 * s, y, spritesIndex[43], scale);
 		DrawSprite(x + 0x26 * s, y, spritesIndex[42], scale);
 	}
-	DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, wizard->life_0x0C_12 * 64 / wizard->maxLife_0x08_8 * s, life);
-	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, wizard->dword_0x88_136 * 64 / settings->manaStats_0xB8_184.total_0x04 * s, maxMana);
-	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, wizard->mana_0x8C_140 * 64 / settings->manaStats_0xB8_184.total_0x04 * s, mana);
+	DrawBar(x + 0x3A * s, y + 8 * s, 0x40 * s, 10 * s, BarLength(wizard->life_0x0C_12, 64, wizard->maxLife_0x08_8, s), life);
+	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(wizard->dword_0x88_136, 64, settings->manaStats_0xB8_184.total_0x04, s), maxMana);
+	DrawBar(x + 0x3A * s, y + 0x1A * s, 0x40 * s, 10 * s, BarLength(wizard->mana_0x8C_140, 64, settings->manaStats_0xB8_184.total_0x04, s), mana);
 	if (!(settings->flags_0x00_0 & 0x10))
 	{
 		FillRect(x + 0x3A * s + markX, y + 0x18 * s, 2 * s, 2 * s, mark);
@@ -502,8 +562,9 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 		BlendSprite(x, y, back, -1, scale);
 	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
 	// the rest of the mana of the owner to the next cast as the bar, the casts as the dots (two in a column)
-	FillRect(x + 4 * s, y + 0x24 * s, owner->mana_0x8C_140 % spell->dword_0x88_136 * 0x38 / spell->dword_0x88_136 * s, 4 * s, bar);
-	const bool solidDots = Mc1HwVr();
+	FillRect(x + 4 * s, y + 0x24 * s, BarLength(owner->mana_0x8C_140 % spell->dword_0x88_136, 0x38, spell->dword_0x88_136, s), 4 * s, bar);
+	// mc1ContinuousManaBars: the casts as a continuous bar, the original dotted
+	const bool solidDots = mc1ContinuousManaBars;
 	int32_t casts = owner->mana_0x8C_140 / spell->dword_0x88_136;
 	for (int32_t column = 0; column < 0x1B && casts; column++)
 		for (int32_t i = 0; i < 2 && casts; i++, casts--)
@@ -517,7 +578,7 @@ void DrawSpellIcon_23D40_23D40(int32_t x, int32_t y, Type_Mc1Entity* spell, int3
 		}
 	// the charge of the spell
 	if (spell->byte_0x3E_62 && (int8_t)spell->byte_0x3D_61 > 0)
-		FillRect(x + 4 * s, y + 0x24 * s, (int8_t)spell->byte_0x3D_61 * 0x37 / (int8_t)spell->byte_0x3E_62 * s, 4 * s, colorLookup_AD168_AD158[0xF0]);
+		FillRect(x + 4 * s, y + 0x24 * s, BarLength((int8_t)spell->byte_0x3D_61, 0x37, (int8_t)spell->byte_0x3E_62, s), 4 * s, colorLookup_AD168_AD158[0xF0]);
 	DrawSpellKey(x, y, spell, owner, spritesIndex[1], scale);
 }
 
@@ -666,6 +727,87 @@ bool Mc1SpellMenuUsable(Type_Mc1Entity* wizard, int32_t index)
 	return !entity->dword_0x84_132 || (castle && entity->dword_0x84_132 <= Entities()[castle].mana_0x8C_140);
 }
 
+// port: the back of the spell under the mouse in the spell menu, enhancedassets/MC1/graphics/menu/spell_selected.png
+// stretched over the cell (so it stays within the menu); the colours to the palette of the game (alpha < 128
+// transparent), again when the palette changes
+static bool spellSelectedLoaded = false;
+static int32_t spellSelectedWidth = 0;
+static int32_t spellSelectedHeight = 0;
+static std::vector<uint8_t> spellSelectedRgba; // empty: the PNG is missing
+static std::vector<int16_t> spellSelectedPixels; // the colours of the palette, -1 transparent
+static uint64_t spellSelectedPalette = 0;
+
+static bool PrepareSpellSelected()
+{
+	if (!spellSelectedLoaded)
+	{
+		spellSelectedLoaded = true;
+		const std::string folder = GetSubDirectoryPath("MC1/graphics/menu");
+		RGBAImage image;
+		const std::string path = folder + "/spell_selected.png";
+		if (!folder.empty() && BitmapIO::ReadImagePNG(path.c_str(), image) && image.width > 0 && image.height > 0)
+		{
+			spellSelectedWidth = image.width;
+			spellSelectedHeight = image.height;
+			spellSelectedRgba = image.pixels;
+		}
+	}
+	if (spellSelectedRgba.empty() || !palette_AE428_AE418)
+		return false;
+	uint64_t palette = 0xCBF29CE484222325ull;
+	for (int i = 0; i < 768; i++)
+		palette = (palette ^ palette_AE428_AE418[i]) * 0x100000001B3ull;
+	if (palette != spellSelectedPalette)
+	{
+		spellSelectedPalette = palette;
+		spellSelectedPixels.assign((size_t)spellSelectedWidth * spellSelectedHeight, -1);
+		for (size_t i = 0; i < spellSelectedPixels.size(); i++)
+		{
+			const uint8_t* rgba = &spellSelectedRgba[i * 4];
+			if (rgba[3] >= 128)
+				spellSelectedPixels[i] = FindNearestColor_5CC70_5D180(palette_AE428_AE418, rgba[0] >> 2, rgba[1] >> 2, rgba[2] >> 2);
+		}
+	}
+	return true;
+}
+
+static void DrawSpellSelected(int32_t x, int32_t y, int32_t width, int32_t height)
+{
+	const int32_t step = LowRes() ? 2 : 1; // the low res UI: a pixel of the screen for 2 of the coordinates
+	for (int32_t dy = 0; dy < height; dy += step)
+	{
+		const int16_t* row = &spellSelectedPixels[(size_t)(dy * spellSelectedHeight / height) * spellSelectedWidth];
+		for (int32_t dx = 0; dx < width; dx += step)
+		{
+			const int16_t pixel = row[dx * spellSelectedWidth / width];
+			if (pixel >= 0)
+				PutPixel(x + dx, y + dy, (uint8_t)pixel);
+		}
+	}
+}
+
+// the spell under the mouse: as its cell (24230) on the back of spell_selected.png; without the PNG the cell drawn
+// solid (selected)
+static void DrawSpellMenuSelected(int32_t x, int32_t y, int32_t width, int32_t height, Type_Mc1Entity* spell, uint8_t scale)
+{
+	if (!PrepareSpellSelected())
+	{
+		DrawSpellCell_24230_24230(x, y, spell, 1, scale);
+		return;
+	}
+	if (spell <= Entities())
+		return;
+	SetFont_5A3C0_5A8D0(1);
+	Type_Mc1Entity* owner = &Entities()[spell->word_0x2A_42];
+	if (owner <= Entities())
+		return;
+	if (spell->word_0x30_48 < 0x40 && spell->word_0x30_48 && spell->word_0x32_50 > 0x40 && mc1Settings_AE408_AE3F8->colorIndex_0x5D_93[1])
+		return;
+	DrawSpellSelected(x, y, width, height);
+	DrawSprite(x, y, spritesIndex[(int8_t)spell->model_0x41_65 + 6], scale);
+	DrawSpellKey(x, y, spell, owner, spritesIndex[3], scale);
+}
+
 void DrawMc1SpellMenu(Type_Mc1Entity* wizard, uint8_t scale)
 {
 	const uint8_t* playerData = wizard->playerData_0xA0_160;
@@ -681,11 +823,12 @@ void DrawMc1SpellMenu(Type_Mc1Entity* wizard, uint8_t scale)
 		else if (index != hover || !Mc1SpellMenuUsable(wizard, index))
 			DrawSpellCell_24230_24230(x, y, &Entities()[entityIndex], 0, scale);
 	}
-	// the usable spell under the mouse larger, over its neighbours (as the spells table)
+	// port: the usable spell under the mouse on the back of spell_selected.png, within its cell (the larger icon of the
+	// spells table, 23D40, would hang below the menu and off the screen)
 	if (Mc1SpellMenuUsable(wizard, hover))
 	{
 		int32_t x, y, width, height;
 		Mc1SpellMenuCell(hover, scale, &x, &y, &width, &height);
-		DrawSpellIcon_23D40_23D40(x, y, &Entities()[ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[hover] * 2)], 1, scale);
+		DrawSpellMenuSelected(x, y, width, height, &Entities()[ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[hover] * 2)], scale);
 	}
 }

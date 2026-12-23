@@ -1237,14 +1237,18 @@ void VolcanoAction_25EC0_25EC0(Type_Mc1Entity* entity)
 	if (!entity->word_0x1A_26)
 	{
 		Type_Mc1Entity* previous = &Entities()[state->word_0x24_36];
-		if (previous > Entities())
+		//!!!!! FIX OF THE ORIGINAL: word_0x24 kept for a volcano freed by the terrain change (above), its entity reused; a castle got
+		// the size FAh and 28FE0 read past the build sprites; not written to a castle (mkregression.py fix_pokes)
+		if (previous > Entities() && !(previous->class_0x40_64 == 3 && previous->model_0x41_65 == 2))
 			previous->word_0x1A_26 = 0xFA;
 		state->word_0x24_36 = (uint16_t)EntityIndex(entity);
 		if (Type_Mc1Entity* cloud = CreateEntity_373F0_377B0(&entity->position_0x48_72, 0x0A, 0x13))
 		{
 			cloud->id_0x18_24 = entity->id_0x18_24;
 			Type_Mc1Entity* old = &Entities()[state->word_0x26_38];
-			if (old > Entities())
+			//!!!!! FIX OF THE ORIGINAL: word_0x26 kept for the cloud freed, its entity reused; a castle was freed without 47A70 (its
+			// walls left, the owner kept it in 32h); not freed when a castle (mkregression.py fix_pokes)
+			if (old > Entities() && !(old->class_0x40_64 == 3 && old->model_0x41_65 == 2))
 				MarkToFree_41E80_421C0(old);
 			state->word_0x26_38 = (uint16_t)EntityIndex(cloud);
 		}

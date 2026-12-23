@@ -1,10 +1,16 @@
 #include "Mc1Main.h"
 
+#include <cctype>
 #include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "engine/Mc1Files.h"
 #include "engine/Mc1Game.h"
@@ -38,6 +44,52 @@ static std::string Mc1CdPath(const std::string& folder)
 	if (!std::filesystem::exists(std::filesystem::path(path) / "DATA") && std::filesystem::exists(parent / "DATA"))
 		return parent.string();
 	return path;
+}
+
+// port: after the outro (the original ends there) the game again in a new process, as started: its arguments without
+// -loadslot, -asgame, --set_level and --custom_level, with -menu (no intros), without the input recordings
+static void RestartToMenu(int argc, char** argv)
+{
+	std::vector<std::string> args;
+	for (int i = 0; i < argc; i++)
+	{
+		const std::string arg = argv[i];
+		std::string option = i && arg.size() > 1 && (arg[0] == '-' || arg[0] == '/') ? arg.substr(1) : "";
+		for (char& c : option)
+			c = (char)tolower((unsigned char)c);
+		if (option == "loadslot" || arg == "--set_level" || arg == "--custom_level")
+			i++;
+		else if (option != "asgame" && option != "menu")
+			args.push_back(arg);
+	}
+	args.push_back("-menu");
+#ifdef _WIN32
+	_putenv("REMC1_PLAY=");
+	_putenv("REMC1_RECORD=");
+	_putenv("REMC1_RESUME=");
+	for (std::string& arg : args)
+		arg = "\"" + arg + "\"";
+	std::vector<const char*> list;
+	for (const std::string& arg : args)
+		list.push_back(arg.c_str());
+	list.push_back(nullptr);
+	char* path = nullptr;
+	_get_pgmptr(&path);
+	_spawnv(_P_NOWAIT, path, list.data());
+#else
+	unsetenv("REMC1_PLAY");
+	unsetenv("REMC1_RECORD");
+	unsetenv("REMC1_RESUME");
+	std::vector<char*> list;
+	for (std::string& arg : args)
+		list.push_back(&arg[0]);
+	list.push_back(nullptr);
+	if (fork() == 0)
+	{
+		execv("/proc/self/exe", list.data());
+		_exit(1);
+	}
+#endif
 }
 
 int Mc1Main(int argc, char** argv)
@@ -113,5 +165,7 @@ int Mc1Main(int argc, char** argv)
 	VGA_close();
 	delete EventDispatcher::I;
 	EventDispatcher::I = nullptr;
+	if (mc1RestartToMenu)
+		RestartToMenu(argc, argv);
 	return 0;
 }

@@ -556,12 +556,12 @@ void HomeTo_52550_52890(Type_Mc1Entity* projectile, Type_Mc1Entity* target)
 	LowerByBox_524E0_52820(target);
 }
 
-//!!!!! MC1 only: HW 52A00 differs, not checked
-void CountHit_526C0(Type_Mc1Entity* projectile, Type_Mc1Entity* hit, Type_Mc1Entity* target)
+void CountHit_526C0_52A00(Type_Mc1Entity* projectile, Type_Mc1Entity* hit, Type_Mc1Entity* target)
 {
-	// the shots (157h) and the hits of the target (15Bh) of the player wizard, by the model of the projectile
+	// the shots (157h) and the hits of the target (15Bh) of the player wizard, by the model of the projectile (HW also
+	// the model 10h)
 	const uint8_t model = projectile->model_0x41_65;
-	if (!(model <= 1 || model == 3 || (model >= 7 && model <= 9) || model == 0x13))
+	if (!(model <= 1 || model == 3 || (model >= 7 && model <= 9) || model == 0x13 || (mc1Variant == MC1_VARIANT_HW && model == 0x10)))
 		return;
 	Type_Mc1Entity* owner = &Entities()[(int16_t)projectile->id_0x18_24];
 	if (owner->class_0x40_64 != 3 || owner->model_0x41_65 != 0)
@@ -765,7 +765,7 @@ static void ProjectileEnd(Type_Mc1Entity* projectile, Type_Mc1Entity* hit, Type_
 	Type_Mc1Entity* created = CreateEntity_373F0_377B0(&projectile->position_0x48_72, (int8_t)projectile->byte_0x44_68, (int8_t)projectile->byte_0x45_69);
 	if (!created)
 		return;
-	CountHit_526C0(projectile, hit, target);
+	CountHit_526C0_52A00(projectile, hit, target);
 	created->id_0x18_24 = projectile->id_0x18_24;
 	created->word_0x1E_30 = projectile->word_0x1E_30;
 	created->word_0x20_32 = projectile->word_0x20_32;
@@ -1497,7 +1497,7 @@ static void ProjectileFlight(Type_Mc1Entity* projectile, ProjectileEndKind endKi
 		return;
 	if (endKind == ProjectileEndKind::WizardsOnly && !(hit && hit->class_0x40_64 == 3 && (hit->model_0x41_65 == 0 || hit->model_0x41_65 == 1)))
 	{
-		CountHit_526C0(projectile, nullptr, target);
+		CountHit_526C0_52A00(projectile, nullptr, target);
 		MarkToFree_41E80_421C0(projectile);
 		return;
 	}
@@ -1506,7 +1506,7 @@ static void ProjectileFlight(Type_Mc1Entity* projectile, ProjectileEndKind endKi
 		: CreateEntity_373F0_377B0(&projectile->position_0x48_72, (int8_t)projectile->byte_0x44_68, (int8_t)projectile->byte_0x45_69);
 	if (!created)
 		return;
-	CountHit_526C0(projectile, hit, target);
+	CountHit_526C0_52A00(projectile, hit, target);
 	if (projectile->byte_0x45_69 == 0x22)
 		created->life_0x0C_12 = (uint16_t)projectile->word_0x2C_44;
 	created->id_0x18_24 = projectile->id_0x18_24;
@@ -1723,7 +1723,7 @@ void Lightning_535E0_53920(Type_Mc1Entity* projectile)
 	Type_Mc1Entity* created = CreateEntity_373F0_377B0(&position, (int8_t)projectile->byte_0x44_68, (int8_t)projectile->byte_0x45_69);
 	if (!created)
 		return;
-	CountHit_526C0(projectile, hit, target);
+	CountHit_526C0_52A00(projectile, hit, target);
 	created->id_0x18_24 = projectile->id_0x18_24;
 	created->word_0x1E_30 = projectile->word_0x1E_30;
 	created->word_0x20_32 = projectile->word_0x20_32;
@@ -1768,14 +1768,14 @@ void ManaCollector_542B0_54640(Type_Mc1Entity* projectile)
 		return;
 	if (Type_Mc1Entity* sparkle = CreateEntity_373F0_377B0(&projectile->position_0x48_72, 0x0A, 0x0C))
 	{
-		CountHit_526C0(projectile, mana, target);
+		CountHit_526C0_52A00(projectile, mana, target);
 		sparkle->id_0x18_24 = projectile->id_0x18_24;
 		sparkle->word_0x1E_30 = projectile->word_0x1E_30;
 		sparkle->word_0x20_32 = projectile->word_0x20_32;
 	}
 	if (Type_Mc1Entity* created = CreateEntity_373F0_377B0(&projectile->position_0x48_72, (int8_t)projectile->byte_0x44_68, (int8_t)projectile->byte_0x45_69))
 	{
-		CountHit_526C0(projectile, mana, target);
+		CountHit_526C0_52A00(projectile, mana, target);
 		created->id_0x18_24 = projectile->id_0x18_24;
 		created->word_0x1E_30 = projectile->word_0x1E_30;
 		created->word_0x20_32 = projectile->word_0x20_32;

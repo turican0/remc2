@@ -44,6 +44,8 @@ Type_Mc1Settings_AE408_AE3F8* mc1Settings_AE408_AE3F8 = nullptr;
 Type_Mc1Entity* mc1Entities = nullptr;
 int32_t mc1EntityCount = 1000;
 bool mc1FollowFixActive = false;
+bool mc1EnhancedActive = false;
+bool mc1EnhancedRenderActive = false;
 uint8_t* textPointers_AE238_AE228[80];
 uint8_t byte_939CC_939CC = 1;
 uint8_t byte_939CD_939CD = 1;
@@ -58,6 +60,8 @@ uint8_t mc1ResultsAfterLevel = 0;
 uint8_t mc1StartLevelPending = 0;
 std::string mc1CustomLevelPath;
 uint8_t mc1CustomLevelActive = 0;
+uint8_t mc1StartInMenu = 0;
+uint8_t mc1RestartToMenu = 0;
 uint8_t inputDevices_90B23_90B23 = 0;
 uint8_t joystickFound_B7700_B76F0 = 0;
 uint8_t byte_A9058_A9058 = 0;
@@ -416,6 +420,8 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 			mc1AsGame = 1; // port
 		else if (!_stricmp("loadslot", option) && i + 1 < argc)
 			mc1LoadSlot = argv[++i]; // port
+		else if (!_stricmp("menu", option))
+			mc1StartInMenu = 1; // port
 		else if (!_stricmp("setsound", option))
 			setSound = 1;
 		else if (!_stricmp("demo", option))
@@ -529,7 +535,9 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 	// (REMC1_RECORD) always with the 1000 entities of the original and without the fixes
 	const bool replayed = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
 	const bool asOriginal = replayed || getenv("REMC1_RECORD");
-	mc1EntityCount = asOriginal ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
+	mc1EnhancedActive = !asOriginal && mc1Enhanced;
+	mc1EnhancedRenderActive = mc1Enhanced;
+	mc1EntityCount = !mc1EnhancedActive ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
 	mc1FollowFixActive = !asOriginal && mc1FollowFix;
 	// port: and only with the recorded input, the real keyboard, mouse and joystick ignored
 	sdlInputLocked = replayed;

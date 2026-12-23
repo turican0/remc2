@@ -344,6 +344,7 @@ protected:
 	vkb::Instance m_vkbInstance{};
 	vkb::Device m_vkbDevice{};
 	vkb::Swapchain m_vkbSwapchain{};
+	bool m_swapchainLost = false; // no swapchain for the window now (minimized): no frames drawn, made again in BeginFrame
 
 	VkInstance m_instance = VK_NULL_HANDLE;
 	VkDebugUtilsMessengerEXT m_debugMessenger = VK_NULL_HANDLE;

@@ -53,10 +53,12 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Config* config)
 void SettingsDialog::OnGame(wxCommandEvent&)
 {
 	auto settings = m_ptrConfig->GetSettingsFromDoc();
-	GameDialog dlg(this, settings.m_Game);
-	SetDialogMinSize(dlg, wxSize(300, 300));
+	GameDialog dlg(this, settings.m_Game, settings.m_Graphics);
+	SetDialogMinSize(dlg, wxSize(300, 520));
 	if (dlg.ShowModal() == wxID_OK) {
 		m_ptrConfig->SaveGameToDoc(dlg.GetSettings());
+		if (dlg.GraphicsChanged()) // the Enhanced / Classic buttons
+			m_ptrConfig->SaveGraphicsToDoc(dlg.GetGraphics());
 		m_ptrConfig->SaveToFile();
 	}
 }

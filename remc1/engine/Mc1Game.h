@@ -23,6 +23,12 @@ extern int32_t mc1EntityCount;
 // port: the fixed creature chain (CreatureFollow_19550_19550, CreatureFollowLeader_1A390_1A390), mc1FollowFix of
 // config.json, off as the original in the regression tests and with the input recorded in DOSBox
 extern bool mc1FollowFixActive;
+// port: mc1Mode enhanced (mc1Enhanced of config.json): the game (not in the regressions and the DOSBox input, the
+// recording for DOSBox included) the alert range (UpdateCreatureAlert_54F80_554B0) by the view distance and
+// mc1EntityLimit; the drawing (also while recording, it does not change the game) viewDistanceScale and the far
+// reflections. Classic keeps the limits of the original
+extern bool mc1EnhancedActive;
+extern bool mc1EnhancedRenderActive;
 extern uint8_t* textPointers_AE238_AE228[80];
 // the video mode is videoMode_12F02E_12F01E (Mc1Shared.h)
 extern uint8_t byte_939CC_939CC;
@@ -47,6 +53,10 @@ extern uint8_t mc1StartLevelPending;
 // RNC packed) instead of the level of levels.dat / ddlevels.dat (LoadLevelData_3E100_3E440) until the menu is back
 extern std::string mc1CustomLevelPath;
 extern uint8_t mc1CustomLevelActive;
+// port: -menu, the game straight to the main menu without the intros (SkipSoundSetup)
+extern uint8_t mc1StartInMenu;
+// port: the outro played: the game started again in a new process with -menu (Mc1Main), the original ends
+extern uint8_t mc1RestartToMenu;
 extern uint8_t inputDevices_90B23_90B23;
 extern uint8_t joystickFound_B7700_B76F0;
 extern uint8_t byte_A9058_A9058;

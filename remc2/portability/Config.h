@@ -233,6 +233,12 @@ public:
 			int m_Mc1EntityLimit = 32767; // MC1 / HW: 1000 the original, up to 32767
 			bool m_Mc1SpellMenu = true;   // MC1 / HW: Ctrl in flight shows a spell menu (as MC2)
 			bool m_Mc1FollowFix = true; // MC1 / HW: the fixed creature chain (dragon segments, a dead leader)
+			bool m_Mc1Enhanced = true; // MC1 / HW: mc1Mode enhanced (true) or classic (false, the limits of the original)
+			bool m_Mc1FarActive = true; // MC1 / HW: mc1FarActive
+			bool m_Mc1FarReflections = true; // MC1 / HW: mc1FarReflections
+			bool m_Mc1MapEdgeFlags = false; // MC1 / HW: mc1MapEdgeFlags
+			bool m_Mc1MapDiscs = true; // MC1 / HW: mc1MapDiscs
+			bool m_Mc1ContinuousManaBars = true; // MC1 / HW: mc1ContinuousManaBars
 		};
 
 		struct Mouse
