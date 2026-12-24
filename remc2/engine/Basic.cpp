@@ -1986,12 +1986,14 @@ namespace SmoothMotion
 	// ---------------------------------------------------------------------------------------------- the common part
 
 	// the frame of a tick of the game: MC1 / HW while Mc1Main runs (its state exists), MC2 in its game loop
+	// MC1 / HW by its game frame (mc1BlitFps of BlendAndBlit_30B30, by maxGameFps), MC2 by maxGameFps in its game loop
 	Game CurrentGame(uint8_t maxFps)
 	{
+		if (mc1BlitFps > 0)
+			return maxFps == mc1BlitFps && mc1State_AE400_AE3F0 && mc1Settings_AE408_AE3F8 && mc1Entities ? Game::MC1
+				: Game::None;
 		if (maxFps != maxGameFps)
 			return Game::None; // the menus, the movies
-		if (mc1State_AE400_AE3F0 && mc1Settings_AE408_AE3F8 && mc1Entities)
-			return Game::MC1;
 		if (g_inGameLoop)
 			return Game::MC2;
 		return Game::None;
@@ -2163,10 +2165,11 @@ namespace SmoothMotion
 	// it shows the held frame at the end of the tick (else at once)
 	bool HoldFrame()
 	{
-		if (s_inFrame || maxGameFps <= 0)
+		const uint8_t fps = mc1BlitFps > 0 ? mc1BlitFps : (uint8_t)maxGameFps;
+		if (s_inFrame || fps <= 0)
 			return false;
-		const Game game = CurrentGame(maxGameFps);
-		if (game == Game::None || Blocked(game, maxGameFps) != nullptr)
+		const Game game = CurrentGame(fps);
+		if (game == Game::None || Blocked(game, fps) != nullptr)
 			return false;
 		const Snapshot& previous = s_snapshots[s_current]; // the last tick: FillTick has not taken this one yet
 		if (!previous.valid || previous.game != game)

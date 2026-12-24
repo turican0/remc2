@@ -280,13 +280,17 @@ void CreatureFollow_19550_19550(Type_Mc1Entity* entity)
 	Type_Mc1Entity* leader = &Entities()[entity->word_0x34_52];
 	if (leader->class_0x40_64 != 5)
 		MarkToFree_41E80_421C0(entity);
-	if (entity->byte_0x3A_58)
+	// FIX OF THE ORIGINAL (mc1FollowFixActive, not in the regressions): far (byte_0x3A 0) every 4th time the segment
+	// was put onto its leader, the chain stretched or collapsed; now behind it at word_0x38 then too, the mail only near
+	if (entity->byte_0x3A_58 || (mc1FollowFixActive && !(entity->index_0x3F_63 & 3)))
 	{
 		entity->word_0x1E_30 = (int16_t)GetYawAngle_42150_42490((axis_3d*)&entity->position_0x48_72, (axis_3d*)&leader->position_0x48_72);
 		entity->word_0x20_32 = (int16_t)GetPitchAngle_42180_424C0(&entity->position_0x48_72, &leader->position_0x48_72);
 		featurePosition_AE454_AE444 = leader->position_0x48_72;
 		MoveEntity_41EC0_42200((axis_3d*)&featurePosition_AE454_AE444, (uint16_t)entity->word_0x1E_30, (uint16_t)entity->word_0x20_32, (int16_t)-entity->word_0x38_56);
 		CopyEntityPosition_41C70_41FB0(entity, &featurePosition_AE454_AE444);
+		if (!entity->byte_0x3A_58)
+			return;
 		Type_Mc1Mail& mail = entity->mails_0x5A_90[0];
 		if (mail.sender_4)
 		{
@@ -502,7 +506,9 @@ void SendMail_12B50_12B50(Type_Mc1Entity* from, Type_Mc1Entity* to, uint8_t kind
 void CreatureFollowLeader_1A390_1A390(Type_Mc1Entity* entity, uint8_t action)
 {
 	// action + 1 alone, + 2 attack the wizard with the leader, + 4 dead
-	if (!entity->word_0x34_52)
+	// FIX OF THE ORIGINAL (mc1FollowFixActive, not in the regressions): the index of a dead leader stays and its entity
+	// may be created again as another one (a puff set to the attack 20 stays for ever); a leader not a creature: alone
+	if (!entity->word_0x34_52 || (mc1FollowFixActive && Entities()[entity->word_0x34_52].class_0x40_64 != 5))
 	{
 		SetAction_424F0_42830(entity, (uint8_t)(action + 1));
 		return;

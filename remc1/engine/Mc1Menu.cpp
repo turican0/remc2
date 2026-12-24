@@ -10,11 +10,15 @@
 #include "Mc1Install.h"
 #include "Mc1MenuSound.h"
 #include "Mc1Movie.h"
+#include "Mc1Terrain.h"
 #include "Mc1Network.h"
 #include "Mc1Shared.h"
 #include "Mc1Sound.h"
 #include "Mc1System.h"
 #include "../../remc2/utilities/DataFileIO.h"
+#include "../../remc2/engine/Basic.h"
+#include "../../remc2/engine/read_config.h"
+#include "../../remc2/portability/port_sdl_vga_mouse.h"
 
 char soundDriver_12C9A0_12C990[32];
 char soundCardText_12C9C0_12C9B0[32];
@@ -181,6 +185,24 @@ void FreeSpritesIndex(bitmap_pos_struct_t** index)
 // port: -loadslot, the language of the menu replaced
 static bool slotLanguage = false;
 
+// port: --set_level / --custom_level (as MC2 skipMenus): after the language (6) and the sound setup (1) the intros and the
+// main menu are skipped, the level starts as after a new game; the main menu comes after the level
+static bool StartLevelFromCommandLine()
+{
+	if (!mc1StartLevelPending)
+	{
+		mc1CustomLevelActive = 0; // the menu again: the custom level is over, as MC2 clears customLevelPath
+		return false;
+	}
+	if (mainMenuItem_12CBCE_12CBBE == 6 || mainMenuItem_12CBCE_12CBBE == 1)
+		return false;
+	mc1StartLevelPending = 0;
+	newGame_9687C_9687C = 0; // a new game from the menu asks first and starts at level 0
+	mainMenuItem_12CBCE_12CBBE = 2;
+	menuDone_96880_96880 = 1;
+	return true;
+}
+
 void RunMenu_4AB20_4AE60()
 {
 	if (!mc1AsGame && !mc1LoadSlot.empty())
@@ -190,8 +212,14 @@ void RunMenu_4AB20_4AE60()
 		LoadGameFile(mc1LoadSlot, 0);
 		mc1LoadSlot.clear();
 		menuDone_96880_96880 = 1;
-		byte_939CC_939CC = 0;
-		byte_939CD_939CD = 0;
+		if (!getenv("REMC1_RECORD")) // the player recording: the sound on (it does not change the game)
+		{
+			byte_939CC_939CC = 0;
+			byte_939CD_939CD = 0;
+			// the digital sound off as well (as the references of mkregression.py)
+			byte_939E4_939E4 = 0;
+			byte_939E5_939E5 = 0;
+		}
 		slotLanguage = true;
 		mc1ResultsAfterLevel = 1;
 	}
@@ -201,49 +229,54 @@ void RunMenu_4AB20_4AE60()
 		BuildSpritesIndex(&menuSpritesIndex, menuSpritesTab_12CAEC_12CADC, menuSpritesTabEnd_12CAF0_12CAE0, menuSpritesData_12CAF4_12CAE4, true);
 		loadMenuFiles_12CA7C_12CA6C = 0;
 	}
-	UpdateMenuInput_50770_50AB0();
-	switch (mainMenuItem_12CBCE_12CBBE)
+	if (!StartLevelFromCommandLine())
 	{
-	case 0:
-		PlayMainIntro_4D3B0_4D6F0();
-		break;
-	case 1:
-		SkipSoundSetup(); // port: instead of SoundSetup_4AC70_4AFB0
-		break;
-	case 2:
-		MainMenu_4BD60_4C0A0();
-		break;
-	case 4:
-		NetworkGameScreen_4D680_4D9C0();
-		break;
-	case 5:
-		LevelResults_4E5B0_4E8F0();
-		break;
-	case 6:
-		if (slotLanguage)
+		UpdateMenuInput_50770_50AB0();
+		switch (mainMenuItem_12CBCE_12CBBE)
 		{
-			// port: -loadslot, as 4F3F0 with language.inf 0 (not in the packed data): the English texts
-			slotLanguage = false;
-			mc1Settings_AE408_AE3F8->language_0x97_151 = 0;
-			LoadFileGroup_40440_40780(etextFiles_99580_99580);
-			SetTextPointers_44700_44A40((char*)textData_AE41C_AE40C, (char**)textPointers_AE238_AE228, 80);
-			mainMenuItem_12CBCE_12CBBE = 1;
+		case 0:
+			PlayMainIntro_4D3B0_4D6F0();
+			break;
+		case 1:
+			SkipSoundSetup(); // port: instead of SoundSetup_4AC70_4AFB0
+			break;
+		case 2:
+			MainMenu_4BD60_4C0A0();
+			break;
+		case 4:
+			NetworkGameScreen_4D680_4D9C0();
+			break;
+		case 5:
+			LevelResults_4E5B0_4E8F0();
+			break;
+		case 6:
+			if (slotLanguage)
+			{
+				// port: -loadslot, as 4F3F0 with language.inf 0 (not in the packed data): the English texts
+				slotLanguage = false;
+				mc1Settings_AE408_AE3F8->language_0x97_151 = 0;
+				LoadFileGroup_40440_40780(etextFiles_99580_99580);
+				SetTextPointers_44700_44A40((char*)textData_AE41C_AE40C, (char**)textPointers_AE238_AE228, 80);
+				mainMenuItem_12CBCE_12CBBE = 1;
+				if (getenv("REMC1_RECORD"))
+					SkipSoundSetup(); // the player recording: the sound and the controls set up (the menu is done already)			
+			}
+			else
+				SelectLanguage_4F3F0_4F730();
+			break;
+		case 7:
+			PlayIntelIntro_4EFC0_4F300();
+			break;
+		case 8:
+			TitleScreen_4F1E0_4F520();
+			break;
+		case 9:
+			PlayLogoIntro_4EE70_4F1B0();
+			break;
+		case 10:
+			PlayOutro_4D560_4D8A0();
+			break;
 		}
-		else
-			SelectLanguage_4F3F0_4F730();
-		break;
-	case 7:
-		PlayIntelIntro_4EFC0_4F300();
-		break;
-	case 8:
-		TitleScreen_4F1E0_4F520();
-		break;
-	case 9:
-		PlayLogoIntro_4EE70_4F1B0();
-		break;
-	case 10:
-		PlayOutro_4D560_4D8A0();
-		break;
 	}
 	dword_12CBB0_12CBA0++;
 	RestartMenuMusic_65E00_66310();
@@ -345,10 +378,14 @@ void CopyBackScreen()
 
 void BlitScreen()
 {
+	// port: the menus locked by menuFps as the menus of MC2 (from the previous blit); unlocked while the input is
+	// replayed
+	const uint8_t fps = sdlInputLocked ? 0 : (uint8_t)menuFps;
 	if (*videoMode_12F02E_12F01E & 1)
-		Blit320_5CDA0_5D2B0(0);
+		Blit320_5CDA0_5D2B0(fps);
 	else
-		Blit640_599B0_59EC0(480, 0);
+		Blit640_599B0_59EC0(480, fps);
+	SetFrameStart(std::chrono::system_clock::now());
 }
 
 static bool ClickIn(int16_t left, int16_t right, int16_t top, int16_t bottom)

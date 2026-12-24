@@ -973,7 +973,7 @@ void GameRenderHD::DrawTerrainAndParticles_3C080(__int16 posX, __int16 posY, __i
 					v124x++;
 					v123--;
 				}
-				if (posZ < 4096)
+				if (ReflectionFromHeight(posZ)) // MC1 enhanced: also from high up
 				{
 					SubDrawInverseTerrainAndParticles(projectedVertexBuffer, pitch);
 				}

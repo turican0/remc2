@@ -75,6 +75,7 @@ void VGA_Set_mouse(int16_t a1, int16_t a2);
 int PollSdlEvents();
 // the recorded input only (MC1 regression tests, REMC1_PLAY): the real keyboard, mouse and joystick ignored
 extern bool sdlInputLocked;
+void UnlockSdlInput();
 uint16_t TranslateSdlKeysToGameKeys(uint16_t scancode);
 uint32_t TranslateSdlMouseToGameMouse(SDL_MouseButtonEvent event);
 uint32_t TranslateButtonState(SDL_MouseButtonEvent button);
@@ -93,6 +94,7 @@ SDL_Rect GetDisplayByIndex(uint8_t index);
 SDL_Rect FindDisplayByResolution(uint32_t width, uint32_t height);
 void ToggleFullscreen();
 void ToggleFullscreen(bool fullScreen);
+void SetMouseGrabbed(bool grabbed); // Ctrl+F10 toggles
 bool HandleSpecialKeys(const SDL_Event& event);
 void SetMouseKeyboardScene(const Scene sceneId);
 void SetMouseKeyboardGameState(const GameState state);

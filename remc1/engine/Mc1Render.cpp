@@ -6,6 +6,7 @@
 #include "Mc1Blocks.h"
 #include "Mc1Files.h"
 #include "Mc1Game.h"
+#include "Mc1Scenery.h"
 #include "Mc1Shared.h"
 #include "Mc1TextureMaps.h"
 #include "../../remc2/engine/engine_support.h"
@@ -30,6 +31,8 @@ static GameRenderInterface* mc1Renderer = nullptr;
 // the renderer of the config, as MC2 chooses it (EventsFunctions)
 static GameRenderInterface* CreateMc1Renderer()
 {
+	// port: mc1Mode classic draws as far as the original (the grid of 2A700), enhanced by viewDistanceScale
+	const uint8_t viewDistanceScale = mc1EnhancedRenderActive ? (uint8_t)::viewDistanceScale : 1;
 	if (m_render == "HW")
 		return new GameRenderHW(*workScreen_12EFF4_12EFE4, palette_AE428_AE418, viewDistanceScale);
 	if (m_render == "Original")
@@ -102,6 +105,14 @@ static void SetRenderSprites()
 		render.position_0x4C_76.y = entity.position_0x48_72.y;
 		render.position_0x4C_76.z = entity.position_0x48_72.z;
 		render.spriteIndex_0x5A_90 = entity.sprite_0x56_86;
+		// port: a mana ball at rest (byte_0x3A 0, away from the player) skips the sprite of 274D0 in 27030, so it
+		// showed its new owner only when the player came near it; drawn in the colour of its owner now (as MC2), the
+		// sprite of the game (and its box) unchanged
+		if (entity.class_0x40_64 == 0x0A && entity.model_0x41_65 == 0x27 && IsManaSprite(entity.sprite_0x56_86))
+		{
+			int16_t step;
+			render.spriteIndex_0x5A_90 = ManaSprite(&entity, &step);
+		}
 		render.animationFrame_0x5C_92 = (int8_t)entity.frame_0x58_88;
 	}
 	for (int i = 0; i < 286; i++)
@@ -220,6 +231,7 @@ void DrawWorld_30D90_30DD0(uint8_t* screen, int posX, int posY, int16_t yaw, int
 	// at 2A700 / 2A740), the state compared does not depend on it
 	if (PackedGameData())
 		return;
+	mc1FarReflections = mc1EnhancedRenderActive && mc1FarReflectionsOption; // port: enhanced, the reflection also from high up
 	if (!mc1Renderer)
 	{
 		mc1Renderer = CreateMc1Renderer();

@@ -125,11 +125,22 @@ static void DrawSprite(int16_t x, int16_t y, const bitmap_pos_struct_t& sprite)
 		DrawBitmap640_60D18_61228(x, y, sprite, 1);
 }
 
+// port: the version in the bottom left as the main menu of MC2 (red, 10 from the left), in font1. 5A180 takes the
+// coordinates of the mouse (doubled in the low res modes, where the index of the font has the sizes doubled too)
+static void DrawVersionNumber()
+{
+	const int32_t screenHeight = (int32_t)*screenHeight_12EFF8_12EFE8 * ((*videoMode_12F02E_12F01E & 1) ? 2 : 1);
+	SetFont_5A3C0_5A8D0(1);
+	DrawText_5A180_5A690(VersionNumber, 10, screenHeight - GetLineHeight_5A3B0_5A8C0() - 2,
+		FindNearestColor_5CC70_5D180(menuPalette_12CB9C_12CB8C, 0x3F, 0, 0));
+}
+
 // the original swaps *WScreen and *BScreen (xor) to draw the menu into the back screen
 static void DrawMainMenuIntoBackScreen()
 {
 	std::swap(*workScreen_12EFF4_12EFE4, backScreen_AE3FC_AE3EC);
 	DrawMainMenu_4CB70_4CEB0();
+	DrawVersionNumber(); // port
 	std::swap(*workScreen_12EFF4_12EFE4, backScreen_AE3FC_AE3EC);
 }
 

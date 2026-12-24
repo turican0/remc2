@@ -56,6 +56,10 @@ uint16_t sosMIDIEnableChannelStealing_5EDD6_5F2E6(uint16_t enable);
 // a MIDI message straight to the driver (the channel messages of MC1)
 uint16_t sosMIDISendMIDIData_5EDA0_5F2B0(uint16_t driverHandle, const uint8_t* data, uint16_t length);
 
+// port: the volumes of the pause menu (0-127): the samples, the music (ogg or the CC 7 of the AWE32 channels)
+void Mc1SetSoundVolume(int32_t volume);
+void Mc1SetMusicVolume(int32_t volume);
+
 // port: the ogg music recorded by the AWE32 emulation from <data>/music<bank>-2 to <out> (remc2-regression-test
 // --record_mc1_music), only the songs whose file starts by `only` (e.g. 001) when it is not empty
 bool Mc1RecordMusic(const std::string& dataFolder, const std::string& outFolder, const std::string& only = "");

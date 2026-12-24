@@ -1,9 +1,12 @@
 #include "Mc1Level.h"
 #include "../../remc2/portability/port_outputs.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <string>
+#include <vector>
 
 #include "Mc1Files.h"
 #include "Mc1Entity.h"
@@ -15,6 +18,7 @@
 #include "Mc1Sound.h"
 #include "Mc1TextureMaps.h"
 #include "../../remc2/utilities/DataFileIO.h"
+#include "../../remc2/portability/port_filesystem.h"
 
 // 9075C: the heights (0-6) of the corners of a tile, x/y, x+1/y, x+1/y+1, x/y+1; -1 not used
 const int8_t anglePatterns_9075C_9075C[148][4] = {
@@ -226,6 +230,53 @@ void ClearLevel_40550_40890()
 	settings->flags_0x00_0 &= 0xFFFE3FFF;
 }
 
+// port: --custom_level (as MC2 LevelDecompress_533B0): the level of the file replaces the one of levels.dat, either
+// unpacked (0x979C bytes) or RNC packed as in levels.dat; a file that is neither keeps the level of levels.dat
+static void ReadCustomLevel(Type_Mc1Level_2F503* level)
+{
+	std::ifstream file(mc1CustomLevelPath, std::ios::binary | std::ios::ate);
+	if (!file)
+	{
+		Logger->error("Custom level {} not found, the level of the levels file is played", mc1CustomLevelPath);
+		return;
+	}
+	const size_t length = (size_t)file.tellg();
+	file.seekg(0);
+	std::vector<uint8_t> buffer(length);
+	file.read((char*)buffer.data(), (std::streamsize)length);
+	if (!file)
+	{
+		Logger->error("Custom level {} could not be read", mc1CustomLevelPath);
+		return;
+	}
+	size_t size = length;
+	if (length >= 18 && buffer[0] == 'R' && buffer[1] == 'N' && buffer[2] == 'C')
+	{
+		// unpacked in place: the buffer must hold the unpacked size of the header (big endian at 4)
+		const size_t unpacked = ((size_t)buffer[4] << 24) | ((size_t)buffer[5] << 16) | ((size_t)buffer[6] << 8) | buffer[7];
+		if (unpacked != sizeof(Type_Mc1Level_2F503))
+		{
+			Logger->error("Custom level {}: {} bytes unpacked, a level is {} bytes", mc1CustomLevelPath, unpacked, sizeof(Type_Mc1Level_2F503));
+			return;
+		}
+		buffer.resize((std::max)(length, unpacked) + 0x100);
+		const int result = DecompressRnc_62B60_63070(buffer.data(), buffer.data());
+		if (result < 0)
+		{
+			Logger->error("Custom level {}: error decompressing", mc1CustomLevelPath);
+			return;
+		}
+		size = result ? (size_t)result : length;
+	}
+	if (size != sizeof(Type_Mc1Level_2F503))
+	{
+		Logger->error("Custom level {}: {} bytes, a level is {} bytes", mc1CustomLevelPath, size, sizeof(Type_Mc1Level_2F503));
+		return;
+	}
+	memcpy(level, buffer.data(), sizeof(Type_Mc1Level_2F503));
+	Logger->info("Custom level {} loaded", mc1CustomLevelPath);
+}
+
 uint8_t LoadLevelData_3E100_3E440(int16_t levelIndex, Type_Mc1Level_2F503* level)
 {
 	if (levelIndex >= 1000)
@@ -265,6 +316,8 @@ uint8_t LoadLevelData_3E100_3E440(int16_t levelIndex, Type_Mc1Level_2F503* level
 	memcpy(level, buffer, sizeof(Type_Mc1Level_2F503));
 	memset(buffer, 0, sizeof(Type_Mc1Level_2F503));
 	DataFileIO::Close(data);
+	if (mc1CustomLevelActive)
+		ReadCustomLevel(level);
 	return 1;
 }
 

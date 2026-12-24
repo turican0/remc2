@@ -73,6 +73,7 @@ static uint16_t MapCell(const Type_Mc1Position* position)
 
 // port: the free entities over the 1000 of the original (mc1EntityCount), taken only when the original has none left
 static std::vector<Type_Mc1Entity*> extraFreeEntities;
+std::vector<Type_Mc1Entity*>& Mc1ExtraFreeEntities() { return extraFreeEntities; }
 
 static void FillExtraFree(bool onlyEmpty)
 {
@@ -134,6 +135,14 @@ Type_Mc1Entity* AllocEntity_372C0_37680()
 		settings->entityLists_0x8E1A_36378[21] = nullptr;
 		settings->entityLists_0x8E1A_36378[24] = nullptr;
 		entity = state->reuseEntities_0x11F5_4597[state->reuseTop_0x11F1_4593];
+		//!!!!! FIX OF THE ORIGINAL: the list of 37220 is not kept, its entity may be freed and created again as another
+		// one (a balloon taken alive, then 22E50 divides by zero); skipped unless still reusable (MC2 removes it in
+		// ReleaseEntity_57F20). The regression references patch the original the same (mkregression.py fix_pokes).
+		if (!(entity->flags_0x10_16 & 0x20400))
+		{
+			state->reuseTop_0x11F1_4593--;
+			return AllocEntity_372C0_37680();
+		}
 		RemoveFromMap_41DD0_42110(entity);
 		entity->class_0x40_64 = 0;
 		state->reuseTop_0x11F1_4593--;
@@ -236,7 +245,12 @@ void InitBuildingEntity_36DF0_371B0(Type_Mc1Entity* entity, uint16_t sprite)
 	uint16_t height = buildIndex[sprite].height_5;
 	uint16_t width = buildIndex[sprite].width_4;
 	entity->word_0x1A_26 = 2;
-	entity->word_0x80_128 = (int16_t)((height * width) >> 4);
+	//!!!!! the original takes the area from the sizes before the halving: in SVGA a quarter of that of MCGA, the game
+	// goes otherwise in the high res mode; port: always the doubled sizes of MCGA (the recordings, DOS)
+	if (*videoMode_12F02E_12F01E == 1)
+		entity->word_0x80_128 = (int16_t)((height * width) >> 4);
+	else
+		entity->word_0x80_128 = (int16_t)(((uint8_t)(height * 2) * (uint8_t)(width * 2)) >> 4);
 	if (*videoMode_12F02E_12F01E == 1)
 	{
 		height >>= 1;

@@ -1,5 +1,6 @@
 #include "Mc1Frame.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -22,6 +23,7 @@
 uint8_t screenCleared_90094_90094 = 0x63; // 0 cleared for the game view, 2 for the map
 uint8_t clearedSetting_90096_90096 = 0x28; // the view port setting the screen was cleared for
 int32_t dword_90098_90098 = 0;
+bool mc1DrawWorld = true;
 
 // 9AB44: the credits over the demo, '!' ends a page, '#' the list
 static const char* credits_9AB44_9AB44[112] = {
@@ -108,6 +110,8 @@ static void ClearScreen()
 // 30D90 from the last record of the player (the camera)
 static void DrawPlayerWorld(const Type_Mc1Player_340B& player)
 {
+	if (!mc1DrawWorld)
+		return;
 	const Type_Mc1PlayerRecord& camera = player.records_0x24A_586[player.word_0x0E_14];
 	DrawWorld_30D90_30DD0(*workScreen_12EFF4_12EFE4, camera.x_0x00_0, camera.y_0x02_2, camera.yaw_0x06_6,
 		(int16_t)(camera.z_0x04_4 + 0x80), camera.pitch_0x08_8, camera.roll_0x0A_10, (int16_t)camera.word_0x0C_12);
@@ -168,7 +172,7 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	const uint8_t scale = Mc1UiScale();
 	int16_t topBarX, topBarY;
 	Mc1GetTopBarPosition(&topBarX, &topBarY);
-	if (state->map_0x2199_8601)
+	if (state->map_0x2199_8601 && mc1DrawWorld)
 	{
 		DrawMinimapTerrain_49300_49640(topBarX, topBarY, camera.x_0x00_0, camera.y_0x02_2, 0x80 * scale, 0x80 * scale, camera.yaw_0x06_6,
 			0x100 / scale, mapWidth, 0);
@@ -195,20 +199,21 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	SetFont_5A3C0_5A8D0(1);
 	const int32_t x = topBarX + 0x84 * scale;
 	int32_t y = topBarY + 0x32 * scale;
-	const int32_t lineHeight = GetLineHeight_5A3B0_5A8C0() * ((*videoMode_12F02E_12F01E & 1) ? 1 : scale);
+	const uint8_t textScale = (*videoMode_12F02E_12F01E & 1) ? 1 : (uint8_t)(2 * scale);
+	const int32_t lineHeight = GetLineHeight_5A3B0_5A8C0() * textScale;
 	if (player.levelResult_0x02_2 & 2)
 	{
 		// the texts 60 and 61 (the level is completed)
 		DrawText_5A180_5A690((const char*)textPointers_AE238_AE228[60], x, (int16_t)y,
-			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), scale);
+			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 		DrawText_5A180_5A690((const char*)textPointers_AE238_AE228[61], x, (int16_t)y,
-			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), scale);
+			state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 	}
 	if (settings->flags_0x00_0 & 0x10000)
 	{
-		DrawText_5A180_5A690("PAUSED!", x, (int16_t)y, state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), scale);
+		DrawText_5A180_5A690("PAUSED!", x, (int16_t)y, state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 	}
 	// the messages from the players: 0 a message, 1 being typed, 2 a text, 3 a message to all (blinking first)
@@ -223,20 +228,20 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 			if (message.time_0x40_64 <= 0)
 				break;
 			snprintf(buffer, sizeof(buffer), "%s %s", name, message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), textScale);
 			y += lineHeight;
 			message.time_0x40_64--;
 			break;
 		case 1:
 			snprintf(buffer, sizeof(buffer), ">%s?", message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), textScale);
 			y += lineHeight;
 			break;
 		case 2:
 			if (message.time_0x40_64 <= 0)
 				break;
 			snprintf(buffer, sizeof(buffer), "%s", message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, Red(), textScale);
 			y += lineHeight;
 			message.time_0x40_64--;
 			break;
@@ -244,7 +249,7 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 			if (message.time_0x40_64 <= 0)
 				break;
 			snprintf(buffer, sizeof(buffer), "[%s] %s", name, message.text_0x00_0);
-			DrawText_5A180_5A690(buffer, x, (int16_t)y, message.time_0x40_64 > 100 ? BlinkRed() : Red(), scale);
+			DrawText_5A180_5A690(buffer, x, (int16_t)y, message.time_0x40_64 > 100 ? BlinkRed() : Red(), textScale);
 			y += lineHeight;
 			message.time_0x40_64--;
 			break;
@@ -336,9 +341,10 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 	Type_Mc1Entity* wizard = &Entities()[player.entityIndex_0x0A_10];
 	const uint8_t* playerData = wizard->playerData_0xA0_160;
 	// port: the table placed and scaled as the MC2 spell menu; the original 180h, A2h / C2h at 640x480 and 320x200
-	const uint8_t scale = Mc1UiScale();
+	const uint8_t uiScale = Mc1UiScale();
 	int16_t tableX, tableY;
-	Mc1SpellTablePosition(&tableX, &tableY, scale);
+	Mc1SpellTablePosition(&tableX, &tableY, uiScale);
+	const uint8_t scale = Mc1SpellTableScale(uiScale); // port: bigger than the UI over 640x480 (the map screen)
 	const int32_t cellWidth = 0x40 * scale;
 	const int32_t cellHeight = spritesIndex[3].height_5 * scale;
 	int32_t x = tableX;
@@ -393,7 +399,17 @@ static void DrawSpells(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& pl
 	{
 		const int16_t index = ReadS16(playerData + 0x2A4 + spellOrder_99B88_99B88[settings->selectedSpell_0x16_22] * 2);
 		if (index > 0)
+		{
+			// port: the bigger picture of the spell under the mouse kept on the screen (the spells table in the corner of
+			// the large map screen, the original has room below the table)
+			if (!(*videoMode_12F02E_12F01E & 1))
+			{
+				const bitmap_pos_struct_t& back = spritesIndex[1];
+				selectedX = (std::max)((std::min)(selectedX, UiScreenWidth() - back.width_4 * scale), 0);
+				selectedY = (std::max)((std::min)(selectedY, UiScreenHeight() - back.height_5 * scale), 0);
+			}
 			DrawSpellIcon_23D40_23D40((int16_t)selectedX, (int16_t)selectedY, &Entities()[index], 1, scale);
+		}
 	}
 	DrawMap(state, player, vrWorld);
 }

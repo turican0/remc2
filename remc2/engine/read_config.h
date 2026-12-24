@@ -75,10 +75,17 @@ UiAlignment ParseUiAlignment(std::string alignment, UiAlignment defaultAlignment
 UiElementLayout ReadUiElementLayout(const Config::Settings::UiElement& element, UiAlignment defaultAlignment);
 extern int config_skip_screen;
 extern int texturepixels;
-extern int maxGameFps;
+extern int maxGameFps; // all the games (MC2, MC1 and Hidden Worlds): max frames per second in the game, 0 unlocked
 extern int mc1EntityLimit; // MC1 / HW: the number of the entities, 1000 the original, up to 32767
 extern bool mc1SpellMenu;   // MC1 / HW: Ctrl in flight shows the spell menu (as MC2)
-extern int menuFps;
+extern bool mc1FollowFix; // MC1 / HW: the fixed creature chain (not in the regressions and the DOSBox input)
+extern bool mc1Enhanced; // MC1 / HW: mc1Mode enhanced, false classic (not in the regressions and the DOSBox input)
+extern bool mc1FarActive; // MC1 / HW: mc1FarActive of config.json
+extern bool mc1FarReflectionsOption; // MC1 / HW: mc1FarReflections of config.json
+extern bool mc1MapEdgeFlags; // MC1 / HW: mc1MapEdgeFlags of config.json
+extern bool mc1MapDiscs; // MC1 / HW: mc1MapDiscs of config.json
+extern bool mc1ContinuousManaBars; // MC1 / HW: mc1ContinuousManaBars of config.json
+extern int menuFps; // the menus of both games (config.json game menuFps), 0 unlocked
 extern int displayIndex;
 extern int windowResWidth;
 extern int windowResHeight;

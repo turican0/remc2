@@ -8,15 +8,10 @@
 class VrDialog : public SaveCancelDialog
 {
 public:
-	// mapEntityScale: the map marking scale now (Display settings), raised to kMapEntityScale when VR is turned on
 	VrDialog(wxWindow* parent, const Config::Settings::OpenXR& cfg, int mapEntityScale);
 
 	Config::Settings::OpenXR GetSettings() const;
 
-	// Turned on (it was off): the map markings go up to kMapEntityScale, too small to read in the headset otherwise, and the
-	// in-game UI moves in from the HUD panel's edges (hard to see in the headset): the top bar and the spell icons
-	// kUiMarginTop down from the top, the spell menu centred and kSpellMenuMarginBottom up from the bottom. The user is
-	// told when ticking it; the caller applies them if this was saved with it on.
 	static constexpr int kMapEntityScale = 2;
 	static constexpr int kUiMarginTop = 100;             // pixels
 	static constexpr int kSpellMenuMarginBottom = 200;   // pixels

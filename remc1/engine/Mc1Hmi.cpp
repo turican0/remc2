@@ -225,15 +225,43 @@ static uint32_t ReadU32(const uint8_t* p)
 static uint16_t recordNotes = 0xFFFF;
 static uint16_t recordDanger = 0;
 
+// port: the music volume of the pause menu (0-127), the CC 7 of the channels scaled by it
+static int32_t musicVolume = 127;
+static uint8_t channelVolumes[16] = { 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127 };
+
 static void SendMidi(uint8_t status, uint8_t data1, uint8_t data2)
 {
 	const uint16_t channel = 1 << (status & 0x0F);
 	if ((status & 0xF0) == 0x90 && !(recordNotes & channel))
 		return;
-	if ((status & 0xF0) == 0xB0 && data1 == 7 && (recordDanger & channel))
-		data2 = 0x7E;
+	if ((status & 0xF0) == 0xB0 && data1 == 7)
+	{
+		if (recordDanger & channel)
+			data2 = 0x7E;
+		channelVolumes[status & 0x0F] = data2;
+		data2 = (uint8_t)(data2 * musicVolume / 127);
+	}
 	if (mdiDriver)
 		AilSendChannelVoiceMessage_98360(mdiDriver, nullptr, status, data1, data2);
+}
+
+void Mc1SetSoundVolume(int32_t volume)
+{
+	SOUND_set_master_volume(volume);
+}
+
+void Mc1SetMusicVolume(int32_t volume)
+{
+	if (oggmusic)
+	{
+		SOUND_set_sequence_volume(volume, 0);
+		return;
+	}
+	std::lock_guard<std::recursive_mutex> lock(Awe32Mdi::Mutex());
+	musicVolume = volume;
+	if (mdiDriver)
+		for (uint8_t i = 0; i < 16; i++)
+			AilSendChannelVoiceMessage_98360(mdiDriver, nullptr, (uint8_t)(0xB0 | i), 7, (uint8_t)(channelVolumes[i] * musicVolume / 127));
 }
 
 static void AllNotesOff()

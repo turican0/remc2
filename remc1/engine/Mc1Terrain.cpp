@@ -399,31 +399,19 @@ static bool IsSteepType(uint8_t type)
 	return type > 5 && type <= 0x22;
 }
 
-//!!!!! 360C0 reads the types of the row above the row 0 before the map (CC0DF-CC1DF, HW CC0CF-CC1CF), not from the
-// row 255: the globals of the sound bank there. Its pointers (CC154 tab, CC1C0 tab end) are in the DOS low memory at
-// 8xxxxh, their third bytes (CC156, CC1C2) are 8 (a steep type) while the digital sound is on (the bank loaded); the
-// other bytes are taken as 0 (the low bytes of the DOS addresses are not known to the port)
-static uint8_t TerrainTypeBeforeMap(int32_t index)
-{
-	const int32_t address = 0xCC1E0 + index;
-	if (byte_939E4_939E4 && (address == 0xCC156 || address == 0xCC1C2))
-		return 8;
-	return 0;
-}
-
 void SmoothTileHeight_360C0_36480(uint16_t tile)
 {
 	// the average height of the 3x3 tiles that are not steep
 	uint8_t* height = mapHeightmap_DC1E0_DC1D0;
 	if (!(mapAngle_FC1E0_FC1D0[tile] & 7) || !height[tile])
 		return;
-	static const int32_t corners[4] = { -0x101, -0x100, -1, 0 };
-	for (int32_t offset : corners)
-	{
-		int32_t index = tile + offset;
-		if (IsSteepType(index >= 0 ? mapTerrainType_CC1E0_CC1D0[index] : TerrainTypeBeforeMap(index)))
+	//!!!!! FIX OF THE ORIGINAL: 360C0 reads the corners without the 16-bit wrap, at the row 0 before the map (the
+	// sound globals CC0DF-CC1DF, HW CC0CF-CC1CF); here wrapped to the row 255 as the 3x3 below. The regression
+	// references patch the original the same (remc1/tools/mkregression.py fix_pokes).
+	static const uint16_t corners[4] = { 0x101, 0x100, 1, 0 };
+	for (uint16_t offset : corners)
+		if (IsSteepType(mapTerrainType_CC1E0_CC1D0[(uint16_t)(tile - offset)]))
 			return;
-	}
 	uint32_t sum = 0;
 	uint32_t count = 0;
 	uint32_t index = tile - 0x101u;

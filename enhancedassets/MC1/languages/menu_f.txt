@@ -1,0 +1,9 @@
+# the texts of the pause menu (MC2 L1.TXT, cp437): key=text
+abandon=Abandonner niveau.
+load=Charger niveau
+save=Sauvegarder niveau
+paused=Pause!
+music=Volume musique
+sound=Volume son
+options=Options
+failed=Echec

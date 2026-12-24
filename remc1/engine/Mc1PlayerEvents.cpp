@@ -3,11 +3,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 
 #include "Mc1Entity.h"
 #include "Mc1EntityTables.h"
 #include "Mc1Files.h"
 #include "Mc1Game.h"
+#include "../../remc2/portability/port_sdl_vga_mouse.h"
 #include "Mc1TextureMaps.h"
 #include "Mc1Level.h"
 #include "Mc1MainMenu.h"
@@ -15,6 +17,7 @@
 #include "Mc1Network.h"
 #include "Mc1Save.h"
 #include "Mc1Regression.h"
+#include "Mc1Rewind.h"
 #include "Mc1Screen.h"
 #include "Mc1Sound.h"
 #include "Mc1Terrain.h"
@@ -150,6 +153,10 @@ static void DestroyWizardsByModel(const Type_Mc1Entity* wizard, uint8_t model, u
 			entity->life_0x0C_12 = -1;
 }
 
+bool mc1PauseAfterPlay = false; // port: REMC1_PLAY ended, the pause (as P) at the next keys
+static int64_t playFrames = 0; // port: REMC1_PLAY: its frames and those played (replayed fast as Load, Mc1World)
+static int64_t playAt = 0;
+
 // port: the input of player 0 played back from a recording of DOSBox (dosbox-x-remc2 branch mc1, REMC1_RECORD at
 // 3C9D0), the file of the regression test or in the env REMC1_PLAY; at its end the input is left to the player.
 // Returns whether the frame was played.
@@ -165,7 +172,12 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 		if (!regressionInput.empty())
 			file = fopen(regressionInput.c_str(), "rb");
 		else if (const char* path = getenv("REMC1_PLAY"))
+		{
 			file = fopen(path, "rb");
+			std::error_code error;
+			const uintmax_t size = std::filesystem::file_size(path, error);
+			playFrames = file && !error ? (int64_t)(size / sizeof(Type_Mc1PlayerInput)) : 0;
+		}
 	}
 	if (!file)
 		return false;
@@ -174,36 +186,93 @@ static bool PlayRecordedInput(Type_Mc1PlayerInput* input)
 	{
 		fclose(file);
 		file = nullptr;
+		playFrames = 0;
+		if (Mc1RegressionInput().empty())
+		{
+			UnlockSdlInput(); // REMC1_PLAY: the player goes on
+			mc1PauseAfterPlay = true;
+		}
 		return false;
 	}
 	*input = recorded;
+	playAt++;
+	// port: REMC1_PLAY: the player goes on after the last frame already (a recording up to the end of the level
+	// reads no frame more, the menus after it would stay locked and silent)
+	if (playFrames && playAt >= playFrames)
+	{
+		fclose(file);
+		file = nullptr;
+		playFrames = 0;
+		UnlockSdlInput();
+		mc1PauseAfterPlay = true;
+	}
 	return true;
 }
 
+bool Mc1PlayReplaying()
+{
+	return playAt < playFrames;
+}
+
+int32_t Mc1PlayProgress()
+{
+	return playFrames ? (int32_t)(playAt * 100 / playFrames) : 100;
+}
+
 // port: the input of player 0 recorded to the file in the env REMC1_RECORD (as dosbox-x-remc1, 10 bytes a frame,
-// flushed each frame so a crash keeps it); with REMC1_PLAY from the end of the replay
+// flushed each frame so a crash keeps it); every frame, also those of REMC1_PLAY and of Mc1Rewind, so it is one
+// recording from the start of the game
+static FILE* recordFile = nullptr;
+static int64_t recordFrames = 0;
+
 static void RecordInput(const Type_Mc1PlayerInput* input)
 {
-	static FILE* file = nullptr;
 	static bool opened = false;
 	if (!opened)
 	{
 		opened = true;
 		if (const char* path = getenv("REMC1_RECORD"))
-			file = fopen(path, "wb");
+			recordFile = fopen(path, "wb");
 	}
-	if (!file)
+	recordFrames++;
+	if (!recordFile)
 		return;
-	fwrite(input, 1, sizeof(Type_Mc1PlayerInput), file);
-	fflush(file);
+	fwrite(input, 1, sizeof(Type_Mc1PlayerInput), recordFile);
+	fflush(recordFile);
+}
+
+bool Mc1InputRecording()
+{
+	static const bool recording = getenv("REMC1_RECORD") != nullptr;
+	return recording;
+}
+
+int64_t Mc1RecordedFrames()
+{
+	return recordFrames;
+}
+
+void Mc1TruncateRecording(int64_t frames)
+{
+	recordFrames = frames;
+	const char* path = getenv("REMC1_RECORD");
+	if (!recordFile || !path)
+		return;
+	fclose(recordFile);
+	std::error_code error;
+	std::filesystem::resize_file(path, (uintmax_t)frames * sizeof(Type_Mc1PlayerInput), error);
+	recordFile = fopen(path, "ab");
 }
 
 void PlayerEvents_3C9D0_3CD10()
 {
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
-	if (!PlayRecordedInput(&state->playerInputs_0x7413_29715[0]))
-		RecordInput(&state->playerInputs_0x7413_29715[0]);
+	// port: Mc1Rewind replaying a saved level, else REMC1_PLAY; each frame to the level history and the recording
+	if (!Mc1RewindInput(&state->playerInputs_0x7413_29715[0]))
+		PlayRecordedInput(&state->playerInputs_0x7413_29715[0]);
+	Mc1RewindRecord(&state->playerInputs_0x7413_29715[0]);
+	RecordInput(&state->playerInputs_0x7413_29715[0]);
 	uint8_t nextMovie = 0;
 	if (settings->flags_0x00_0 & 0x10)
 	{

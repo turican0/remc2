@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "Mc1GameState.h"
 
@@ -15,6 +16,7 @@ extern const uint8_t frameCounts_90AD8_90AD8[42]; // by the kind of the sprite
 // ((0 - 26AF3h) / A4h), which reads the zero memory at 26AF3h + FC3Ah * A4h
 constexpr uint16_t mc1MissingEntityIndex = 0xFC3A;
 Type_Mc1Entity* EntityAtAddressZero();
+std::vector<Type_Mc1Entity*>& Mc1ExtraFreeEntities(); // port: the free ones over the 1000 (the snapshot of Mc1Rewind)
 uint8_t* DosAddressZero();
 void ResetDosAddressZero();
 void InitEntities_371C0_37580();
