@@ -1259,8 +1259,10 @@ void VolcanoAction_25EC0_25EC0(Type_Mc1Entity* entity)
 			Type_Mc1Entity* old = &Entities()[state->word_0x26_38];
 			//!!!!! FIX OF THE ORIGINAL: word_0x26 kept for the cloud freed, its entity reused; a castle was freed without 47A70 (its
 			// walls left, the owner kept it in 32h); not freed when a castle (mkregression.py fix_pokes); enhanced: not any of the
-			// class 3 (a balloon left in the player data, 22E50 divided by its 88h = 0)
-			if (old > Entities() && !(old->class_0x40_64 == 3 && (old->model_0x41_65 == 2 || mc1EnhancedActive)))
+			// class 3 (a balloon left in the player data, 22E50 divided by its 88h = 0), nor a spell held by a wizard (class
+			// 0Ch, flag 1: 46480 put it freed on the map, the entity list of the cell a cycle, a hang)
+			if (old > Entities() && !(old->class_0x40_64 == 3 && (old->model_0x41_65 == 2 || mc1EnhancedActive))
+				&& !(mc1EnhancedActive && old->class_0x40_64 == 0x0C && (old->flags_0x10_16 & 1)))
 				MarkToFree_41E80_421C0(old);
 			state->word_0x26_38 = (uint16_t)EntityIndex(cloud);
 		}
