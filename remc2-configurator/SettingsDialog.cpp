@@ -100,7 +100,14 @@ void SettingsDialog::OnGraphics(wxCommandEvent&)
 	GraphicsDialog dlg(this, settings.m_Graphics);
 	SetDialogMinSize(dlg, wxSize(260, 505));
 	if (dlg.ShowModal() == wxID_OK) {
-		m_ptrConfig->SaveGraphicsToDoc(dlg.GetSettings());
+		const auto graphics = dlg.GetSettings();
+		m_ptrConfig->SaveGraphicsToDoc(graphics);
+		// The VR headset was turned on: the controls for its hand controllers (VrDialog told the user when it was ticked)
+		if (graphics.m_Hardware.m_OpenXR.m_Enabled && !settings.m_Graphics.m_Hardware.m_OpenXR.m_Enabled)
+		{
+			ControlsDialog::SetVrPreset(settings.m_Controls.m_GamePad);
+			m_ptrConfig->SaveControlsToDoc(settings.m_Controls);
+		}
 		m_ptrConfig->SaveToFile();
 	}
 }

@@ -84,6 +84,8 @@ set(SOURCE_FILES_UNITTESTS_DEPENDENCIES
     "../remc2/portability/LookingGlassRenderer.h"
     "../remc2/portability/AnaglyphRenderer.cpp"
     "../remc2/portability/AnaglyphRenderer.h"
+    "../remc2/portability/OpenXRControllers.cpp"
+    "../remc2/portability/OpenXRControllers.h"
     "../remc2/portability/OpenXRRenderer.cpp"
     "../remc2/portability/OpenXRRenderer.h"
     "../remc2/portability/RenderPolygon.h"

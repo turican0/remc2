@@ -11,7 +11,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 
 	// ── Max Game FPS row ─────────────────────────────────────────────────────
-	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (24 default):");
+	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (20 default):");
 	m_maxGameFps = new wxSpinCtrl(panel, wxID_ANY, wxEmptyString,
 		wxDefaultPosition, wxDefaultSize,
 		wxSP_ARROW_KEYS, 0, 340, g.m_MaxGameFps);
