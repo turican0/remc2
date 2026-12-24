@@ -1,15 +1,19 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 #include <wx/display.h>
 #include <wx/notebook.h>
 #include "ZoneEditorDialog.h"
 
-class ControlsDialog : public wxDialog
+class ControlsDialog : public SaveCancelDialog
 {
 public:
 	ControlsDialog(wxWindow* parent, const Config::Settings::Controls& cfg);
 	Config::Settings::Controls GetSettings() const;
+
+	// The "VR Controllers" preset; also set when the VR headset is turned on (SettingsDialog::OnGraphics)
+	static void SetVrPreset(Config::Settings::GamePad& gamePad);
 
 private:
 
@@ -44,6 +48,7 @@ private:
 
 	wxButton* m_xboxPresetButton = nullptr;
 	wxButton* m_thrustmasterPresetButton = nullptr;
+	wxButton* m_vrPresetButton = nullptr;
 	wxSpinCtrl* m_controllerId = nullptr;
 	wxSpinCtrl* m_buttonMiniMap = nullptr;
 	wxSpinCtrl* m_buttonSpell = nullptr;
@@ -96,6 +101,7 @@ private:
 	void OnClassicLayout(wxCommandEvent&);
 	void OnXBoxPreset(wxCommandEvent& evt);
 	void OnThrustmasterPreset(wxCommandEvent& evt);
+	void OnVrPreset(wxCommandEvent& evt);
 	void LoadKeyboardLayout(const wxString& layoutName);
 
 	void CreateMousePage();

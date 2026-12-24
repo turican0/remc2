@@ -5172,6 +5172,32 @@ void debugtestscreen() {
 }
 */
 
+// The map of the map screen and the entities on it, in the top left corner (part of 2BE30)
+static void DrawMapScreenMap(int actPlayerIndex, int width, int height, uint8_t scale)
+{
+	DrawMinimap_63600(
+		0,
+		0,
+		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.x,
+		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.y,
+		width,
+		height,
+		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
+		204 / scale,
+		1);
+
+	DrawMinimapEntites_61880(
+		0,
+		0,
+		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.x,
+		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.y,
+		width,
+		height,
+		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
+		204 / scale,
+		scale);
+}
+
 //----- (0002BE30) --------------------------------------------------------
 void DrawGameFrame_2BE30()//20CE30
 {
@@ -5468,27 +5494,10 @@ void DrawGameFrame_2BE30()//20CE30
 			}
 		}
 
-		DrawMinimap_63600(
-			0,
-			0,
-			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.x,
-			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.y,
-			locViewportPosx - 2,
-			locMinimapHeight,
-			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
-			204 / scale,
-			1);
-
-		DrawMinimapEntites_61880(
-			0,
-			0,
-			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.x,
-			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].axis_2BDE_11695.y,
-			locViewportPosx - 2,
-			locMinimapHeight,
-			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
-			204 / scale,
-			scale);
+		// VR headset: the view is over the map's part of the screen too, and without a sky (caves) the renderer fills it with
+		// the background colour: the map goes on after the world, or that fill leaves it black
+		if (!IsVrHeadsetActive())
+			DrawMapScreenMap(actPlayerIndex, locViewportPosx - 2, locMinimapHeight, scale);
 
 		// VR headset: the view of the game ([ ] sizes it), the normal view of the eyes; the minimap goes over it (the HW
 		// renderer draws the world behind the screen, which shows it where the 2D has not marked its alpha). 40BF0 takes the
@@ -5512,6 +5521,9 @@ void DrawGameFrame_2BE30()//20CE30
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.pitch,
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.roll,
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.fov);
+
+		if (IsVrHeadsetActive())
+			DrawMapScreenMap(actPlayerIndex, locViewportPosx - 2, locMinimapHeight, scale);
 
 		if (CommandLineParams.DoTestRenderers()) {
 			memcpy(help_ScreenBuffer, pdwScreenBuffer_351628, screenWidth_18062C * screenHeight_180624);

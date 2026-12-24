@@ -4,13 +4,13 @@
 #include <wx/dirdlg.h>
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g)
-	: wxDialog(parent, wxID_ANY, "Speed Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Speed Settings",
 		wxDefaultPosition, wxSize(286, 194), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
 
 	// ── Max Game FPS row ─────────────────────────────────────────────────────
-	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (24 default):");
+	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (20 default):");
 	m_maxGameFps = new wxSpinCtrl(panel, wxID_ANY, wxEmptyString,
 		wxDefaultPosition, wxDefaultSize,
 		wxSP_ARROW_KEYS, 0, 340, g.m_MaxGameFps);

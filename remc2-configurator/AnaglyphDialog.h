@@ -1,4 +1,5 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 #include <wx/clrpicker.h>
@@ -32,7 +33,7 @@ private:
 };
 
 // Anaglyph 3D settings of the hardware renderer (F11 in game turns it on and off): the colours of the glasses' lenses.
-class AnaglyphDialog : public wxDialog
+class AnaglyphDialog : public SaveCancelDialog
 {
 public:
 	AnaglyphDialog(wxWindow* parent, const Config::Settings::Anaglyph& cfg);

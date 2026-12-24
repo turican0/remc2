@@ -1,12 +1,13 @@
 #pragma once
 
+#include "SaveCancelDialog.h"
 #include <wx/wx.h>
 #include <wx/dialog.h>
 #include <vector>
 #include "ZoneEditorDialog.h"
 #include "ZoneEditorCtrl.h"
 
-class ZoneEditorDialog : public wxDialog
+class ZoneEditorDialog : public SaveCancelDialog
 {
 public:
     ZoneEditorDialog(wxWindow*          parent,

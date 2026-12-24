@@ -1,10 +1,11 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 
 // Looking Glass (lenticular display) settings of the hardware renderer: the quilt of views the game draws and how it
 // is shown. A device preset fills in the quilt for that display.
-class LookingGlassDialog : public wxDialog
+class LookingGlassDialog : public SaveCancelDialog
 {
 public:
 	LookingGlassDialog(wxWindow* parent, const Config::Settings::LookingGlass& cfg);

@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 // Event table
 // ---------------------------------------------------------------------------
-wxBEGIN_EVENT_TABLE(ZoneEditorDialog, wxDialog)
+wxBEGIN_EVENT_TABLE(ZoneEditorDialog, SaveCancelDialog)
     EVT_BUTTON(wxID_OK,     ZoneEditorDialog::OnOK)
     EVT_BUTTON(wxID_CANCEL, ZoneEditorDialog::OnCancel)
 wxEND_EVENT_TABLE()
@@ -20,7 +20,7 @@ ZoneEditorDialog::ZoneEditorDialog(wxWindow*    parent,
                        const wxString&          title,
                        const wxPoint&           pos,
                        const wxSize&            size)
-    : wxDialog(parent, id, title, pos, size, 
+    : SaveCancelDialog(parent, id, title, pos, size, 
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
     SetMinSize(wxSize(420, 380));
@@ -76,6 +76,7 @@ std::vector<Maths::Zone> ZoneEditorDialog::GetZones() const
 // ---------------------------------------------------------------------------
 void ZoneEditorDialog::OnZonesChanged(wxCommandEvent& evt)
 {
+    MarkChanged(); // the grid is not among the controls the dialog compares
     UpdateStatus();
     evt.Skip();
 }

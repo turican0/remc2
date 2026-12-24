@@ -3,7 +3,7 @@
 ConfigToSdlScancode ControlsDialog::m_configToSdlScancode;
 
 ControlsDialog::ControlsDialog(wxWindow* parent, const Config::Settings::Controls& cfg)
-	: wxDialog(parent, wxID_ANY, "Controls Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Controls Settings",
 		wxDefaultPosition, wxSize(666, 950), 
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {
@@ -256,6 +256,11 @@ void ControlsDialog::CreateJoystickPage()
 	presetSizer->Add(m_thrustmasterPresetButton, 0, wxEXPAND | wxALL, 5);
 	m_thrustmasterPresetButton->Bind(wxEVT_BUTTON, &ControlsDialog::OnThrustmasterPreset, this);
 
+	m_vrPresetButton = new wxButton(m_joystickPage, wxID_ANY, "VR Controllers");
+	m_vrPresetButton->SetToolTip("For the hand controllers of a VR headset.");
+	presetSizer->Add(m_vrPresetButton, 0, wxEXPAND | wxALL, 5);
+	m_vrPresetButton->Bind(wxEVT_BUTTON, &ControlsDialog::OnVrPreset, this);
+
 	leftCol->Add(presetSizer, 0, wxEXPAND | wxALL, 5);
 
 	// -- Controller --
@@ -404,7 +409,11 @@ void ControlsDialog::CreateJoystickPage()
 		{
 			ZoneEditorDialog dlg(this, m_axisYawSensitivity);
 			if (dlg.ShowModal() == wxID_OK)
+			{
 				m_axisYawSensitivity = dlg.GetZones();
+				if (dlg.HasChanges()) // Save with nothing changed is no change
+					MarkChanged();
+			}
 		});
 	yawGroup->Add(m_axisYawSensitivityButton, 0, wxEXPAND | wxALL, 5);
 
@@ -441,7 +450,11 @@ void ControlsDialog::CreateJoystickPage()
 		{
 			ZoneEditorDialog dlg(this, m_axisPitchSensitivity);
 			if (dlg.ShowModal() == wxID_OK)
+			{
 				m_axisPitchSensitivity = dlg.GetZones();
+				if (dlg.HasChanges()) // Save with nothing changed is no change
+					MarkChanged();
+			}
 		});
 	pitchGroup->Add(m_axisPitchSensitivityButton, 0, wxEXPAND | wxALL, 5);
 
@@ -682,6 +695,167 @@ void ControlsDialog::OnThrustmasterPreset(wxCommandEvent&)
 	// No zones: CurveCoords falls back to a factor of 1.0, i.e. a straight linear response
 	m_axisYawSensitivity.clear();
 	m_axisPitchSensitivity.clear();
+}
+
+// VR headset controllers (OpenXR, 1-based indices as in OpenXRControllers.h; 0 = disabled)
+// Axes:    1 = left stick X, 2 = left stick Y, 3 = right stick X, 4 = right stick Y, 5 = left trigger, 6 = right trigger
+// Buttons: 1 = A, 2 = B, 3 = X, 4 = Y, 5 = left grip, 6 = right grip, 7 = none, 8 = menu,
+//          9 = left stick click, 10 = right stick click
+void ControlsDialog::SetVrPreset(Config::Settings::GamePad& gamePad)
+{
+	gamePad.m_ControllerId = 0;
+	gamePad.m_ButtonMiniMap = 4;
+	gamePad.m_ButtonSpell = 3;
+	gamePad.m_ButtonPauseMenu = 10;   // right stick click
+	gamePad.m_ButtonEsc = 8;
+	gamePad.m_ButtonFireL = 5;
+	gamePad.m_ButtonFireR = 6;
+	gamePad.m_ButtonMenuSelect = 1;
+	gamePad.m_TriggerDeadZone = 3000;
+	gamePad.m_HapticEnabled = true;
+	gamePad.m_HapticMaxGain = 75;
+	gamePad.m_HatNav = 0;
+	gamePad.m_HatMov = 0;
+	gamePad.m_HatNavInv = false;
+	gamePad.m_HatMovInv = false;
+	gamePad.m_AxisLong = 2;
+	gamePad.m_AxisLongDeadZone = 12000;
+	gamePad.m_AxisLongNavDeadZone = 6000;
+	gamePad.m_AxisLongInv = true;
+	gamePad.m_AxisTrans = 1;
+	gamePad.m_AxisTransInv = false;
+	gamePad.m_AxisTransDeadZone = 12000;
+	gamePad.m_AxisTransNavDeadZone = 6000;
+	gamePad.m_AxisNavNs = 2;
+	gamePad.m_AxisNavNsInv = false;
+	gamePad.m_AxisNavEw = 1;
+	gamePad.m_AxisNavEwInv = false;
+	gamePad.m_AxisFireR = 6;
+	gamePad.m_AxisFireL = 5;
+	gamePad.m_AxisYaw = 3;
+	gamePad.m_AxisYawInv = false;
+	// The yaw and pitch dead zones are compared after the sensitivity below
+	gamePad.m_AxisYawDeadZone = 250;
+	gamePad.m_AxisPitch = 4;
+	gamePad.m_AxisPitchInv = false;
+	gamePad.m_AxisPitchDeadZone = 120;
+
+	// A mild curve for roll and pitch: gentler around the centre, up to 0.75 (roll) and 0.35 (pitch) at the edge
+	gamePad.m_AxisYawSensitivity = {
+		{    0,  1000, 0.1310},
+		{ 1000,  2000, 0.1429},
+		{ 2000,  3000, 0.1549},
+		{ 3000,  4000, 0.1670},
+		{ 4000,  5000, 0.1793},
+		{ 5000,  6000, 0.1918},
+		{ 6000,  7000, 0.2046},
+		{ 7000,  8000, 0.2177},
+		{ 8000,  9000, 0.2311},
+		{ 9000, 10000, 0.2450},
+		{10000, 11000, 0.2593},
+		{11000, 12000, 0.2741},
+		{12000, 13000, 0.2894},
+		{13000, 14000, 0.3054},
+		{14000, 15000, 0.3220},
+		{15000, 16000, 0.3393},
+		{16000, 17000, 0.3574},
+		{17000, 18000, 0.3762},
+		{18000, 19000, 0.3959},
+		{19000, 20000, 0.4165},
+		{20000, 21000, 0.4380},
+		{21000, 22000, 0.4604},
+		{22000, 23000, 0.4840},
+		{23000, 24000, 0.5086},
+		{24000, 25000, 0.5343},
+		{25000, 26000, 0.5612},
+		{26000, 27000, 0.5893},
+		{27000, 28000, 0.6187},
+		{28000, 29000, 0.6494},
+		{29000, 30000, 0.6815},
+		{30000, 31000, 0.7150},
+		{31000, 32000, 0.7500},
+		{32000, 32768, 0.7500}
+	};
+
+	gamePad.m_AxisPitchSensitivity = {
+		{    0,  1000, 0.0611},
+		{ 1000,  2000, 0.0667},
+		{ 2000,  3000, 0.0723},
+		{ 3000,  4000, 0.0779},
+		{ 4000,  5000, 0.0837},
+		{ 5000,  6000, 0.0895},
+		{ 6000,  7000, 0.0955},
+		{ 7000,  8000, 0.1016},
+		{ 8000,  9000, 0.1078},
+		{ 9000, 10000, 0.1143},
+		{10000, 11000, 0.1210},
+		{11000, 12000, 0.1279},
+		{12000, 13000, 0.1351},
+		{13000, 14000, 0.1425},
+		{14000, 15000, 0.1503},
+		{15000, 16000, 0.1583},
+		{16000, 17000, 0.1668},
+		{17000, 18000, 0.1756},
+		{18000, 19000, 0.1847},
+		{19000, 20000, 0.1943},
+		{20000, 21000, 0.2044},
+		{21000, 22000, 0.2149},
+		{22000, 23000, 0.2259},
+		{23000, 24000, 0.2373},
+		{24000, 25000, 0.2493},
+		{25000, 26000, 0.2619},
+		{26000, 27000, 0.2750},
+		{27000, 28000, 0.2887},
+		{28000, 29000, 0.3031},
+		{29000, 30000, 0.3180},
+		{30000, 31000, 0.3337},
+		{31000, 32000, 0.3500},
+		{32000, 32768, 0.3500}
+	};
+}
+
+void ControlsDialog::OnVrPreset(wxCommandEvent&)
+{
+	Config::Settings::GamePad gamePad = m_cfg.m_GamePad;
+	SetVrPreset(gamePad);
+
+	m_controllerId->SetValue(gamePad.m_ControllerId);
+	m_buttonMiniMap->SetValue(gamePad.m_ButtonMiniMap);
+	m_buttonSpell->SetValue(gamePad.m_ButtonSpell);
+	m_buttonPauseMenu->SetValue(gamePad.m_ButtonPauseMenu);
+	m_buttonEsc->SetValue(gamePad.m_ButtonEsc);
+	m_buttonFireL->SetValue(gamePad.m_ButtonFireL);
+	m_buttonFireR->SetValue(gamePad.m_ButtonFireR);
+	m_buttonMenuSelect->SetValue(gamePad.m_ButtonMenuSelect);
+	m_triggerDeadZone->SetValue(gamePad.m_TriggerDeadZone);
+	m_hapticEnabled->SetValue(gamePad.m_HapticEnabled);
+	m_hapticMaxGain->SetValue(gamePad.m_HapticMaxGain);
+	m_hatNav->SetValue(gamePad.m_HatNav);
+	m_hatMov->SetValue(gamePad.m_HatMov);
+	m_hatNavInv->SetValue(gamePad.m_HatNavInv);
+	m_hatMovInv->SetValue(gamePad.m_HatMovInv);
+	m_axisLong->SetValue(gamePad.m_AxisLong);
+	m_axisLongDeadZone->SetValue(gamePad.m_AxisLongDeadZone);
+	m_axisLongNavDeadZone->SetValue(gamePad.m_AxisLongNavDeadZone);
+	m_axisLongInv->SetValue(gamePad.m_AxisLongInv);
+	m_axisTrans->SetValue(gamePad.m_AxisTrans);
+	m_axisTransInv->SetValue(gamePad.m_AxisTransInv);
+	m_axisTransDeadZone->SetValue(gamePad.m_AxisTransDeadZone);
+	m_axisTransNavDeadZone->SetValue(gamePad.m_AxisTransNavDeadZone);
+	m_axisNavNs->SetValue(gamePad.m_AxisNavNs);
+	m_axisNavNsInv->SetValue(gamePad.m_AxisNavNsInv);
+	m_axisNavEw->SetValue(gamePad.m_AxisNavEw);
+	m_axisNavEwInv->SetValue(gamePad.m_AxisNavEwInv);
+	m_axisFireR->SetValue(gamePad.m_AxisFireR);
+	m_axisFireL->SetValue(gamePad.m_AxisFireL);
+	m_axisYaw->SetValue(gamePad.m_AxisYaw);
+	m_axisYawInv->SetValue(gamePad.m_AxisYawInv);
+	m_axisYawDeadZone->SetValue(gamePad.m_AxisYawDeadZone);
+	m_axisPitch->SetValue(gamePad.m_AxisPitch);
+	m_axisPitchInv->SetValue(gamePad.m_AxisPitchInv);
+	m_axisPitchDeadZone->SetValue(gamePad.m_AxisPitchDeadZone);
+	m_axisYawSensitivity = gamePad.m_AxisYawSensitivity;
+	m_axisPitchSensitivity = gamePad.m_AxisPitchSensitivity;
 }
 
 void ControlsDialog::LoadKeyboardLayout(const wxString& layoutName)

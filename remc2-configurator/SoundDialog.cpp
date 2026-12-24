@@ -7,7 +7,7 @@
 #include <wx/statbox.h>
 
 SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
-	: wxDialog(parent, wxID_ANY, "Sound Settings",
+	: SaveCancelDialog(parent, wxID_ANY, "Sound Settings",
 		wxDefaultPosition, wxSize(450, 420), 
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX)
 {

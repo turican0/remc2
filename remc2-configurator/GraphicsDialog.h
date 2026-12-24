@@ -1,4 +1,5 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/statline.h>
 #include <wx/display.h>
@@ -9,7 +10,7 @@
 #include "AnaglyphDialog.h"
 #include "VrDialog.h"
 
-class GraphicsDialog : public wxDialog
+class GraphicsDialog : public SaveCancelDialog
 {
 public:
 	GraphicsDialog(wxWindow* parent, const Config::Settings::Graphics& cfg);

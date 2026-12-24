@@ -1,8 +1,9 @@
 #pragma once
+#include "SaveCancelDialog.h"
 #include "Globals.h"
 #include <wx/dirdlg.h>
 
-class GraphicsFoldersDialog : public wxDialog
+class GraphicsFoldersDialog : public SaveCancelDialog
 {
 public:
 	GraphicsFoldersDialog(wxWindow* parent, const Config::Settings::GameDetail& d);
