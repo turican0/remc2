@@ -385,167 +385,167 @@
 								{
 									"start": 0,
 									"end": 1000,
-									"factor": 0.015
+									"factor": 0.011
 								},
 								{
 									"start": 1000,
 									"end": 2000,
-									"factor": 0.046
+									"factor": 0.035
 								},
 								{
 									"start": 2000,
 									"end": 3000,
-									"factor": 0.076
+									"factor": 0.057
 								},
 								{
 									"start": 3000,
 									"end": 4000,
-									"factor": 0.107
+									"factor": 0.080
 								},
 								{
 									"start": 4000,
 									"end": 5000,
-									"factor": 0.137
+									"factor": 0.103
 								},
 								{
 									"start": 5000,
 									"end": 6000,
-									"factor": 0.168
+									"factor": 0.126
 								},
 								{
 									"start": 6000,
 									"end": 7000,
-									"factor": 0.198
+									"factor": 0.149
 								},
 								{
 									"start": 7000,
 									"end": 8000,
-									"factor": 0.229
+									"factor": 0.172
 								},
 								{
 									"start": 8000,
 									"end": 9000,
-									"factor": 0.259
+									"factor": 0.194
 								},
 								{
 									"start": 9000,
 									"end": 10000,
-									"factor": 0.290
+									"factor": 0.217
 								},
 								{
 									"start": 10000,
 									"end": 11000,
-									"factor": 0.320
+									"factor": 0.240
 								},
 								{
 									"start": 11000,
 									"end": 12000,
-									"factor": 0.351
+									"factor": 0.263
 								},
 								{
 									"start": 12000,
 									"end": 13000,
-									"factor": 0.381
+									"factor": 0.286
 								},
 								{
 									"start": 13000,
 									"end": 14000,
-									"factor": 0.412
+									"factor": 0.309
 								},
 								{
 									"start": 14000,
 									"end": 15000,
-									"factor": 0.443
+									"factor": 0.332
 								},
 								{
 									"start": 15000,
 									"end": 16000,
-									"factor": 0.473
+									"factor": 0.355
 								},
 								{
 									"start": 16000,
 									"end": 17000,
-									"factor": 0.504
+									"factor": 0.378
 								},
 								{
 									"start": 17000,
 									"end": 18000,
-									"factor": 0.534
+									"factor": 0.401
 								},
 								{
 									"start": 18000,
 									"end": 19000,
-									"factor": 0.565
+									"factor": 0.424
 								},
 								{
 									"start": 19000,
 									"end": 20000,
-									"factor": 0.595
+									"factor": 0.446
 								},
 								{
 									"start": 20000,
 									"end": 21000,
-									"factor": 0.626
+									"factor": 0.470
 								},
 								{
 									"start": 21000,
 									"end": 22000,
-									"factor": 0.656
+									"factor": 0.492
 								},
 								{
 									"start": 22000,
 									"end": 23000,
-									"factor": 0.687
+									"factor": 0.515
 								},
 								{
 									"start": 23000,
 									"end": 24000,
-									"factor": 0.717
+									"factor": 0.538
 								},
 								{
 									"start": 24000,
 									"end": 25000,
-									"factor": 0.748
+									"factor": 0.561
 								},
 								{
 									"start": 25000,
 									"end": 26000,
-									"factor": 0.778
+									"factor": 0.584
 								},
 								{
 									"start": 26000,
 									"end": 27000,
-									"factor": 0.809
+									"factor": 0.607
 								},
 								{
 									"start": 27000,
 									"end": 28000,
-									"factor": 0.839
+									"factor": 0.629
 								},
 								{
 									"start": 28000,
 									"end": 29000,
-									"factor": 0.870
+									"factor": 0.652
 								},
 								{
 									"start": 29000,
 									"end": 30000,
-									"factor": 0.900
+									"factor": 0.675
 								},
 								{
 									"start": 30000,
 									"end": 31000,
-									"factor": 0.931
+									"factor": 0.698
 								},
 								{
 									"start": 31000,
 									"end": 32000,
-									"factor": 0.961
+									"factor": 0.721
 								},
 								{
 									"start": 32000,
 									"end": 32768,
-									"factor": 1.000
+									"factor": 0.750
 								}
 							]
 						},
