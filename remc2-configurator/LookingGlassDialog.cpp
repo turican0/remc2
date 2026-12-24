@@ -191,7 +191,7 @@ void LookingGlassDialog::UpdateQuiltSize()
 	Layout();
 }
 
-// Ticked when it was off: says what turning it on also sets (applied when this dialog is OK'd)
+// Ticked when it was off: says what turning it on also sets (applied when this dialog is saved)
 void LookingGlassDialog::OnEnabledChanged(wxCommandEvent&)
 {
 	UpdateEnabled();
@@ -202,7 +202,7 @@ void LookingGlassDialog::OnEnabledChanged(wxCommandEvent&)
 		"For the Looking Glass, these graphics settings have been auto-changed:\n"
 		"-View Distance: 1x\n"
 		"-In-game UI margins: 25 pixels\n"
-		"They are applied when you press OK in the Looking Glass Settings Dialog",
+		"They are applied when you press Save in the Looking Glass Settings Dialog",
 		kViewDistanceScale, kUiMargin),
 		"Game Detail Settings auto changed!", wxOK | wxICON_INFORMATION, this);
 }
