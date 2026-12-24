@@ -1108,6 +1108,9 @@ static int8_t SpellSlot(Type_Mc1Entity* wizard, int32_t index)
 static void OpenSpellMenu(Type_Mc1Entity* wizard)
 {
 	spellMenuOpen = true;
+	Mc1UpdateScene();
+	joystickYaw = 0;
+	joystickPitch = 0;
 	QueueSound_55370_558A0(0, ReadS16(wizard->playerData_0xA0_160 + 0x30), 0x0E);
 	spellMenuMouseX = mousePos_9AD90_9AD90->x;
 	spellMenuMouseY = mousePos_9AD90_9AD90->y;
@@ -1126,6 +1129,7 @@ void Mc1CloseSpellMenu(bool restore)
 	if (!spellMenuOpen)
 		return;
 	spellMenuOpen = false;
+	Mc1UpdateScene();
 	if (restore)
 	{
 		// back to the flight: its pointer (not drawn) and the mouse as it was (a mode of the game sets its own)
