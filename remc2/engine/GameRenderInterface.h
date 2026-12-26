@@ -37,7 +37,7 @@ inline bool RenderMc1()
 	return renderGame != RenderGame::MC2;
 }
 
-// MC1 mc1Mode enhanced (set by remc1 Mc1Render.cpp): the reflection also from high up, where the original (both games)
+// MC1 mc1FarReflections (set by remc1 Mc1Render.cpp): the reflection also from high up, where the original (both games)
 // stops it at the height 4096 and the water turns to the sky blended over it
 extern bool mc1FarReflections;
 inline bool ReflectionFromHeight(int posZ)

@@ -616,7 +616,7 @@ void GameRenderHW::DrawTerrainAndParticles_3C080(__int16 posX, __int16 posY, __i
 		RotateTiles(true);
 
 		// As the original (and NG): no reflection from high up, where the sea is blended over the sky instead (MC1
-		// enhanced: always)
+		// mc1FarReflections: always)
 		if (ReflectionFromHeight(posZ))
 		{
 			m_reflectionPass = true;
