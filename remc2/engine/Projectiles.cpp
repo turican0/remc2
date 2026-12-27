@@ -2156,6 +2156,22 @@ void UpdateCastleProjectile_66B30(type_entity_0x6E8E* a1x)//247b30
 // EB398: using guessed type __int16 x_WORD_EB398;
 // EB39C: using guessed type __int16 x_WORD_EB398ar[2];
 
+// port fix: the wizard of the projectile with a castle, or one of its castles before the first size (not in
+// CastleEntityIndex yet)
+static bool CastleBegun(type_entity_0x6E8E* projectile)
+{
+	if (Entities_EA3E4[projectile->id_0x1A_26]->playerData_0xA4_164x->CastleEntityIndex_0x3A_58)
+		return true;
+	for (int i = 1; i < 1000; i++)
+	{
+		type_entity_0x6E8E* entity = &world_D41A0.entities_0x6E8E[i];
+		if (entity->class_0x3F_63 == 3 && entity->model_0x40_64 == 2 && entity->id_0x1A_26 == projectile->id_0x1A_26
+			&& !entity->param_0x10_16)
+			return true;
+	}
+	return false;
+}
+
 //----- (00066D00) --------------------------------------------------------
 void UpdateHomingProjectile_66D00(type_entity_0x6E8E* a1x)//247d00
 {
@@ -2267,6 +2283,13 @@ LABEL_18:
 			HIBYTE(v11) = (HIBYTE(v11) + 4) & 7;
 			MoveEntity_57FA0(&predictedAxis_EB398ar, v11, a1x->pitch_0x1E_30, a1x->actSpeed_0x82_130);
 			CopyEntityPosition_57CF0(a1x, &predictedAxis_EB398ar);
+		}
+		// port fix (not in the regression tests): another castle of the wizard landed first, this one gone (more may
+		// fly while the place is looked for)
+		if (!unitTests && a1x->levelPar1_0x43_67 == 3 && a1x->levelPar2_0x44_68 == 2 && CastleBegun(a1x))
+		{
+			DisableEntityDrawing04_57F10(a1x);
+			return;
 		}
 		v2x = CreateEntity_4A190(&a1x->position_0x4C_76, a1x->levelPar1_0x43_67, a1x->levelPar2_0x44_68);
 		if (v2x)

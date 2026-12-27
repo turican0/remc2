@@ -2042,7 +2042,7 @@ uint16_t GameRenderOriginal::DrawTileSpriteReflections_3FD60(int a2x)
 					{
 						spriteRender_F2C20.fogShade_0x00 = 0;
 					}
-					v9x = RenderSpriteDef(v41x->spriteIndex_0x5A_90);
+					v9x = RenderSpriteDef(RenderSpriteIndex(v41x));
 					v10 = v6 * spriteRender_F2C20.projectionScale_0x18 / v40;
 					v11 = spriteRender_F2C20.projectionScale_0x18 * v42 / v40 + spriteRender_F2C20.horizonOffset_0x22;
 					spriteRender_F2C20.screenY_0x04 = ((v10 * spriteRender_F2C20.cos_0x11 - spriteRender_F2C20.sin_0x0d * v11) >> 16) + spriteRender_F2C20.centerX_0x24;
@@ -3264,7 +3264,7 @@ void GameRenderOriginal::DrawSprites_3E360(int a2x, bool mc1Depth)//21f360
 							spriteRender_F2C20.fogShade_0x00 = 0x2000;
 						else
 							spriteRender_F2C20.fogShade_0x00 = v6 < spriteRender_F2C20.fogEnd_0x16 ? 32 * (spriteRender_F2C20.fogEnd_0x16 - (v99 * v99 + v5 * v5)) / spriteRender_F2C20.fogThickness_0x12 << 8 : 0;
-						v7x = RenderSpriteDef(spriteRender_F2C20.entity_0x14x->spriteIndex_0x5A_90);
+						v7x = RenderSpriteDef(RenderSpriteIndex(spriteRender_F2C20.entity_0x14x));
 						if (!v7x->lightingTableIdx_10)
 						{
 							v8 = v5 * spriteRender_F2C20.projectionScale_0x18 / v99;
@@ -3606,7 +3606,7 @@ void GameRenderOriginal::DrawSprites_3E360(int a2x, bool mc1Depth)//21f360
 				{
 					spriteRender_F2C20.fogShade_0x00 = 0;
 				}
-				v52x = RenderSpriteDef(spriteRender_F2C20.entity_0x14x->spriteIndex_0x5A_90);
+				v52x = RenderSpriteDef(RenderSpriteIndex(spriteRender_F2C20.entity_0x14x));
 				v53 = v49 * spriteRender_F2C20.projectionScale_0x18 / v100;
 				v54 = spriteRender_F2C20.projectionScale_0x18 * (v48 - spriteRender_F2C20.cameraZ_0x20) / v100 + spriteRender_F2C20.horizonOffset_0x22;
 				spriteRender_F2C20.screenY_0x04 = ((v53 * spriteRender_F2C20.cos_0x11 - spriteRender_F2C20.sin_0x0d * v54) >> 16) + spriteRender_F2C20.centerX_0x24;

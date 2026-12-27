@@ -84,7 +84,7 @@ int SequenceFrames(const std::string& folder)
 	return frames;
 }
 
-// "--games mc2" / "--games mc1": only the tests of MC2, or of MC1 and HW (the CI of Windows / Linux)
+// "--games mc2" / "--games mc1" / "--games mc1hw": only the tests of MC2, MC1 or HW (each CI separately)
 static std::string onlyGames;
 
 // every test of memimages/regressions: level<NNN>, afterloadtest<NNN> (its regtest.txt), record<NNN>/level<LLL>
@@ -178,7 +178,7 @@ std::vector<type_regtest> FindRegressionTests(int onlyLevel, int onlyAfterload, 
 	std::sort(tests.begin(), tests.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 	std::vector<type_regtest> result;
 	for (const auto& test : tests)
-		if (onlyGames.empty() || onlyGames == (test.second.game.empty() ? "mc2" : "mc1"))
+		if (onlyGames.empty() || onlyGames == (test.second.game.empty() ? "mc2" : test.second.game))
 			result.push_back(test.second);
 	return result;
 }
@@ -651,7 +651,7 @@ int main(int argc, char** argv)
 	// "--level N" or "--afterload N" runs just that test, "--record N [--level L]" the levels of recording N,
 	// "--resave" with them rewrites the level start saves of their recordings,
 	// "--packed_data" uses only data/data.binz as GitHub Actions (automatic when CD_Files is missing),
-	// "--games mc2|mc1" only MC2 or only MC1 + HW
+	// "--games mc2|mc1|mc1hw" only MC2, MC1 or HW
 	int onlyLevel = -1;
 	int onlyAfterload = -1;
 	int onlyRecord = -1;

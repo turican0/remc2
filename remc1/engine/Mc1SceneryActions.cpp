@@ -761,6 +761,17 @@ void WizardManaAction_275C0_275C0(Type_Mc1Entity* entity)
 				entities[i].owner_0x90_144 = taker;
 		}
 	}
+	// port (mc1DeadWizardManaFix): else the balls to its owner (possessed) or none, not to the freed index (a new spell there got their mana
+	// as the cost)
+	else if (mc1DeadWizardManaFixActive)
+	{
+		Type_Mc1Entity* entities = mc1Entities;
+		for (int i = 1; i < mc1EntityCount; i++)
+		{
+			if (entities[i].owner_0x90_144 == (uint16_t)EntityIndex(entity))
+				entities[i].owner_0x90_144 = entity->owner_0x90_144;
+		}
+	}
 	entity->mails_0x5A_90[1].sender_4 = 0;
 	MarkToFree_41E80_421C0(entity);
 }
@@ -794,10 +805,10 @@ void PuffAction_24F60_24F60(Type_Mc1Entity* entity)
 	if (!(entity->flags_0x10_16 & 2))
 	{
 		const uint16_t tile = Tile((entity->position_0x48_72.x + 0x80) >> 8, (entity->position_0x48_72.y + 0x80) >> 8);
-		// 33800 gets cl and dl as the registers are left: cl the flags byte 2 (dl after 11F50 not known: 0), after
-		// 120B0 cl 0 (its last cell row) and dl the radius
+		// 33800 gets cl and dl as the registers are left: cl the flags byte 2, dl the DOS address of the position (11F50
+		// edx = entity + 48h, the entities at 26AF3h); after 120B0 cl 0 (its last cell row) and dl the radius
 		uint8_t callerCl = (uint8_t)(entity->flags_0x10_16 >> 16);
-		uint8_t callerDl = 0;
+		uint8_t callerDl = (uint8_t)(0x26AF3 + EntityIndex(entity) * 0xA4 + 0x48);
 		if (!(entity->flags_0x10_16 & 0x10000))
 		{
 			SendMailAround_120B0_120B0(entity, 0, (uint16_t)entity->word_0x2C_44);
@@ -1247,8 +1258,11 @@ void VolcanoAction_25EC0_25EC0(Type_Mc1Entity* entity)
 			cloud->id_0x18_24 = entity->id_0x18_24;
 			Type_Mc1Entity* old = &Entities()[state->word_0x26_38];
 			//!!!!! FIX OF THE ORIGINAL: word_0x26 kept for the cloud freed, its entity reused; a castle was freed without 47A70 (its
-			// walls left, the owner kept it in 32h); not freed when a castle (mkregression.py fix_pokes)
-			if (old > Entities() && !(old->class_0x40_64 == 3 && old->model_0x41_65 == 2))
+			// walls left, the owner kept it in 32h); not freed when a castle (mkregression.py fix_pokes); mc1VolcanoFix: not any of the
+			// class 3 (a balloon left in the player data, 22E50 divided by its 88h = 0), nor a spell held by a wizard (class
+			// 0Ch, flag 1: 46480 put it freed on the map, the entity list of the cell a cycle, a hang)
+			if (old > Entities() && !(old->class_0x40_64 == 3 && (old->model_0x41_65 == 2 || mc1VolcanoFixActive))
+				&& !(mc1VolcanoFixActive && old->class_0x40_64 == 0x0C && (old->flags_0x10_16 & 1)))
 				MarkToFree_41E80_421C0(old);
 			state->word_0x26_38 = (uint16_t)EntityIndex(cloud);
 		}

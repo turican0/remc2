@@ -79,7 +79,9 @@ extern int maxGameFps; // all the games (MC2, MC1 and Hidden Worlds): max frames
 extern int mc1EntityLimit; // MC1 / HW: the number of the entities, 1000 the original, up to 32767
 extern bool mc1SpellMenu;   // MC1 / HW: Ctrl in flight shows the spell menu (as MC2)
 extern bool mc1FollowFix; // MC1 / HW: the fixed creature chain (not in the regressions and the DOSBox input)
-extern bool mc1Enhanced; // MC1 / HW: mc1Mode enhanced, false classic (not in the regressions and the DOSBox input)
+extern bool mc1VolcanoFix; // MC1 / HW: a volcano does not free a reused entity (not in the regressions and the DOSBox input)
+extern bool mc1CastleFix; // MC1 / HW: one castle from more castle spells in flight (not in the regressions and the DOSBox input)
+extern bool mc1DeadWizardManaFix; // MC1 / HW: the mana balls not left to a freed entity (not in the regressions and the DOSBox input)
 extern bool mc1FarActive; // MC1 / HW: mc1FarActive of config.json
 extern bool mc1FarReflectionsOption; // MC1 / HW: mc1FarReflections of config.json
 extern bool mc1MapEdgeFlags; // MC1 / HW: mc1MapEdgeFlags of config.json

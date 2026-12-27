@@ -37,7 +37,7 @@ inline bool RenderMc1()
 	return renderGame != RenderGame::MC2;
 }
 
-// MC1 mc1Mode enhanced (set by remc1 Mc1Render.cpp): the reflection also from high up, where the original (both games)
+// MC1 mc1FarReflections (set by remc1 Mc1Render.cpp): the reflection also from high up, where the original (both games)
 // stops it at the height 4096 and the water turns to the sky blended over it
 extern bool mc1FarReflections;
 inline bool ReflectionFromHeight(int posZ)
@@ -78,6 +78,7 @@ Type_Sprite** RenderLoadedTmap(uint16_t tmap);
 bool RenderLoadTmap(uint16_t tmap);
 void RenderTmapUsed(uint16_t tmap);
 Type_SpriteDef_D951C* RenderSpriteDef(int16_t index);
+int16_t RenderSpriteIndex(const type_entity_0x6E8E* entity); // the sprite to draw, a mana sphere in the colour of its owner
 type_animations1* RenderTmapAnimation(uint16_t tmap);
 
 class GameRenderInterface

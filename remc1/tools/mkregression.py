@@ -1,4 +1,4 @@
-import argparse, os, random, shutil, struct, subprocess, sys, tempfile
+import argparse, os, random, shutil, struct, subprocess, sys, tempfile, time
 
 # mkregression.py <mc1|mc1hw> <levels...> [--frames 2000] [--every 100] [--input actions|idle]: the regression tests of
 # MC1 / HW for remc2-regression-test (memimages/regressions-<game>/level<NNN>, NNN = level + 1): input.rec (the input
@@ -68,24 +68,27 @@ def fix_pokes(game):
 AS_GAME_POKES = '2050D9,205113,9090;2050D9,20511A,EB00;2050D9,20511F,80752500;1F1FB0,583A1,00;1F1FB0,2EABCE,05'
 
 
-def slot_pokes(path, code='20511C'):
+def slot_pokes(path, code='20511C', game='mc1'):
     # 51AF0 at 3411C (after InitMenu): the names (settings 583A0 + 1Dh, 3Dh), the level (+ 11h), the progress of
-    # player 0 (state 1F690 + 340Bh + 7CBh), 12CBD0, 12CBD1, newGame 9687C = 0, the 0Ch bytes of state + 2195h
+    # player 0 (state 1F690 + 340Bh + 7CBh), 12CBD0 (HW 12CBC0), 12CBD1, newGame 9687C = 0, the 0Ch bytes of state + 2195h
+    b01 = 0x2EABD0 if game == 'mc1' else 0x2EABC0
     data = open(path, 'rb').read()
     assert len(data) == 142 and struct.unpack_from('<i', data, 0)[0] == 4
     level, b0, b1 = struct.unpack_from('<i', data, 0x64)[0], data[0x80], data[0x81]
     parts = [(0x583BD, data[0x18:0x38]), (0x583DD, data[0x38:0x58]), (0x583B1, struct.pack('<H', (level // 4 - b0 - b1) & 0xFFFF)),
-             (0x23266, data[0x68:0x80]), (0x2EABD0, bytes([b0, b1])), (0x25487C, b'\0'), (0x21825, data[0x82:0x8E])]
+             (0x23266, data[0x68:0x80]), (b01, bytes([b0, b1])), (0x25487C, b'\0'), (0x21825, data[0x82:0x8E])]
     return ';'.join('%s,%X,%s' % (code, a, b.hex().upper()) for a, b in parts)
 
 
 # --slot without --as_game: at the first 4AB20 (RunMenu) the saved game (slot_pokes), menuDone 96880 = 1, the music
 # and the digital sound off (939CC, 939CD, 939E4, 939E5: the sound setup with the drivers is skipped, a song on no
 # driver crashes in 5F420), the menu item 6 of InitMenu kept (4F3F0: the language of language.inf, 0, the English
-# texts); at the first 20FB0 the menu item byte_12CBCE 5 (the results after the level); the port -loadslot
-def classic_slot_pokes(path):
-    return (slot_pokes(path, '21BB20') + ';21BB20,254880,01;21BB20,2519CC,0000;21BB20,2519E4,0000'
-            + ';1F1FB0,2EABCE,05')
+# texts); at the first 20FB0 the menu item byte_12CBCE 5 (the results after the level); the port -loadslot.
+# HW: RunMenu 4AE60, the menu item 12CBBE (the rest at the same addresses)
+def classic_slot_pokes(path, game='mc1'):
+    run, item = ('21BB20', '2EABCE') if game == 'mc1' else ('21BE60', '2EABBE')
+    return (slot_pokes(path, run, game) + ';{0},254880,01;{0},2519CC,0000;{0},2519E4,0000'.format(run)
+            + ';1F1FB0,%s,05' % item)
 
 
 def actions_input(frames, seed, spells=tuple(range(24))):
@@ -178,7 +181,7 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
         os.remove(options)
     slot_copy = os.path.join(folder, 'slot.gam')
     if slot:
-        assert game == 'mc1'
+        assert game == 'mc1' or not as_game
         shutil.copyfile(slot, slot_copy)
     elif os.path.exists(slot_copy):
         os.remove(slot_copy)
@@ -215,10 +218,24 @@ def make_test(game, level, frames, every, kind, pack_exe, out_root, seed=None, s
         if as_game:
             pokes.append(AS_GAME_POKES)
         if slot:
-            pokes.append(slot_pokes(slot) if as_game else classic_slot_pokes(slot))
+            pokes.append(slot_pokes(slot) if as_game else classic_slot_pokes(slot, game))
         env['REMC1_POKE'] = ';'.join(pokes)
-        subprocess.run([os.path.join(DBX, 'dosbox-x.exe'), '-conf', conf], cwd=DBX, env=env,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
+        dbx = subprocess.Popen([os.path.join(DBX, 'dosbox-x.exe'), '-conf', conf], cwd=DBX, env=env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # after a won level the original plays its film and DOSBox does not exit: closed once all the dumps are written
+        full = 0x280A0 * (frames // every)
+        entities = os.path.join(work, 'entities.bin')
+        start = time.time()
+        while dbx.poll() is None:
+            if time.time() - start > max(3600, frames // 3):  # long games, a loaded machine
+                dbx.kill()
+                break
+            if not KEEP_DUMPS and os.path.exists(entities) and os.path.getsize(entities) >= full \
+                    and time.time() - os.path.getmtime(entities) > 30:
+                dbx.kill()
+                break
+            time.sleep(5)
+        dbx.wait()
         if KEEP_DUMPS:
             # the raw dumps kept (rand, entities, players, settings, maps: each file all the dumps), no reference
             os.makedirs(KEEP_DUMPS, exist_ok=True)

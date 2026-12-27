@@ -59,7 +59,7 @@ jobs:
         cd build_${{matrix.BUILD_CONFIGURATION}}/remc2-unit-test
         ./remc2-unit-test
 
-    # Regression tests of MC1 / HW against the dumps of the original in DOSBox (MC2 runs in the Windows CI). No game
+    # Regression tests of MC1 against the dumps of the original in DOSBox (MC2 runs in the Windows CI, HW in Linux CI22). No game
     # data on the runner: the tests use remc2-regression-test/data/data.binz and mc1data.binz (--packed_data) and draw
     # nothing (SDL dummy drivers).
     - name: Run Regression Tests (MC1)
