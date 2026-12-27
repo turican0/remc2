@@ -9,6 +9,7 @@
 #include "Mc1EntityTables.h"
 #include "Mc1Files.h"
 #include "Mc1Game.h"
+#include "Mc1Input.h"
 #include "../../remc2/portability/port_sdl_vga_mouse.h"
 #include "Mc1TextureMaps.h"
 #include "Mc1Level.h"
@@ -586,6 +587,19 @@ void Mc1SetModeScene(uint8_t mode)
 	static const Scene scenes[5] = { Scene::FLIGHT, Scene::FLIGHT_MENU, Scene::SPELL_MENU, Scene::CHAT_MENU, Scene::FLIGHT_MENU };
 	if (mode < 5)
 		Mc1SetScene(scenes[mode]);
+}
+
+void Mc1UpdateScene()
+{
+	const Type_Mc1Player_340B& player = CurrentPlayer();
+	if (mc1Settings_AE408_AE3F8->flags_0x00_0 & 0x10000)
+		Mc1SetScene(Scene::FLIGHT_MENU);
+	else if (Mc1SpellMenuShown())
+		Mc1SetScene(Scene::SPELL_MENU);
+	else if (player.mode_0x44A_1098 == 0 && Entities()[player.entityIndex_0x0A_10].life_0x0C_12 < 0)
+		Mc1SetScene(Scene::DEAD);
+	else
+		Mc1SetModeScene(player.mode_0x44A_1098);
 }
 
 void CheckCd_3DD10_3E050()

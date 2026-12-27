@@ -71,7 +71,6 @@ void CommandLineParser::Init(int argc, char **argv) {
     m_use_old_map_drawing = false;
     m_vulkan_validation = false;
     m_mc1_follow_fix = -1;
-    m_mc1_mode = -1;
     m_game_type = GameType::MC2;
     m_memimages_path = "../remc2/memimages/";
     m_config_file_path = "";
@@ -275,8 +274,6 @@ void CommandLineParser::InterpretParams() {
         else if (param == "--vulkan_validation")                m_vulkan_validation = true;
         else if (param == "--mc1_follow_fix")                   m_mc1_follow_fix = 1; // MC1 / HW: the fixed creature chain
         else if (param == "--no_mc1_follow_fix")                m_mc1_follow_fix = 0; // over mc1FollowFix of config.json
-        else if (param == "--mc1_enhanced")                     m_mc1_mode = 1; // MC1 / HW: over mc1Mode of config.json
-        else if (param == "--mc1_classic")                      m_mc1_mode = 0;
         else if (param == "-game" || param == "--game") {
             std::string game = (p + 1 != params.cend()) ? *(++p) : "";
             std::transform(game.begin(), game.end(), game.begin(), [](unsigned char c) { return (char)std::tolower(c); });

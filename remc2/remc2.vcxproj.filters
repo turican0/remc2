@@ -426,6 +426,9 @@
     <ClInclude Include="portability\OpenXRDevice.h">
       <Filter>Header Files\portability</Filter>
     </ClInclude>
+    <ClInclude Include="portability\OpenXRControllers.h">
+      <Filter>Header Files\portability</Filter>
+    </ClInclude>
     <ClInclude Include="portability\OpenXRRenderer.h">
       <Filter>Header Files\portability</Filter>
     </ClInclude>
@@ -987,6 +990,9 @@
       <Filter>Source Files\portability</Filter>
     </ClCompile>
     <ClCompile Include="portability\AnaglyphRenderer.cpp">
+      <Filter>Source Files\portability</Filter>
+    </ClCompile>
+    <ClCompile Include="portability\OpenXRControllers.cpp">
       <Filter>Source Files\portability</Filter>
     </ClCompile>
     <ClCompile Include="portability\OpenXRRenderer.cpp">

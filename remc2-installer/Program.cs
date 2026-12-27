@@ -138,8 +138,12 @@ namespace remc2_installer
 								new File(new Id("PCRE2_16_DLL"), @"..\x64\Release\pcre2-16.dll"),
 								new File(new Id("TIFF_DLL"), @"..\x64\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\x64\Release\vulkan-1.dll"),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\x64\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\x64\Release\jsoncpp.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\x64\Release\images\*.png")),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\x64\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\x64\Release\jsoncpp.dll"),
 #else
 								new File(new Id("BROTLICOMMON_DLL"), @"..\Release\brotlicommon.dll"),
 								new File(new Id("BROTLIDEC_DLL"), @"..\Release\brotlidec.dll"),
@@ -162,8 +166,12 @@ namespace remc2_installer
 								new File(new Id("PCRE2_16_DLL"), @"..\Release\pcre2-16.dll"),
 								new File(new Id("TIFF_DLL"), @"..\Release\tiff.dll"),
 								new File(new Id("VULKAN_1_DLL"), @"..\Release\vulkan-1.dll"),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\Release\jsoncpp.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\Release\images\*.png")),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\Release\jsoncpp.dll"),
 #endif
 #if WIN64
 								new Dir(new Id("SHADERS_INSTALLDIR"), @"shaders",
@@ -208,6 +216,10 @@ namespace remc2_installer
 									{
 										ComponentCondition = "MC1FIXEDMENUGRAPHICS=\"yes\""
 									}),
+								new Dir(new Id("MC1MENUGRAPHICS_INSTALLDIR"), @"MC1\graphics\menu",
+									new Files(@"..\enhancedassets\MC1\graphics\menu\*.png")),
+								new Dir(new Id("MC1LANGUAGES_INSTALLDIR"), @"MC1\languages",
+									new Files(@"..\enhancedassets\MC1\languages\*.*")),
 								new Dir(new Id("SPEECH_INSTALLDIR"), @"MC2\CD_Files\SPEECH",
 									new Files(@"..\enhancedassets\MC2\sound\speech\*.*")
 									{

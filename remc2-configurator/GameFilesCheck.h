@@ -16,4 +16,7 @@ namespace GameFilesCheck
 
 	// the lines as one text, each on its own line
 	wxString ToText(const std::vector<wxString>& missing);
+
+	// whether the folder (relative to the configurator, or absolute) is set, exists and holds a file (in it or below)
+	bool HasFiles(const std::string& folder);
 }

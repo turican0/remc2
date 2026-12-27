@@ -27,14 +27,17 @@ typedef struct {
 } Type_Mc1RewindFrame;
 #pragma pack(pop)
 
-static const uint8_t saveMagic[8] = { 'M', 'C', '1', 'L', 'E', 'V', '0', '1' };
-constexpr size_t saveHeader = sizeof(saveMagic) + 2 + 8 + 4;
+// the saved level: the magic, the level, StartHash, the C library rand of the start, the number of the frames, the
+// frames (01 was without the rand)
+static const uint8_t saveMagic[8] = { 'M', 'C', '1', 'L', 'E', 'V', '0', '2' };
+constexpr size_t saveHeader = sizeof(saveMagic) + 2 + 8 + 4 + 4;
 
 static bool startPending = false;
 static bool startTaken = false;
 static std::vector<uint8_t> startBytes;
 static std::vector<Type_Mc1Entity*> startExtraFree;
 static uint64_t startHash = 0;
+static uint32_t startRand = 1; // Mc1CrtRandNext, not started again by a level
 static int64_t startRecorded = 0;
 static uint16_t startLevel = 0;
 static std::vector<Type_Mc1RewindFrame> history;
@@ -80,12 +83,20 @@ static uint64_t Fnv(uint64_t hash, const uint8_t* data, size_t size)
 }
 
 // the level start the same in another run: the state of DOS without the dword 0 and the options (2195h-21B8h, as
-// LoadGame keeps them), the maps
+// LoadGame keeps them), the maps. Also without what the level before leaves and the game does not read: the track of the
+// music, the entries over the tops of the two lists of the entities, the copy of the last player (InitPlayers 3DD50)
 static uint64_t StartHash()
 {
+	const Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
+	const size_t free = (size_t)(state->freeTop_0x28_40 + 1);
+	const size_t reuse = (size_t)(state->reuseTop_0x11F1_4593 + 1);
 	std::vector<uint8_t> dos = Mc1StateDosImage();
 	memset(dos.data(), 0, 4);
 	memset(dos.data() + 0x2195, 0, 0x24);
+	memset(dos.data() + 0x240, 0, 4);
+	memset(dos.data() + 0x251 + free * 4, 0, (1000 - free) * 4);
+	memset(dos.data() + 0x11F5 + reuse * 4, 0, (1000 - reuse) * 4);
+	memset(dos.data() + 0x2C0A, 0, sizeof(Type_Mc1Player_340B));
 	uint64_t hash = Fnv(0xCBF29CE484222325ull, dos.data(), dos.size());
 	hash = Fnv(hash, mapTerrainType_CC1E0_CC1D0, 0x10000);
 	hash = Fnv(hash, mapHeightmap_DC1E0_DC1D0, 0x10000);
@@ -101,8 +112,8 @@ static std::string SavePath(uint16_t level)
 	return Mc1DataFilePath(path);
 }
 
-// the header of the saved level: the level and the start, the frames
-static bool ReadSave(std::vector<Type_Mc1RewindFrame>* frames)
+// the header of the saved level: the level and the start, the rand and the frames
+static bool ReadSave(std::vector<Type_Mc1RewindFrame>* frames, uint32_t* rand)
 {
 	FILE* file = fopen(SavePath(startLevel).c_str(), "rb");
 	if (!file)
@@ -116,9 +127,11 @@ static bool ReadSave(std::vector<Type_Mc1RewindFrame>* frames)
 	{
 		memcpy(&level, header + 8, 2);
 		memcpy(&hash, header + 10, 8);
-		memcpy(&count, header + 18, 4);
+		memcpy(&count, header + 22, 4);
 		ok = level == startLevel && hash == startHash;
 	}
+	if (ok && rand)
+		memcpy(rand, header + 18, 4);
 	if (ok && frames)
 	{
 		frames->resize(count);
@@ -154,6 +167,7 @@ void Mc1RewindFrameStart()
 		startBytes.insert(startBytes.end(), part.at, part.at + part.size);
 	startExtraFree = Mc1ExtraFreeEntities();
 	startHash = StartHash();
+	startRand = Mc1CrtRandNext();
 	startRecorded = Mc1RecordedFrames();
 	startLevel = mc1Settings_AE408_AE3F8->levelIndex_0x11_17;
 	history.clear();
@@ -232,7 +246,7 @@ bool Mc1RewindCanSave()
 
 bool Mc1RewindCanLoad()
 {
-	return Mc1RewindCanSave() && ReadSave(nullptr);
+	return Mc1RewindCanSave() && ReadSave(nullptr, nullptr);
 }
 
 bool Mc1RewindSave()
@@ -244,7 +258,8 @@ bool Mc1RewindSave()
 		return false;
 	const uint32_t count = (uint32_t)history.size();
 	bool ok = fwrite(saveMagic, 1, sizeof(saveMagic), file) == sizeof(saveMagic);
-	ok = ok && fwrite(&startLevel, 2, 1, file) == 1 && fwrite(&startHash, 8, 1, file) == 1 && fwrite(&count, 4, 1, file) == 1;
+	ok = ok && fwrite(&startLevel, 2, 1, file) == 1 && fwrite(&startHash, 8, 1, file) == 1;
+	ok = ok && fwrite(&startRand, 4, 1, file) == 1 && fwrite(&count, 4, 1, file) == 1;
 	ok = ok && fwrite(history.data(), sizeof(Type_Mc1RewindFrame), count, file) == count;
 	return fclose(file) == 0 && ok;
 }
@@ -252,7 +267,8 @@ bool Mc1RewindSave()
 bool Mc1RewindLoad()
 {
 	std::vector<Type_Mc1RewindFrame> frames;
-	if (!Mc1RewindCanSave() || !ReadSave(&frames))
+	uint32_t rand = 1;
+	if (!Mc1RewindCanSave() || !ReadSave(&frames, &rand))
 		return false;
 	// the level start back, the options of the view, the flags and the movie stay
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
@@ -271,6 +287,7 @@ bool Mc1RewindLoad()
 		from += part.size;
 	}
 	Mc1ExtraFreeEntities() = startExtraFree;
+	Mc1CrtRandNext() = startRand = rand; // of the run that saved, also for the next Save
 	memcpy(&state->reflections_0x2195_8597, options, sizeof(options));
 	memcpy(state, &first, sizeof(first));
 	settings->flags_0x00_0 = flags;

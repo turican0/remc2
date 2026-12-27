@@ -260,10 +260,10 @@ void UpdateCreatureAlerts_54F00_55430()
 		UpdateCreatureAlert_54F80_554B0(entity);
 }
 
-// port (mc1Mode enhanced): the mana balls (class 10, models 27h, 28h) always, as MC2 moves its mana everywhere (the
+// port (mc1FarActive): the mana balls (class 10, models 27h, 28h) always, as MC2 moves its mana everywhere (the
 // original leaves a ball 24 tiles away hanging in the air till the player comes near); the creatures within the view
 // distance (24 tiles times viewDistanceScale), without the wrap of the original
-static bool AlertedEnhanced(const Type_Mc1Entity* entity, int32_t dx, int32_t dy)
+static bool AlertedFar(const Type_Mc1Entity* entity, int32_t dx, int32_t dy)
 {
 	if (entity->class_0x40_64 == 0x0A)
 		return true;
@@ -289,7 +289,7 @@ int32_t UpdateCreatureAlert_54F80_554B0(Type_Mc1Entity* entity)
 	Type_Mc1Entity* player = &Entities()[CurrentPlayer().entityIndex_0x0A_10];
 	int32_t dy = (int16_t)(player->position_0x48_72.y - entity->position_0x48_72.y);
 	int32_t dx = (int16_t)(player->position_0x48_72.x - entity->position_0x48_72.x);
-	if (mc1EnhancedActive && mc1FarActive ? AlertedEnhanced(entity, dx, dy) : (int32_t)((uint32_t)(dx * dx) + (uint32_t)(dy * dy)) < 0x2400000) // wraps like the original
+	if (mc1FarMoveActive ? AlertedFar(entity, dx, dy) : (int32_t)((uint32_t)(dx * dx) + (uint32_t)(dy * dy)) < 0x2400000) // wraps like the original
 	{
 		// the original passes edx of the distance, dy * dy
 		entity->word_0x30_48 = (int16_t)IntegerSqrt_410CE_4140E(dy * dy);

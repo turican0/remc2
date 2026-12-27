@@ -53,10 +53,12 @@ SettingsDialog::SettingsDialog(wxWindow* parent, Config* config)
 void SettingsDialog::OnGame(wxCommandEvent&)
 {
 	auto settings = m_ptrConfig->GetSettingsFromDoc();
-	GameDialog dlg(this, settings.m_Game);
-	SetDialogMinSize(dlg, wxSize(300, 300));
+	GameDialog dlg(this, settings.m_Game, settings.m_Graphics);
+	SetDialogMinSize(dlg, wxSize(300, 585));
 	if (dlg.ShowModal() == wxID_OK) {
 		m_ptrConfig->SaveGameToDoc(dlg.GetSettings());
+		if (dlg.GraphicsChanged()) // the Enhanced / Classic buttons
+			m_ptrConfig->SaveGraphicsToDoc(dlg.GetGraphics());
 		m_ptrConfig->SaveToFile();
 	}
 }
@@ -100,7 +102,14 @@ void SettingsDialog::OnGraphics(wxCommandEvent&)
 	GraphicsDialog dlg(this, settings.m_Graphics);
 	SetDialogMinSize(dlg, wxSize(260, 505));
 	if (dlg.ShowModal() == wxID_OK) {
-		m_ptrConfig->SaveGraphicsToDoc(dlg.GetSettings());
+		const auto graphics = dlg.GetSettings();
+		m_ptrConfig->SaveGraphicsToDoc(graphics);
+		// The VR headset was turned on: the controls for its hand controllers (VrDialog told the user when it was ticked)
+		if (graphics.m_Hardware.m_OpenXR.m_Enabled && !settings.m_Graphics.m_Hardware.m_OpenXR.m_Enabled)
+		{
+			ControlsDialog::SetVrPreset(settings.m_Controls.m_GamePad);
+			m_ptrConfig->SaveControlsToDoc(settings.m_Controls);
+		}
 		m_ptrConfig->SaveToFile();
 	}
 }

@@ -20,6 +20,7 @@ void SetPlayerMode_3DC90_3DFD0(Type_Mc1Player_340B* player, uint8_t mode);
 // port: the scene of remc2 for the gamepad (E_SCENE_CHANGE), sent when it changes; and the scene of a player's mode
 void Mc1SetScene(Scene scene);
 void Mc1SetModeScene(uint8_t mode);
+void Mc1UpdateScene();
 void CheckCd_3DD10_3E050();
 void RecordOrPlayMovieInput_3E9D0_3ED10(Type_Mc1PlayerInput* input);
 void CloseMovie_3EC50_3EF90();

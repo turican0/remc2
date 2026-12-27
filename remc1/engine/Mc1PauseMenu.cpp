@@ -22,6 +22,7 @@
 #include "Mc1Shared.h"
 #include "Mc1Sound.h"
 #include "../../remc2/portability/port_filesystem.h"
+#include "../../remc2/portability/port_sdl_vga_mouse.h"
 #include "../../remc2/utilities/BitmapIO.h"
 
 // the sprites of MC2 HSPRD0-0 (day): 168-170 the row of the options, 171-173 the frame of a popup, 174-178 the
@@ -470,6 +471,16 @@ static void SetMenuCursor(bool menu)
 	}
 }
 
+// The mapped keys (the moves, the spell menu) are other keys in the scene of the menu: let go there, the ones held as it
+// opened would stay down after it
+static void ReleaseFlightKeys()
+{
+	if (sdlInputLocked)
+		return;
+	for (const uint8_t scanCode : { 0x48, 0x50, 0x4B, 0x4D, 0x1D }) // the arrows, Ctrl
+		(*pressedKeys_12EEF0_12EEE0)[scanCode] = 0;
+}
+
 static void Pause()
 {
 	Type_Mc1Settings_AE408_AE3F8* settings = mc1Settings_AE408_AE3F8;
@@ -480,7 +491,9 @@ static void Pause()
 			StopAllSamples_5D010_5D520();
 		if (byte_939CD_939CD)
 			StopMusic_20E60_20E60();
+		ReleaseFlightKeys();
 	}
+	Mc1UpdateScene();
 	SetMenuCursor(true);
 	*mouseLeftPressed_12EFDE_12EFCE = 0;
 	*mouseRightPressed_12EFDC_12EFCC = 0;
@@ -491,6 +504,7 @@ static void ClosePause(bool music)
 	menuState = MenuState::Closed;
 	volumeHeld = 0;
 	mc1Settings_AE408_AE3F8->flags_0x00_0 &= ~0x10000u;
+	Mc1UpdateScene();
 	if (music && byte_939CD_939CD)
 		PlayMusic_5D290_5D7A0((int16_t)mc1State_AE400_AE3F0->levelVariant_0x240_576);
 	SetMenuCursor(false);
@@ -878,6 +892,7 @@ void Mc1PauseMenuFrame()
 		Pause();
 		ShowPauseMenu();
 	}
+	Mc1UpdateScene();
 	PrepareSprites();
 	SetFont_5A3C0_5A8D0(1);
 	const uint8_t key = *lastKey_12EF70_12EF60;
