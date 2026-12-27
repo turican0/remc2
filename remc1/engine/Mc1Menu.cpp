@@ -8,6 +8,7 @@
 #include "Mc1Input.h"
 #include "Mc1MainMenu.h"
 #include "Mc1Install.h"
+#include "Mc1Language.h"
 #include "Mc1MenuSound.h"
 #include "Mc1Movie.h"
 #include "Mc1Terrain.h"
@@ -400,10 +401,8 @@ void SelectLanguage_4F3F0_4F730()
 {
 	int8_t* keys = *pressedKeys_12EEF0_12EEE0;
 	uint8_t* language = &mc1Settings_AE408_AE3F8->language_0x97_151;
-	// C:\carpet.cd\language.inf
-	std::string path = Mc1InstallPath() + "/language.inf";
-	FILE* file = DataFileIO::CreateOrOpenFile(path.c_str(), 0x200); // port: 0x202, only read
-	if (!file)
+	// C:\carpet.cd\language.inf; port: the language set for all the games first
+	if (!ReadMc1Language(language))
 	{
 		bool done = false;
 		dword_12CBB0_12CBA0 = 0;
@@ -412,6 +411,9 @@ void SelectLanguage_4F3F0_4F730()
 		LoadFileGroup_40440_40780(languageFiles_4A050_4A390);
 		BuildSpritesIndex(&languageSpritesIndex, languageSpritesTab_12CB58_12CB48, languageSpritesTabEnd_12CB5C_12CB4C,
 			languageSpritesData_12CB60_12CB50, true);
+		BuildLanguagePages(); // port: 4 languages a page
+		int page = *language / LanguagesPerPage;
+		ShowLanguagePage(page);
 		CopyBackScreen();
 		BlitScreen();
 		if (!inputDevices_90B23_90B23)
@@ -425,25 +427,37 @@ void SelectLanguage_4F3F0_4F730()
 			UpdateMenuInput_50770_50AB0();
 			if (inputFlags_12CAE4_12CAD4[0] & 1)
 			{
+				int flag = -1;
 				if (ClickIn(0x40, 0x8B, 0x2B, 0x52))
-					*language = 0;
+					flag = 0;
 				else if (ClickIn(0x40, 0x8B, 0x5F, 0x86))
-					*language = 1;
+					flag = 1;
 				else if (ClickIn(0xB3, 0xFE, 0x2B, 0x52))
-					*language = 2;
+					flag = 2;
 				else if (ClickIn(0xB3, 0xFE, 0x5F, 0x86))
-					*language = 3;
+					flag = 3;
+				else if (const int step = LanguageBookmarkAt(page, clickX_12CAE0_12CAD0 >> 1, clickY_12CAE2_12CAD2 >> 1))
+				{
+					page += step;
+					ShowLanguagePage(page);
+				}
 				else if (ClickIn(0x119, 0x130, 0x73, 0x8E))
 					done = true; // OK
+				if (flag >= 0 && page * LanguagesPerPage + flag < (int)std::size(GameLanguages))
+					*language = (uint8_t)(page * LanguagesPerPage + flag);
 				inputFlags_12CAE4_12CAD4[0] &= 0xFE;
 			}
 			CopyBackScreen();
-			int16_t x = languageFlags_4A8F4_4AC34[1 + *language * 2] * 2;
-			int16_t y = languageFlags_4A8F4_4AC34[2 + *language * 2] * 2;
-			if (*videoMode_12F02E_12F01E & 1)
-				DrawBitmap320_60CE0_611F0(x, y, languageSpritesIndex[*language + 1], 1);
-			else
-				DrawBitmap640_60D18_61228(x, y, languageSpritesIndex[*language + 1], 1);
+			if (*language / LanguagesPerPage == page)
+			{
+				const int flag = *language % LanguagesPerPage;
+				int16_t x = languageFlags_4A8F4_4AC34[1 + flag * 2] * 2;
+				int16_t y = languageFlags_4A8F4_4AC34[2 + flag * 2] * 2;
+				if (*videoMode_12F02E_12F01E & 1)
+					DrawBitmap320_60CE0_611F0(x, y, languageSpritesIndex[flag + 1], 1);
+				else
+					DrawBitmap640_60D18_61228(x, y, languageSpritesIndex[flag + 1], 1);
+			}
 			BlitScreen();
 			dword_12CBB0_12CBA0++;
 		}
@@ -452,41 +466,11 @@ void SelectLanguage_4F3F0_4F730()
 			SetCursor_5C05C_5C56C(bitmap_pos_struct_t{});
 		keys[1] = 0;
 		inputFlags_12CAE4_12CAD4[0] &= 0xFE;
-		file = DataFileIO::CreateOrOpenFile(path.c_str(), 0x222);
-		if (file)
-		{
-			WriteFile_62ED0_633E0(file, language, 1);
-			DataFileIO::Close(file);
-		}
+		SaveMc1Language(*language);
 	}
-	else
-	{
-		DataFileIO::Close(file);
-		file = DataFileIO::CreateOrOpenFile(path.c_str(), 0x200);
-		if (file)
-		{
-			DataFileIO::Read(file, language, 1);
-			DataFileIO::Close(file);
-		}
-	}
-	switch (*language)
-	{
-	case 0:
-		LoadFileGroup_40440_40780(etextFiles_99580_99580);
-		break;
-	case 1:
-		LoadFileGroup_40440_40780(ftextFiles_995D8_995D8);
-		break;
-	case 2:
-		LoadFileGroup_40440_40780(gtextFiles_99630_99630);
-		break;
-	case 3:
-		LoadFileGroup_40440_40780(itextFiles_99688_99688);
-		break;
-	}
+	LoadMc1LanguageTexts(*language);
 	FreeFileGroup_61610_61B20(languageFiles_4A050_4A390);
 	FreeSpritesIndex(&languageSpritesIndex);
-	SetTextPointers_44700_44A40((char*)textData_AE41C_AE40C, (char**)textPointers_AE238_AE228, 80);
 	mainMenuItem_12CBCE_12CBBE = 1;
 	menuFlags_12CBD5_12CBC5 &= 0xFE;
 }

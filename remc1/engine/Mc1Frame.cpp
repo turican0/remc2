@@ -13,6 +13,7 @@
 #include "Mc1Level.h"
 #include "Mc1Minimap.h"
 #include "Mc1Panel.h"
+#include "Mc1PauseMenu.h"
 #include "Mc1Render.h"
 #include "Mc1Screen.h"
 #include "Mc1Shared.h"
@@ -213,7 +214,7 @@ static void DrawGame(Type_Mc1State_AE400_AE3F0* state, Type_Mc1Player_340B& play
 	}
 	if (settings->flags_0x00_0 & 0x10000)
 	{
-		DrawText_5A180_5A690("PAUSED!", x, (int16_t)y, state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
+		DrawText_5A180_5A690(Mc1PausedText(), x, (int16_t)y, state->setting_0x2198_8600 == 0x28 ? colorLookup_AD168_AD158[0] : BlinkGrey(), textScale);
 		y += lineHeight;
 	}
 	// the messages from the players: 0 a message, 1 being typed, 2 a text, 3 a message to all (blinking first)

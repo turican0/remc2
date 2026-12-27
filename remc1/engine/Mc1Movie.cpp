@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "Mc1Files.h"
+#include "Mc1Language.h"
 #include "Mc1Game.h"
 #include "Mc1Graphics.h"
 #include "Mc1Menu.h"
@@ -707,6 +708,7 @@ void InitSubtitles_24AB0_24AB0()
 	// 519E0 relocates sfont1.tab in place (not doubled)
 	BuildSpritesIndex(&subtitleFontIndex, subtitleFontTab_B3288_B3278, subtitleFontTabEnd_B328C_B327C,
 		subtitleFontData_B3290_B3280, false);
+	AddLanguageGlyphs(subtitleFontIndex, subtitleFontTab_B3288_B3278, subtitleFontTabEnd_B328C_B327C, Mc1FontKind::SFont1, false); // port
 	InitFont_51480_517C0(&subtitleFont_AE460_AE450, subtitleFontIndex, palette_AE428_AE418);
 	subtitleFont_AE460_AE450.color1_0x06_6 = FindNearestColor_5CC70_5D180(palette_AE428_AE418, 0x3F, 0x3F, 0x3F);
 	// the rows 180-239 of the work screen
@@ -872,6 +874,8 @@ void LevelResults_4E5B0_4E8F0()
 		mainMenuItem_12CBCE_12CBBE = 2;
 		LoadFileGroup_40440_40780(resultsFontFiles_49FCC_4A30C);
 		BuildSpritesIndex(&resultsFontIndex, resultsFontTab_12CB40_12CB30, resultsFontTabEnd_12CB44_12CB34, resultsFontData_12CB48_12CB38, true);
+		AddLanguageGlyphs(resultsFontIndex, resultsFontTab_12CB40_12CB30, resultsFontTabEnd_12CB44_12CB34, Mc1FontKind::SFont2,
+			*videoMode_12F02E_12F01E & 1); // port
 		resultsFont_96894_96884.glyphs_0x00_0 = resultsFontIndex + 1; // the tab + 6
 		resultsFont_96894_96884.flags_0x04_4 = 0x10;
 		resultsFont_96894_96884.mode_0x05_5 = 0;

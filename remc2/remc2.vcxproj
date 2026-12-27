@@ -535,6 +535,7 @@
     <ClInclude Include="..\remc1\engine\Mc1Regression.h" />
     <ClInclude Include="..\remc1\engine\Mc1Save.h" />
     <ClInclude Include="..\remc1\engine\Mc1PauseMenu.h" />
+    <ClInclude Include="..\remc1\engine\Mc1Language.h" />
     <ClInclude Include="..\remc1\engine\Mc1Rewind.h" />
     <ClInclude Include="..\remc1\engine\Mc1Network.h" />
     <ClInclude Include="..\remc1\engine\Mc1Creatures.h" />
@@ -710,6 +711,7 @@
     <ClCompile Include="..\remc1\engine\Mc1Regression.cpp" />
     <ClCompile Include="..\remc1\engine\Mc1Save.cpp" />
     <ClCompile Include="..\remc1\engine\Mc1PauseMenu.cpp" />
+    <ClCompile Include="..\remc1\engine\Mc1Language.cpp" />
     <ClCompile Include="..\remc1\engine\Mc1Rewind.cpp" />
     <ClCompile Include="..\remc1\engine\Mc1Network.cpp" />
     <ClCompile Include="..\remc1\engine\Mc1Creatures.cpp" />

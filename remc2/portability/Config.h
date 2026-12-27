@@ -10,6 +10,33 @@
 
 using json = nlohmann::ordered_json;
 
+// the languages of all the games: L<n>.TXT of Magic Carpet 2, the order of the language book of Magic Carpet 1 (0 - 3
+// the original ones)
+struct GameLanguage
+{
+	const char* m_Code; // "language" of config.json
+	const char* m_Name;
+	int m_Mc2;
+	int m_Mc1;
+};
+
+inline constexpr GameLanguage GameLanguages[] = {
+	{ "en", "English", 2, 0 }, { "fr", "French", 1, 1 }, { "de", "German", 3, 2 }, { "it", "Italian", 5, 3 },
+	{ "es", "Spanish", 4, 4 }, { "sv", "Swedish", 6, 5 }, { "cs", "Czech", 7, 6 }, { "pl", "Polish", 8, 7 },
+};
+
+// "language": the game asks at the next start (empty: only without a language of its own)
+inline constexpr const char* AskGameLanguage = "ask";
+
+// nullptr when not known (or not chosen yet)
+inline const GameLanguage* FindGameLanguage(const std::string& code)
+{
+	for (const GameLanguage& language : GameLanguages)
+		if (code == language.m_Code)
+			return &language;
+	return nullptr;
+}
+
 class Config
 {
 private:
@@ -227,6 +254,7 @@ public:
 
 		struct Game
 		{
+			std::string m_Language; // all the games: a code of GameLanguages, AskGameLanguage or empty
 			int m_MaxGameFps = 20; // all the games, 0 unlocked
 			int m_MenuFps = 30; // the menus of both games, 0 unlocked
 			bool m_SkipIntro = false;

@@ -1,4 +1,5 @@
 #include "Mc1MenuSound.h"
+#include "Mc1Language.h"
 
 #include <cstdio>
 #include <cstring>
@@ -428,6 +429,7 @@ void OpenSoundSetup_4BB20_4BE60()
 		configSpritesData_12CB00_12CAF0, true);
 	// 51480 / 517C0 relocates the font tab without doubling (519E0 / 51D20)
 	BuildSpritesIndex(&fontIndex, fontTab_12CB28_12CB18, fontTabEnd_12CB2C_12CB1C, fontData_12CB30_12CB20, false);
+	AddLanguageGlyphs(fontIndex, fontTab_12CB28_12CB18, fontTabEnd_12CB2C_12CB1C, Mc1FontKind::SFont0, false); // port
 	InitFont_51480_517C0(&menuFont_96884_96884, fontIndex, menuPalette_12CB9C_12CB8C);
 	menuFont_96884_96884.flags_0x04_4 &= 0xFD;
 	if (!inputDevices_90B23_90B23)

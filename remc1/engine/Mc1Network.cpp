@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "Mc1Files.h"
+#include "Mc1Language.h"
 #include "Mc1Game.h"
 #include "Mc1Graphics.h"
 #include "Mc1MainMenu.h"
@@ -596,6 +597,7 @@ static void OpenNetworkScreen_4E0E0_4E420()
 		networkSpritesData_12CB18_12CB08, true);
 	BuildSpritesIndex(&networkFontIndex, mainMenuFontTab_12CB34_12CB24, mainMenuFontTabEnd_12CB38_12CB28,
 		mainMenuFontData_12CB3C_12CB2C, false);
+	AddLanguageGlyphs(networkFontIndex, mainMenuFontTab_12CB34_12CB24, mainMenuFontTabEnd_12CB38_12CB28, Mc1FontKind::SFont1, false); // port
 	InitFont_51480_517C0(&mainMenuFont_9688C_9688C, networkFontIndex, menuPalette_12CB9C_12CB8C);
 	mainMenuFont_9688C_9688C.flags_0x04_4 &= 0xFD;
 	ReadPackedFile_3EEA0_3F1E0("data/screens/pmulti.pal", menuPalette_12CB9C_12CB8C);

@@ -15,6 +15,7 @@
 #include "Mc1Graphics.h"
 #include "Mc1Hmi.h"
 #include "Mc1Input.h"
+#include "Mc1Language.h"
 #include "Mc1Panel.h"
 #include "Mc1PlayerEvents.h"
 #include "Mc1Rewind.h"
@@ -310,7 +311,8 @@ static void DrawSprite(int index, int x, int y)
 		}
 }
 
-// ---- the texts: of MC2 (enhancedassets/MC1/languages/menu_<e f g i>.txt, cp437), English when missing ----
+// ---- the texts: of MC2 (enhancedassets/MC1/languages/menu_<e f g i>.txt, cp437; the further languages
+// text_<code>.txt), English when missing ----
 
 static const char* MenuText(const char* key)
 {
@@ -322,8 +324,17 @@ static const char* MenuText(const char* key)
 			{ "abandon", "Abandon level." }, { "load", "Load Level" }, { "save", "Save Level" }, { "paused", "Paused!" },
 			{ "music", "Music Volume" }, { "sound", "Sound Volume" }, { "options", "Options" }, { "failed", "Failed" },
 		};
+		if (language >= Mc1OriginalLanguages)
+		{
+			std::map<std::string, std::string> texts;
+			ReadMc1LanguageFile(language, texts);
+			for (auto& text : menuTexts)
+				if (texts.count(text.first))
+					text.second = texts[text.first];
+			return menuTexts[key].c_str();
+		}
 		static const char letters[4] = { 'e', 'f', 'g', 'i' };
-		const std::string path = GetSubDirectoryPath("MC1/languages") + "/menu_" + letters[language & 3] + ".txt";
+		const std::string path = GetSubDirectoryPath("MC1/languages") + "/menu_" + letters[language] + ".txt";
 		if (FILE* file = fopen(path.c_str(), "rb"))
 		{
 			char line[0x100];
@@ -340,6 +351,11 @@ static const char* MenuText(const char* key)
 		}
 	}
 	return menuTexts[key].c_str();
+}
+
+const char* Mc1PausedText()
+{
+	return mc1Settings_AE408_AE3F8->language_0x97_151 >= Mc1OriginalLanguages ? MenuText("paused") : "PAUSED!";
 }
 
 // ---- the layout ----

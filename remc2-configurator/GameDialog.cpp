@@ -25,6 +25,23 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 	presetRow->Add(btnEnhanced, wxSizerFlags(1).Expand().Border(wxRIGHT, 6));
 	presetRow->Add(btnClassic, wxSizerFlags(1).Expand());
 
+	// ── Language row ─────────────────────────────────────────────────────────
+	auto* languageLabel = new wxStaticText(panel, wxID_ANY, "Language:");
+	m_previousLanguage = g.m_Language;
+	m_language = new wxChoice(panel, wxID_ANY);
+	m_language->Append("Ask in the game");
+	m_language->SetSelection(0);
+	for (const GameLanguage& language : GameLanguages)
+	{
+		m_language->Append(language.m_Name);
+		if (g.m_Language == language.m_Code)
+			m_language->SetSelection((int)m_language->GetCount() - 1);
+	}
+	m_language->SetToolTip("The language of all the games (Magic Carpet 2, Magic Carpet 1 and Hidden Worlds). The same setting as the language screens in the games.");
+	wxBoxSizer* languageRow = new wxBoxSizer(wxHORIZONTAL);
+	languageRow->Add(languageLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	languageRow->Add(m_language, wxSizerFlags(0));
+
 	// ── Max Game FPS row ─────────────────────────────────────────────────────
 	auto* maxGameLabel = new wxStaticText(panel, wxID_ANY, "Game Frames per Second (20 default):");
 	m_maxGameFps = new wxSpinCtrl(panel, wxID_ANY, wxEmptyString,
@@ -117,6 +134,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 	const wxSizerFlags rowFlags = wxSizerFlags(0).Expand().Border(wxLEFT | wxRIGHT | wxTOP, 12);
 	wxBoxSizer* mainSizer = new wxBoxSizer(wxVERTICAL);
 	mainSizer->Add(presetRow, rowFlags);
+	mainSizer->Add(languageRow, rowFlags);
 	mainSizer->Add(maxRow, rowFlags);
 	mainSizer->Add(menuFpsRow, rowFlags);
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
@@ -180,6 +198,8 @@ void GameDialog::ApplyPreset(bool enhanced)
 Config::Settings::Game GameDialog::GetSettings() const
 {
 	Config::Settings::Game g;
+	const int language = m_language->GetSelection();
+	g.m_Language = language > 0 ? GameLanguages[language - 1].m_Code : m_previousLanguage.empty() ? "" : AskGameLanguage;
 	g.m_MaxGameFps = m_maxGameFps->GetValue();
 	g.m_MenuFps = m_menuFps->GetValue();
 	g.m_SkipIntro = m_skipIntro->GetValue();

@@ -16,6 +16,8 @@ private:
 
 	Config::Settings::Graphics m_graphics;
 	bool m_graphicsChanged = false;
+	std::string m_previousLanguage;
+	wxChoice* m_language = nullptr; // 0 ask, then GameLanguages
 	wxSpinCtrl* m_maxGameFps = nullptr;
 	wxCheckBox* m_skipIntro = nullptr;
 	wxSpinCtrl* m_mc1EntityLimit = nullptr;

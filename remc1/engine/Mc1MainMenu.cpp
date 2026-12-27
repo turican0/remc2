@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Mc1Game.h"
+#include "Mc1Language.h"
 #include "Mc1Graphics.h"
 #include "Mc1Install.h"
 #include "Mc1Menu.h"
@@ -401,6 +402,7 @@ void InitMainMenu_4C7E0_4CB20()
 	// 519E0 relocates sfont1.tab in place (not doubled)
 	BuildSpritesIndex(&mainMenuFontIndex, mainMenuFontTab_12CB34_12CB24, mainMenuFontTabEnd_12CB38_12CB28,
 		mainMenuFontData_12CB3C_12CB2C, false);
+	AddLanguageGlyphs(mainMenuFontIndex, mainMenuFontTab_12CB34_12CB24, mainMenuFontTabEnd_12CB38_12CB28, Mc1FontKind::SFont1, false); // port
 	InitFont_51480_517C0(&mainMenuFont_9688C_9688C, mainMenuFontIndex, menuPalette_12CB9C_12CB8C);
 	mainMenuFont_9688C_9688C.flags_0x04_4 &= 0xFD;
 	ReadPackedFile_3EEA0_3F1E0("data/screens/mainmenu.dat", backScreen_AE3FC_AE3EC);

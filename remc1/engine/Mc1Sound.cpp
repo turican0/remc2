@@ -178,6 +178,7 @@ void SoundInit_357C0_35B80()
 	case 1:
 	case 2:
 	case 3:
+	default: // port: the further languages
 		*subtitles_90090_90090 = 1;
 		break;
 	}

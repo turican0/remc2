@@ -6,6 +6,7 @@
 // PNG of enhancedassets/MC1/graphics/menu, the texts enhancedassets/MC1/languages (both from MC2,
 // remc1/tools/export_mc2_menu.py); the mouse as in the spells mode (the arrow, the window keeps it)
 
+const char* Mc1PausedText(); // "PAUSED!" of the original, translated in the further languages
 void Mc1OpenPauseMenu(); // P (16B00): the pause, the sound and the music stop
 void Mc1OpenAbandonDialog(); // Esc: "Abandon level?"
 bool Mc1TakeAbandon(); // the OK of the dialog: the commands of Esc in the next frame (once)

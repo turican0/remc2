@@ -6,6 +6,7 @@
 #include <ctype.h>
 
 #include "global_types.h"
+#include "engine_support.h"
 #include "../portability/OpenXRDevice.h"
 #include <filesystem>
 #include <stdio.h>
@@ -46,6 +47,7 @@ static void SetGamePaths(GamePaths& paths, const Config::Settings::Paths& config
 
 int config_skip_screen;
 int texturepixels = 32;
+std::string gameLanguage;
 int maxGameFps = 20; // all the games (MC2, MC1 and Hidden Worlds)
 int mc1EntityLimit = 32767;
 bool mc1SpellMenu = true;
@@ -203,6 +205,29 @@ std::vector<Maths::Zone> ReadZones(std::vector<Maths::Zone> zonesArray) {
 	return zones;
 }
 
+void SaveGameLanguage(const std::string& code)
+{
+	if (code == gameLanguage || PackedGameData() || CommandLineParams.DoTestRegression())
+		return;
+	gameLanguage = code;
+	const std::string configFilePath = findConfigFile();
+	if (configFilePath.empty())
+		return;
+	try
+	{
+		Config config(configFilePath);
+		auto game = config.GetSettingsFromDoc().m_Game;
+		game.m_Language = code;
+		config.SaveGameToDoc(game);
+		if (config.SaveToFile())
+			return;
+	}
+	catch (const std::exception&)
+	{
+	}
+	Logger->warn("The language could not be saved to {}", configFilePath);
+}
+
 bool SetConfig() {
 	uint8_t gp_temp;
 	std::string configFilePath = findConfigFile();
@@ -223,6 +248,7 @@ bool SetConfig() {
 	auto settingsValue = config.GetSettingsFromDoc();
 
 	//Game
+	gameLanguage = settingsValue.m_Game.m_Language;
 	maxGameFps = settingsValue.m_Game.m_MaxGameFps;
 	menuFps = settingsValue.m_Game.m_MenuFps;
 	mc1EntityLimit = settingsValue.m_Game.m_Mc1EntityLimit;
@@ -459,8 +485,10 @@ bool SetConfig() {
 		fixedTmaps = true;
 	}
 
-	extendedFontsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::ExtendedFontsFolder);
-	if (magicCarpet2Uses(PathKey::ExtendedFontsFolder) && strlen(extendedFontsFolder.c_str()) > 0
+	const std::string fontsFolder = graphicsPaths.Get(GameName::MagicCarpet2, PathKey::ExtendedFontsFolder);
+	if (!fontsFolder.empty())
+		extendedFontsFolder = fontsFolder; // else the default one, for Czech and Polish
+	if (magicCarpet2Uses(PathKey::ExtendedFontsFolder) && !fontsFolder.empty()
 		&& std::filesystem::is_directory(GetSubDirectoryPath(extendedFontsFolder.c_str())))
 	{
 		extendedFonts = true;

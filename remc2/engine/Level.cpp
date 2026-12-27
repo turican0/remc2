@@ -760,6 +760,18 @@ static bool PatchFont(
 	return true;
 }
 
+// the extended fonts set in config.json; Czech and Polish need them always
+bool UseExtendedFonts()
+{
+	if (extendedFonts)
+		return true;
+	if (PackedGameData() || CommandLineParams.DoTestRegression())
+		return false;
+	constexpr int lastOriginalLanguage = 6;
+	const GameLanguage* language = FindGameLanguage(gameLanguage);
+	return gameState_D41A4.SelectedLangIndex > lastOriginalLanguage || (language && language->m_Mc2 > lastOriginalLanguage);
+}
+
 void LoadFixedFonts(int fontStructIndex, char* type)
 {
 	char dataPath[MAX_PATH];
@@ -1185,7 +1197,7 @@ void LoadSpr_47160()//228160
 		CreateIndexes_6EB90(&filearray_2aa18c[filearrayindex_HFONT3DATTAB]);//2aa1d4
 		help_VGA_type_resolution = 8;
 
-		if (extendedFonts)
+		if (UseExtendedFonts())
 			LoadFixedFonts(2, (char*)"HFONT3");
 	}
 	CreateIndexes_6EB90(&filearray_2aa18c[filearrayindex_MSPRD00DATTAB]);//2aa1bc

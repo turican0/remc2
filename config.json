@@ -260,6 +260,7 @@
 			},
 			"game": {
 				"description": [
+					"language: the language of all the games: en, fr, de, it, es, sv, cs, pl; ask: the game asks at the next start; empty: not chosen yet. The language screens of the games change it too",
 					"maxGameFps: max frames per second in game for all the games (Magic Carpet 2, Magic Carpet 1 / Hidden Worlds), 20 by default. Locks the frame rate. Set to 0 to unlock",
 					"menuFps: max frames per second in the menus (both games, also the pause menu of Magic Carpet 1 / Hidden Worlds), 0 to unlock",
 					"mc1EntityLimit: Magic Carpet 1 / Hidden Worlds entities, 1000 as the original, up to 32767",
@@ -272,6 +273,7 @@
 					"mc1MapDiscs: Magic Carpet 1 / Hidden Worlds: the dots of the map as crosses (640x480) and discs growing with the resolution, false squares",
 					"mc1ContinuousManaBars: Magic Carpet 1 / Hidden Worlds: shows spell mana bars using solid bars the same as Magic Carpet 2"
 				],
+				"language": "",
 				"maxGameFps": 20,
 				"menuFps": 30,
 				"mc1EntityLimit": 32767,

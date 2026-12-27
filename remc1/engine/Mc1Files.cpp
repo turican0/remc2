@@ -7,6 +7,7 @@
 
 #include "Mc1Game.h"
 #include "Mc1Install.h"
+#include "Mc1Language.h"
 #include "Mc1System.h"
 #include "../../remc2/portability/port_filesystem.h"
 #include "../../remc2/utilities/DataFileIO.h"
@@ -438,5 +439,7 @@ void RelocateTabs_59500_59A10(Type_Mc1TabRelocation* list)
 			CreateIndexDatTabDoubled_65D70_66280(tab, tabEnd, *list->data_8, *list->index);
 		else
 			CreateIndexDatTab_65DC0_662D0(tab, tabEnd, *list->data_8, *list->index);
+		if (list->index == &fontIndexes[1]) // port: the letters with accents
+			AddLanguageGlyphs(*list->index, (uint8_t*)tab, (uint8_t*)tabEnd, Mc1FontKind::Font1, *videoMode_12F02E_12F01E & 1);
 	}
 }

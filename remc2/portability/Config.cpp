@@ -189,6 +189,8 @@ Config::Settings::Game Config::GetGame(const json& settings)
 	if (settings.contains("game"))
 	{
 		const auto& game = settings["game"];
+		if (game.contains("language"))
+			gameValues.m_Language = ReadStringValue(game, "language");
 		if (game.contains("maxGameFps"))
 			gameValues.m_MaxGameFps = ReadIntValue(game, "maxGameFps"); // else the default (20)
 		if (game.contains("menuFps"))
@@ -886,6 +888,7 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 {
 	auto& settingsEntry = GetOrCreateActiveSettingsEntry();
 	auto& game = GetOrCreate(settingsEntry, "game");
+	SetString(game, "language", gameSettings.m_Language);
 	SetInt(game, "maxGameFps", gameSettings.m_MaxGameFps);
 	SetInt(game, "menuFps", gameSettings.m_MenuFps);
 	SetBool(game, "skipIntro", gameSettings.m_SkipIntro);

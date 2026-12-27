@@ -53,6 +53,7 @@ set(SOURCE_FILES_UNITTESTS_DEPENDENCIES
     "../remc1/engine/Mc1Regression.cpp"
     "../remc1/engine/Mc1Save.cpp"
     "../remc1/engine/Mc1PauseMenu.cpp"
+    "../remc1/engine/Mc1Language.cpp"
     "../remc1/engine/Mc1Rewind.cpp"
     "../remc1/engine/Mc1Network.cpp"
     "../remc1/engine/Mc1Creatures.cpp"

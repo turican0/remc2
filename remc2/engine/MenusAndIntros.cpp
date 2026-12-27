@@ -1,6 +1,8 @@
 #include "MenusAndIntros.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <string>
 
 #include "../utilities/StateMonitor.h"
 #include "../shared/EventDispatcher.h"
@@ -752,6 +754,49 @@ void MenusAndIntros_76930(bool skipMenus)//257930
 }
 
 //----- (00076A40) --------------------------------------------------------
+// LANGUAGE of the CD folder, else the one installed with the port (Czech and Polish)
+static std::string LanguageFilePath(const char* fileName)
+{
+	std::string path = GetSubDirectoryFile(cdFolder.c_str(), "LANGUAGE", fileName);
+	if (!std::filesystem::exists(path))
+	{
+		const std::string installed = GetSubDirectoryFilePath("MC2/CD_Files/LANGUAGE", fileName);
+		if (std::filesystem::exists(installed))
+			return installed;
+	}
+	return path;
+}
+
+static std::string LanguageFileName(int language)
+{
+	return "L" + std::to_string(language) + ".TXT";
+}
+
+static bool LanguageExists(int language)
+{
+	return std::filesystem::exists(LanguageFilePath(LanguageFileName(language).c_str()));
+}
+
+// the next language with a file after this one
+static int NextLanguage(int language)
+{
+	constexpr int count = 99;
+	for (int i = 0; i < count; i++)
+	{
+		language = language % count + 1;
+		if (LanguageExists(language))
+			break;
+	}
+	return language;
+}
+
+static void SaveLanguageForAllGames(int language)
+{
+	for (const GameLanguage& entry : GameLanguages)
+		if (entry.m_Mc2 == language)
+			SaveGameLanguage(entry.m_Code);
+}
+
 void InitLanguage_76A40()//257A40
 {
 	FILE* configdatfile;
@@ -765,6 +810,9 @@ void InitLanguage_76A40()//257A40
 	memset(&configDat, 0, sizeof(TypeConfigDat));
 	sprintf(printbuffer, "%s/%s", gameDataPath.c_str(), "CONFIG.DAT");
 	configdatfile = DataFileIO::CreateOrOpenFile(printbuffer, 512);
+	// the language set for all the games (config.json) goes before the one of CONFIG.DAT
+	const GameLanguage* chosenLanguage = PackedGameData() || CommandLineParams.DoTestRegression() ? nullptr : FindGameLanguage(gameLanguage);
+	const bool askLanguage = !PackedGameData() && !CommandLineParams.DoTestRegression() && gameLanguage == AskGameLanguage;
 	if (configdatfile == NULL && PackedGameData())//regression tests without the game: no dialog, CONFIG.DAT defaults, empty texts
 	{
 		gameState_D41A4.configDatSign_0 = 0xfffffff7;
@@ -778,7 +826,7 @@ void InitLanguage_76A40()//257A40
 		}
 		CopySentence_5B870(langBuffer_D41BC, langStrings_E9C4C, 471);
 	}
-	else if (configdatfile == NULL)//config is not found
+	else if (configdatfile == NULL && !chosenLanguage)//config is not found
 	{
 		LoadAndSetGraphicsAndPalette_7AC00();//25BC00 //change screen radio
 		LanguageSettingDialog_779E0(0);//2589E0 //set language
@@ -786,10 +834,37 @@ void InitLanguage_76A40()//257A40
 	}
 	else
 	{
-		DataFileIO::Read(configdatfile, (uint8_t*)&configDat.configDatSign_0, 4);//first dword
-		if (configDat.configDatSign_0 == 0xfffffff7)
+		if (configdatfile != NULL)
+			DataFileIO::Read(configdatfile, (uint8_t*)&configDat.configDatSign_0, 4);//first dword
+		const bool validConfigDat = configDat.configDatSign_0 == 0xfffffff7;
+		if (validConfigDat || chosenLanguage)
 		{
-			DataFileIO::Read(configdatfile, (uint8_t*)&configDat.langIndex_4, 28);
+			if (validConfigDat)
+				DataFileIO::Read(configdatfile, (uint8_t*)&configDat.langIndex_4, 28);
+			else
+			{
+				// the defaults, as the language dialog stores them
+				configDat.configDatSign_0 = 0xfffffff7;
+				configDat.soundVolume_6 = gameState_D41A4.soundVolume_6;
+				configDat.musicVolume_8 = gameState_D41A4.musicVolume_8;
+				configDat.showHelp_10 = gameState_D41A4.showHelp_10;
+				configDat.brightness_11 = gameState_D41A4.brightness_11;
+				configDat.brightness_12 = gameState_D41A4.brightness_12;
+				configDat.brightness_13 = gameState_D41A4.brightness_13;
+				configDat.wordindex_14 = gameState_D41A4.wordindex_14;
+				configDat.dwordindex_16 = gameState_D41A4.dwordindex_16;
+				configDat.stubb[0] = gameState_D41A4.stubb[0];
+				configDat.stubb[1] = gameState_D41A4.stubb[1];
+				for (int i = 0; i < 10; i++)
+					configDat.keys[i] = keys_EB39E[i];
+			}
+			if (!chosenLanguage && !askLanguage)
+				SaveLanguageForAllGames(configDat.langIndex_4);
+			else if (chosenLanguage && configDat.langIndex_4 != chosenLanguage->m_Mc2)
+			{
+				configDat.langIndex_4 = chosenLanguage->m_Mc2;
+				gameState_D41A4.setting_38402 = 1;//CONFIG.DAT saved with the settings
+			}
 
 			gameState_D41A4.configDatSign_0 = configDat.configDatSign_0;
 			gameState_D41A4.langIndex_4 = configDat.langIndex_4;
@@ -807,17 +882,19 @@ void InitLanguage_76A40()//257A40
 			for (int i = 0; i < 10; i++)
 				keys_EB39E[i] = configDat.keys[i];
 
-			DataFileIO::Close(configdatfile);
+			if (configdatfile != NULL)
+				DataFileIO::Close(configdatfile);
 			SetSoundVolume_8E470(gameState_D41A4.soundVolume_6);
 			SetMusicVolume_8E410(gameState_D41A4.musicVolume_8);
 
-			sprintf(printbuffer, "%s/%s/L%d.TXT", cdDataPath.c_str(), "LANGUAGE", gameState_D41A4.langIndex_4);
+			gameState_D41A4.SelectedLangIndex = gameState_D41A4.langIndex_4 & 0xff;
 			for (int i = 0; i < 2; i++)
 			{
-				gameState_D41A4.SelectedLangIndex = gameState_D41A4.langIndex_4 & 0xff;
 				if (langLoaded_E29E0 || langBuffer_D41BC)
 					FreeMem_83E80((uint8_t*)langBuffer_D41BC);
-				langfile = DataFileIO::CreateOrOpenFile(printbuffer, 512);
+				langBuffer_D41BC = nullptr;
+				langLoaded_E29E0 = 0;
+				langfile = DataFileIO::CreateOrOpenFile(LanguageFilePath(LanguageFileName(gameState_D41A4.SelectedLangIndex).c_str()).c_str(), 512);
 
 				if (langfile != NULL)
 				{
@@ -832,12 +909,19 @@ void InitLanguage_76A40()//257A40
 					CopySentence_5B870(langBuffer_D41BC, langStrings_E9C4C, 471);//Exit Game
 					break;
 				}
-				sprintf(printbuffer, "%s/%s/L%d.TXT", cdDataPath.c_str(), "LANGUAGE", gameState_D41A4.SelectedLangIndex);
+				gameState_D41A4.SelectedLangIndex = 2;//English when the file is missing
+			}
+			if (askLanguage)
+			{
+				LoadAndSetGraphicsAndPalette_7AC00();
+				LanguageSettingDialog_779E0(nullptr);
+				SetMenuVideoMode_7ADE0(1);
 			}
 		}
 		else
 		{
-			DataFileIO::Close(configdatfile);
+			if (configdatfile != NULL)
+				DataFileIO::Close(configdatfile);
 			LoadAndSetGraphicsAndPalette_7AC00();
 			LanguageSettingDialog_779E0(nullptr);
 			SetMenuVideoMode_7ADE0(1);
@@ -871,7 +955,7 @@ void Intros_76D10(char introType)//257d10
 		CreateIndexDatTab_9874D(menuState_17DE38.fontTab_17DEC0, menuState_17DE38.fontTabEnd_17DEC4, menuState_17DE38.fontData_17DE54, fontSprites_17DEC0);
 
 	//LoadExternalFonts("",fontSprites_17DEC0);
-	if (extendedFonts)
+	if (UseExtendedFonts())
 		LoadFixedFonts(0,(char*)"intro");
 
 	StopSubtitles_2EB40();
@@ -1272,7 +1356,6 @@ char LanguageSettingDialog_779E0(type_menuButtons_E1F84* a1y)//2589E0
 	uint8_t* langBuffer;
 	char* langFilename;
 	FILE* configFile2;
-	char selectLang3;
 	FILE* configFile;
 	_finddata_t langFileL;
 	_finddata_t langFileD;
@@ -1288,7 +1371,6 @@ char LanguageSettingDialog_779E0(type_menuButtons_E1F84* a1y)//2589E0
 
 	TypeConfigDat configDat;
 
-	uint8_t selectLang2 = 0;
 	configDat.configDatSign_0 = 0;
 	int frame = 0;
 	configDat.langIndex_4 = 0;
@@ -1320,7 +1402,7 @@ char LanguageSettingDialog_779E0(type_menuButtons_E1F84* a1y)//2589E0
 	SetCursor_8CD27((*filearray_2aa18c[filearrayindex_POINTERSDATTAB].posistruct)[0]); //Set cursor to Null (Don't Draw)
 	menuState_17DE38.x_WORD_17DEEC = 0;
 
-	if (extendedFonts)
+	if (UseExtendedFonts() || !PackedGameData())//Czech and Polish can be chosen here
 		LoadFixedFonts(0, (char*)"4b");
 
 	char languagePathL[MAX_PATH];
@@ -1335,6 +1417,11 @@ char LanguageSettingDialog_779E0(type_menuButtons_E1F84* a1y)//2589E0
 			langFilename = (char*)langFileL.name;//something was not found
 		else
 			langFilename = (char*)langFileD.name;//both are assigned the case "D2.TXT", address 3550d2
+		// the language in use first
+		const GameLanguage* chosenLanguage = FindGameLanguage(gameLanguage);
+		std::string chosenFilename = LanguageFileName(chosenLanguage ? chosenLanguage->m_Mc2 : 0);
+		if (chosenLanguage && LanguageExists(chosenLanguage->m_Mc2))
+			langFilename = chosenFilename.data();
 
 		bitmap_pos_struct_t langDatTab[1000];
 		gameState_D41A4.SelectedLangIndex = LoadLanguageFile(&tabBuffer, &tabBufferEnd, langBuffer, langFilename, langDatTab);//2607d0
@@ -1408,32 +1495,16 @@ char LanguageSettingDialog_779E0(type_menuButtons_E1F84* a1y)//2589E0
 			GetMouseAndKeyboardEvents_7A060();//25b060 adress 258ddf
 			if (mouseClick == 1)
 			{
-				if (unknown_libname_3_findnext(&langFileL, langlhandle))//258193
-				{
-					unknown_libname_4_find_close(&langFileL, langlhandle);
-					langlhandle = unknown_libname_2_findfirst(languagePathL, 0, &langFileL);
-				}
-				// L2.TXT
-				selectLang2 = LoadLanguageStrings_7F960(tabBuffer, tabBufferEnd, langBuffer, langFileL.name, langDatTab);//adress 258dec
-				if (gameState_D41A4.SelectedLangIndex == selectLang2)
-				{
-					if (unknown_libname_3_findnext(&langFileL, langlhandle))
-					{
-						unknown_libname_4_find_close(&langFileL, langlhandle);
-						langlhandle = unknown_libname_2_findfirst(languagePathL, 0, &langFileL);
-					}
-					selectLang3 = LoadLanguageStrings_7F960(tabBuffer, tabBufferEnd, langBuffer, langFileL.name, langDatTab);
-				}
-				else
-				{
-					selectLang3 = selectLang2;
-				}
-				gameState_D41A4.SelectedLangIndex = selectLang3;
+				std::string nextFilename = LanguageFileName(NextLanguage(gameState_D41A4.SelectedLangIndex));
+				gameState_D41A4.SelectedLangIndex = LoadLanguageStrings_7F960(tabBuffer, tabBufferEnd, langBuffer, nextFilename.data(), langDatTab);//adress 258dec
 			}
 		}
 	}
 	//adress 258ea1
 	unknown_libname_4_find_close(&langFileL, langlhandle);//adress 258EA2
+	SaveLanguageForAllGames(gameState_D41A4.SelectedLangIndex);
+	if (UseExtendedFonts())
+		LoadFixedFonts(3, (char*)"FONT1");
 	configFile = DataFileIO::CreateOrOpenFile(configFilePath, 546);
 	if (configFile != nullptr)
 	{
@@ -3616,7 +3687,7 @@ int LoadLanguageFile(bitmap_pos_struct2_t** a1x, bitmap_pos_struct2_t** a2x, uin
 	//fix it
 	//v9=0;//fix it
 	//fix it
-	std::string languageFilePath = GetSubDirectoryFile(cdFolder.c_str(), "LANGUAGE", langfilename);
+	std::string languageFilePath = LanguageFilePath(langfilename);
 	for (uint8_t i = 0; i < 2; i++)//[ebp-4]=354f70
 	{
 		//v4 = atoi(langfilename +1);
@@ -3683,7 +3754,7 @@ int LoadLanguageStrings_7F960(bitmap_pos_struct2_t* a1x, bitmap_pos_struct2_t* a
 	unsigned __int8 i; // [esp+54h] [ebp-4h]
 	langcount = 0;
 
-	std::string languagePath = GetSubDirectoryFile(cdFolder.c_str(), "LANGUAGE", langcountstring);
+	std::string languagePath = LanguageFilePath(langcountstring);
 	for (i = 0; i < 2u; i = v10 + 1)
 	{
 		langcount = atoi((langcountstring + 1));
@@ -4303,7 +4374,7 @@ void PlayInGameFmv_82670()//263670
 					sprintf(cutScenePath, "%s/INTRO/CUT%d.DAT", cdDataPath.c_str(), cutScene_E16E0[cutSceneIndex].fileIndex_6);
 					sprintf(printbuffer, "%s", cutScenePath);
 
-					if (extendedFonts)
+					if (UseExtendedFonts())
 						LoadFixedFonts(0, (char*)"intro");
 
 					PlayInfoFmv(0, 1, cutScene_E16E0[cutSceneIndex].pSoundEvent_0, cutScenePath);
@@ -6900,7 +6971,7 @@ void LoadHscreen_7A110(char a1, char a2)//25b110
 			menuState_17DE38.okSprite_17DF0C = 70;
 			menuState_17DE38.okHoverSprite_17DF0E = 71;
 
-			if (extendedFonts)
+			if (UseExtendedFonts())
 			{
 				LoadFixedFonts(0, (char*)"4b");
 				LoadFixedFonts(3, (char*)"FONT1");
@@ -6954,7 +7025,7 @@ void LoadHscreen_7A110(char a1, char a2)//25b110
 			menuState_17DE38.fontTab_17DEC0++;
 			fontSprites_17DEC0 = &fontSprites_17DEC0[1];
 
-			if (extendedFonts)
+			if (UseExtendedFonts())
 			{
 				LoadFixedFonts(0, (char*)"6b");
 				LoadFixedFonts(1, (char*)"6c");
@@ -6988,7 +7059,7 @@ void LoadHscreen_7A110(char a1, char a2)//25b110
 				CreateIndexDatTab_9874D(menuState_17DE38.menuSpritesTab_17DED4, menuState_17DE38.menuSpritesTabEnd_17DED8, menuState_17DE38.menuSpritesData_17DE48c, menuSprites_17DED4);
 				CreateIndexDatTab_9874D(menuState_17DE38.fontTab_17DEC0, menuState_17DE38.fontTabEnd_17DEC4, menuState_17DE38.fontData_17DE54, fontSprites_17DEC0);
 			}
-			if (extendedFonts)
+			if (UseExtendedFonts())
 			{
 				LoadFixedFonts(0, (char*)"4b");
 			}
