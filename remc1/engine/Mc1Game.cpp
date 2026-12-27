@@ -535,10 +535,12 @@ int16_t ProcessCommandLine_34DD0_35190(uint16_t argc, char** argv)
 	// (REMC1_RECORD) always with the 1000 entities of the original and without the fixes
 	const bool replayed = !Mc1RegressionInput().empty() || getenv("REMC1_PLAY");
 	const bool asOriginal = replayed || getenv("REMC1_RECORD");
-	mc1EnhancedActive = !asOriginal && mc1Enhanced;
-	mc1EnhancedRenderActive = mc1Enhanced;
-	mc1EntityCount = !mc1EnhancedActive ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
-	mc1FollowFixActive = !asOriginal && mc1FollowFix;
+	// the network always enhanced, the options of the world the same for all the players: another one parts the worlds
+	const bool networkGame = !asOriginal && CommandLineParams.ModeNetwork();
+	mc1EnhancedActive = networkGame || (!asOriginal && mc1Enhanced);
+	mc1EnhancedRenderActive = networkGame || mc1Enhanced;
+	mc1EntityCount = networkGame ? 32767 : !mc1EnhancedActive ? 1000 : (std::min)((std::max)(mc1EntityLimit, 1000), 32767);
+	mc1FollowFixActive = networkGame || (!asOriginal && mc1FollowFix);
 	// port: and only with the recorded input, the real keyboard, mouse and joystick ignored
 	sdlInputLocked = replayed;
 	// port: the mouse steers the carpet, out of a window it would leave the game turning (Ctrl+F10 frees it)

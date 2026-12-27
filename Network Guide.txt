@@ -36,5 +36,17 @@ its control port for data as well.
 Leave the network number in the game set to 0. If there are multiple games on a single network,
 the servers will have different IP addresses so they don't interfere with each other.
 
+Magic Carpet 1 and Hidden Worlds use the same parameters, together with the game:
+--game mc1 --network server 3030
+--game mc1hw --network client 192.168.0.15 3030 3030
+All the players choose the same session name and the same number of players on the network
+game screen, the level is the one of the first player. The level starts when all of them have joined.
+Their network game is always enhanced (mc1Mode, mc1EntityLimit, mc1FollowFix and mc1FarActive of
+config.json are not used), so that the world is the same for everybody. All the other settings,
+the graphics among them, are each player's own.
+
+A player who quits or loses the connection leaves the game and the others play on, also when it
+is the server.
+
 Add --network_debug to write a log of the network traffic; each instance writes
 net_messages_log1_[own port].txt into its working folder.
