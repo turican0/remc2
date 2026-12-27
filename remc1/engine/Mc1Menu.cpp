@@ -242,6 +242,8 @@ void RunMenu_4AB20_4AE60()
 			SkipSoundSetup(); // port: instead of SoundSetup_4AC70_4AFB0
 			break;
 		case 2:
+			if (NetworkAutoTestEnter())
+				break;
 			MainMenu_4BD60_4C0A0();
 			break;
 		case 4:

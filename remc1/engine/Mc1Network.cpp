@@ -1,8 +1,13 @@
 #include "Mc1Network.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <mutex>
+#include <string>
 #include <thread>
 
 #include "Mc1Files.h"
@@ -16,6 +21,7 @@
 #include "Mc1Shared.h"
 #include "Mc1Sound.h"
 #include "Mc1System.h"
+#include "../../remc2/shared/EventDispatcher.h"
 #include "../../remc2/engine/Network.h"
 
 int dos_getvect(int vector); // Network.cpp: the vector of NetBIOS (5Ch) with port_net running
@@ -289,7 +295,13 @@ static uint8_t NetworkState_43170_434B0(int16_t player)
 void UpdateNetworkActive_43150_43490()
 {
 	for (int16_t i = 0; i < 8; i++)
-		networkActive_939B0_939B0[i] = NetworkState_43170_434B0(i);
+	{
+		const uint8_t state = NetworkState_43170_434B0(i);
+		// port: broken in the meantime and not hung up, its player has to leave
+		if (networkActive_939B0_939B0[i] == 1 && !state && networkNcbs_93990_93990[i]->ncb_lsn_2)
+			networkLost[i] = true;
+		networkActive_939B0_939B0[i] = networkLost[i] ? 0 : state;
+	}
 }
 
 int32_t InitNetwork_43270_435B0()
@@ -358,6 +370,23 @@ void FreeNetwork_433C0_43700()
 	networkFound_93958_93958 = 0;
 }
 
+// port: the player called again until he listens, false when cancelled
+static bool CallUntilJoined(int16_t player)
+{
+	const myNCB* slot = networkNcbs_93990_93990[player];
+	while (slot->ncb_cmd_cplt_49 == 0xFF && !networkCancelled_93988_93988)
+	{
+		CallPlayer_42A00_42D40(player);
+		for (int wait = 0; wait < 5 && slot->ncb_cmd_cplt_49 == 0xFF && !networkCancelled_93988_93988; wait++)
+		{
+			SetPlayerWaiting_4E3D0_4E710((uint8_t)player);
+			CheckNetworkCancel_428B0_42BF0();
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+		}
+	}
+	return !networkCancelled_93988_93988;
+}
+
 // 43430 / 43770: the first free name <session><index> is this computer, then LISTEN and CALL with all the others
 // until all are joined or cancelled; the index of this computer, -1 when not joined
 int16_t JoinNetworkSession_43430_43770(char* sessionName, uint16_t playerCount)
@@ -370,6 +399,8 @@ int16_t JoinNetworkSession_43430_43770(char* sessionName, uint16_t playerCount)
 	networkCount_9395C_9395C = (int16_t)playerCount;
 	strcpy(networkName_939B8_939B8, sessionName);
 	memset(networkActive_939B0_939B0, 0, 8);
+	ResetNetworkExchange();
+	ResetNetworkGameState(); // port: port_net without the commands and the sessions of the previous match, as MC2
 	char name[0x14];
 	int32_t i = 0;
 	networkIndex_9395A_9395A = -1;
@@ -410,10 +441,9 @@ int16_t JoinNetworkSession_43430_43770(char* sessionName, uint16_t playerCount)
 			Listen_42E10_43150(j);
 	for (int16_t j = 0; j < networkCount_9395C_9395C; j++)
 	{
-		if (j == networkIndex_9395A_9395A || networkNcbs_93990_93990[j]->ncb_cmd_cplt_49 != 0xFF)
-			continue;
-		CallPlayer_42A00_42D40(j);
-		if (networkCancelled_93988_93988)
+		// port: only the ones who came earlier are called, again until they listen; the original calls all once, two
+		// computers calling each other got two sessions and each one kept another
+		if (j >= networkIndex_9395A_9395A || !CallUntilJoined(j))
 			break;
 	}
 	int32_t joined;
@@ -440,6 +470,13 @@ int16_t JoinNetworkSession_43430_43770(char* sessionName, uint16_t playerCount)
 			}
 			else if (networkCancelled_93988_93988)
 				CancelNcb_42C70_42FB0(j);
+			else if (networkNcbs_93990_93990[j]->ncb_cmd_cplt_49 != 0xFF)
+			{
+				// port: joined and lost before the start, his slot waits for the next one
+				Listen_42E10_43150(j);
+				if (j < networkIndex_9395A_9395A)
+					CallUntilJoined(j);
+			}
 		}
 	} while (joined != networkCount_9395C_9395C && !networkCancelled_93988_93988);
 	if (networkCancelled_93988_93988)
@@ -450,24 +487,34 @@ int16_t JoinNetworkSession_43430_43770(char* sessionName, uint16_t playerCount)
 	return networkIndex_9395A_9395A;
 }
 
-// 438D0 / 43C10: a message from the player, his slot listening again when the session broke
-void ReceiveFrom_438D0_43C10(uint16_t player, uint8_t* buffer, uint32_t size)
+// port: the session broke: the player leaves (ExchangeAll_43930), the original listens for him again
+static bool SessionKept(uint16_t player)
+{
+	if (!networkNcbs_93990_93990[player]->ncb_cmd_cplt_49)
+		return true;
+	if (CommandLineParams.DoNetworkDebug())
+		debug_net_printf("MC1: the player %d lost (%02X)\n", player, networkNcbs_93990_93990[player]->ncb_cmd_cplt_49);
+	networkLost[player] = true;
+	networkActive_939B0_939B0[player] = 0;
+	return false;
+}
+
+// 438D0 / 43C10: a message from the player, false: none, the session broke
+bool ReceiveFrom_438D0_43C10(uint16_t player, uint8_t* buffer, uint32_t size)
 {
 	if (!networkFound_93958_93958 || networkActive_939B0_939B0[player] != 1)
-		return;
+		return false;
 	ReceiveMessage_42FB0_432F0(networkNcbs_93990_93990[player], buffer, size);
-	if (networkNcbs_93990_93990[player]->ncb_cmd_cplt_49)
-		Listen_42E10_43150((int16_t)player);
+	return SessionKept(player);
 }
 
 // 43870 / 43BB0: a message to the player
-void SendTo_43870_43BB0(uint16_t player, uint8_t* buffer, uint32_t size)
+bool SendTo_43870_43BB0(uint16_t player, uint8_t* buffer, uint32_t size)
 {
 	if (!networkFound_93958_93958 || networkActive_939B0_939B0[player] != 1)
-		return;
+		return false;
 	SendMessage_430F0_43430(networkNcbs_93990_93990[player], buffer, size);
-	if (networkNcbs_93990_93990[player]->ncb_cmd_cplt_49)
-		Listen_42E10_43150((int16_t)player);
+	return SessionKept(player);
 }
 
 // ---- the network game screen (the menu item 4) ---------------------------------------------------------------
@@ -670,6 +717,114 @@ static bool InBox(int32_t x, int32_t y, int32_t left, int32_t right, int32_t top
 	return x >= left && x <= right && y >= top && y <= bottom;
 }
 
+// ---- port: the unattended test (--auto_test) ----
+
+static int autoTestMatch = 0;
+static bool autoTestInMatch = false;
+static std::chrono::steady_clock::time_point autoTestMatchStart;
+
+bool NetworkAutoTestEnter()
+{
+	if (!CommandLineParams.AutoTest() || !networkFound_93958_93958)
+		return false;
+	if (autoTestMatch >= CommandLineParams.AutoTestMatches())
+	{
+		mc1State_AE400_AE3F0->players_0x340B_13323[mc1State_AE400_AE3F0->currentPlayer_0x08_8].exitGame_0x04_4 = 1;
+		menuDone_96880_96880 = 1;
+		return true;
+	}
+	mainMenuItem_12CBCE_12CBBE = 4;
+	debug_net_printf("AUTOTEST: entering network game (match %d)\n", autoTestMatch);
+	return true;
+}
+
+// the network game screen: the level and the number of the players set, the start button clicked
+static void NetworkAutoTestStart()
+{
+	if (!CommandLineParams.AutoTest())
+		return;
+	const int players = (std::max)(2, (std::min)(8, CommandLineParams.AutoTestPlayers()));
+	byte_12CBD1_12CBC1 = (uint8_t)players;
+	for (int i = 0; i < 8; i++)
+		networkSlots_9689C_9689C[i].used_0 = i < players;
+	const int level = CommandLineParams.AutoTestMpLevel();
+	word_12CBC2_12CBB2 = (int16_t)(level >= 50 && level < 70 ? level - 50 : 0);
+	inputFlags_12CAE4_12CAD4[0] |= 1;
+	clickX_12CAE0_12CAD0 = 0x120 << 1;
+	clickY_12CAE2_12CAD2 = 0x84 << 1;
+	mouseX_12CADC_12CACC = 0;
+	mouseY_12CADE_12CACE = 0;
+	debug_net_printf("AUTOTEST: level selection reached, joining with %d players\n", players);
+}
+
+void NetworkAutoTestInput()
+{
+	if (!CommandLineParams.AutoTest())
+		return;
+	const auto now = std::chrono::steady_clock::now();
+	if (!autoTestInMatch)
+	{
+		autoTestInMatch = true;
+		autoTestMatchStart = now;
+	}
+	const int seconds = (int)std::chrono::duration_cast<std::chrono::seconds>(now - autoTestMatchStart).count();
+	Type_Mc1PlayerInput& input = mc1State_AE400_AE3F0->playerInputs_0x7413_29715[mc1State_AE400_AE3F0->currentPlayer_0x08_8];
+	if (input.command_0x00_0 == 1)
+		return;
+	const bool last = autoTestMatch + 1 >= CommandLineParams.AutoTestMatches();
+	const int matchSeconds = CommandLineParams.AutoTestMatchSeconds();
+	const bool quit = CommandLineParams.QuitAfterS() > 0 && seconds >= CommandLineParams.QuitAfterS();
+	if (quit || (matchSeconds > 0 && seconds >= matchSeconds))
+	{
+		input = Type_Mc1PlayerInput{};
+		input.command_0x00_0 = quit || last ? 2 : 29; // Shift+Q, or Esc back to the menu
+		debug_net_printf("AUTOTEST: leaving the match %d%s\n", autoTestMatch, quit || last ? ", the last one" : "");
+		autoTestInMatch = false;
+		autoTestMatch++;
+		return;
+	}
+	// flying, turning and casting, another way on each computer
+	static uint32_t random = 0;
+	static int8_t turn = 0;
+	static int frame = 0;
+	if (!frame)
+		random = 12345u + 777u * (uint32_t)mc1State_AE400_AE3F0->currentPlayer_0x08_8;
+	if (!(frame++ % 32))
+	{
+		random = random * 1103515245u + 12345u;
+		turn = (int8_t)((int)(random >> 16) % 81 - 40);
+	}
+	input.moveX_0x03_3 = turn;
+	input.buttons_0x05_5 |= 1 | (frame % 24 < 4 ? 0x10 : 0) | (frame % 200 < 4 ? 0x20 : 0);
+}
+
+void NetworkLogWorld()
+{
+	if (!CommandLineParams.DoNetworkDebug())
+		return;
+	const Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
+	const int32_t turn = state->players_0x340B_13323[state->currentPlayer_0x08_8].turn_0x12_18;
+	if (turn & 31)
+		return;
+	uint32_t sum = 2166136261u;
+	const auto add = [&sum](int32_t value) { sum = (sum ^ (uint32_t)value) * 16777619u; };
+	int count = 0;
+	for (int i = 1; i < mc1EntityCount; i++)
+	{
+		const Type_Mc1Entity& entity = mc1Entities[i];
+		if (!entity.class_0x40_64)
+			continue;
+		count++;
+		add(i);
+		add(entity.class_0x40_64 << 8 | entity.model_0x41_65);
+		add(entity.life_0x0C_12);
+		add(entity.mana_0x8C_140);
+		add((uint16_t)entity.position_0x48_72.x | (uint16_t)entity.position_0x48_72.y << 16);
+		add((uint16_t)entity.position_0x48_72.z);
+	}
+	debug_net_printf("WORLD: turn %d entities %d random %u sum %08X\n", (int)turn, count, (unsigned)state->rand_0x04_4, sum);
+}
+
 void NetworkGameScreen_4D680_4D9C0()
 {
 	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
@@ -686,6 +841,7 @@ void NetworkGameScreen_4D680_4D9C0()
 		(*pressedKeys_12EEF0_12EEE0)[1] = 0;
 		leave = true;
 	}
+	NetworkAutoTestStart();
 	// the list of the levels under the mouse
 	int32_t mouseX = mouseX_12CADC_12CACC >> 1;
 	int32_t mouseY = mouseY_12CADE_12CACE >> 1;
@@ -807,6 +963,41 @@ void NetworkGameScreen_4D680_4D9C0()
 
 static bool networkLibraryStarted = false;
 
+// the players connected and disconnected (port_net, from its thread), shown 5 s in the game as MC2
+static std::mutex noticesMutex;
+static std::deque<std::pair<std::string, std::chrono::steady_clock::time_point>> notices;
+
+static void OnNetworkNotice(std::string text)
+{
+	if (text.find("(self)") != std::string::npos)
+		return;
+	std::lock_guard<std::mutex> lock(noticesMutex);
+	notices.push_back({ text, std::chrono::steady_clock::now() });
+}
+
+void NetworkShowNotices()
+{
+	Type_Mc1State_AE400_AE3F0* state = mc1State_AE400_AE3F0;
+	Type_Mc1Message* messages = state->players_0x340B_13323[state->currentPlayer_0x08_8].messages_0x1C_28;
+	std::lock_guard<std::mutex> lock(noticesMutex);
+	while (!notices.empty())
+	{
+		const bool old = std::chrono::steady_clock::now() - notices.front().second > std::chrono::seconds(5);
+		int slot = 0; // a line without a message
+		while (slot < state->playerCount_0x0A_10 && (messages[slot].kind_0x42_66 == 1 || messages[slot].time_0x40_64 > 0))
+			slot++;
+		if (!old && slot == state->playerCount_0x0A_10)
+			return;
+		if (!old)
+		{
+			snprintf(messages[slot].text_0x00_0, sizeof(messages[slot].text_0x00_0), "%s", notices.front().first.c_str());
+			messages[slot].kind_0x42_66 = 2;
+			messages[slot].time_0x40_64 = 100;
+		}
+		notices.pop_front();
+	}
+}
+
 bool ParseNetworkOption(const char* option, int argc, char** argv, int& index)
 {
 	if (!_stricmp("server", option) && index + 1 < argc)
@@ -833,6 +1024,8 @@ void StartNetworkLibrary()
 {
 	if (networkLibraryStarted || !CommandLineParams.ModeNetwork() || !(Iam_server || Iam_client))
 		return;
+	std::function<void(std::string)> callBack = OnNetworkNotice;
+	EventDispatcher::I->RegisterEvent(new Event<std::string>(EventType::E_SHOW_NETWORK_MESSAGE, callBack));
 	InitNetworkInfo();
 	networkLibraryStarted = true;
 }

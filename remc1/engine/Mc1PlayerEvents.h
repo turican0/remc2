@@ -12,6 +12,8 @@ extern int16_t networkIndex_9395A_9395A; // the index of this computer
 extern int16_t networkCount_9395C_9395C;
 extern uint16_t networkMaster_9398A_9398A; // the computer which sends the commands of all
 extern uint8_t networkActive_939B0_939B0[8];
+extern bool networkLost[8]; // port: the link to the player broke, he leaves with the next commands of the master
+void ResetNetworkExchange(); // port: a new session
 
 void PlayerEvents_3C9D0_3CD10();
 bool Mc1PlayReplaying(); // port: REMC1_PLAY not yet at its end

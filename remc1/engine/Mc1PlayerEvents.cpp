@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <vector>
 
 #include "Mc1Entity.h"
 #include "Mc1EntityTables.h"
@@ -277,6 +278,9 @@ void PlayerEvents_3C9D0_3CD10()
 	if (settings->flags_0x00_0 & 0x10)
 	{
 		// the network: the commands of all, then the players who joined
+		NetworkAutoTestInput();
+		NetworkLogWorld();
+		NetworkShowNotices();
 		settings->networkTicks_0x9D_157 = timerTicks_AC5D4_AC5C4;
 		ExchangeAll_43930_43C70((uint8_t*)state->playerInputs_0x7413_29715, sizeof(Type_Mc1PlayerInput));
 		settings->networkTicks_0x9D_157 = timerTicks_AC5D4_AC5C4 - settings->networkTicks_0x9D_157;
@@ -684,6 +688,8 @@ void KillAllCreatures_194F0_194F0()
 			entity->life_0x0C_12 = -1;
 }
 
+static void ChooseNetworkMaster();
+
 void RemoveNetworkPlayer_43760_43AA0(int16_t player)
 {
 	if (!networkFound_93958_93958 || !networkJoined_93959_93959)
@@ -708,8 +714,14 @@ void RemoveNetworkPlayer_43760_43AA0(int16_t player)
 		CancelNcb_42C70_42FB0(player);
 		HangUp_42DE0_43120(networkNcbs_93990_93990[player]);
 	}
+	networkLost[player] = false;
 	UpdateNetworkActive_43150_43490();
-	// the first one still in the game sends the commands
+	ChooseNetworkMaster();
+}
+
+// the first one still in the game sends the commands
+static void ChooseNetworkMaster()
+{
 	for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
 		if (networkActive_939B0_939B0[i])
 		{
@@ -718,26 +730,110 @@ void RemoveNetworkPlayer_43760_43AA0(int16_t player)
 		}
 }
 
+// port: a lost computer does not stop the others (the original waits for it): the exchanges are counted and the last one
+// is kept for the players who did not get it from the lost master
+bool networkLost[8] = {};
+static uint32_t exchangeNumber = 0;
+static std::vector<uint8_t> lastExchange;
+
+void ResetNetworkExchange()
+{
+	memset(networkLost, 0, sizeof(networkLost));
+	exchangeNumber = 0;
+	lastExchange.clear();
+}
+
+static bool SendExchange(uint16_t player, uint32_t number, std::vector<uint8_t>& data)
+{
+	uint32_t header[2] = { number, (uint32_t)data.size() };
+	return SendTo_43870_43BB0(player, (uint8_t*)header, sizeof(header))
+		&& (data.empty() || SendTo_43870_43BB0(player, data.data(), (uint32_t)data.size()));
+}
+
+static bool ReceiveExchange(uint16_t player, uint32_t& number, std::vector<uint8_t>& data)
+{
+	uint32_t header[2] = {};
+	if (!ReceiveFrom_438D0_43C10(player, (uint8_t*)header, sizeof(header)) || header[1] > 8 * sizeof(Type_Mc1Player_340B))
+		return false;
+	number = header[0];
+	data.resize(header[1]);
+	return data.empty() || ReceiveFrom_438D0_43C10(player, data.data(), header[1]);
+}
+
+// port: the master is lost, the next one collects the last exchange of all and sends the newest one (at most one ahead);
+// true: it is the exchange this computer waits for, false: to be done again with the new master
+static bool TakeOverExchange(uint8_t* buffer, uint32_t size)
+{
+	uint32_t number = exchangeNumber;
+	std::vector<uint8_t> data = lastExchange;
+	while (true)
+	{
+		ChooseNetworkMaster();
+		const uint16_t master = networkMaster_9398A_9398A;
+		if (CommandLineParams.DoNetworkDebug())
+			debug_net_printf("MC1: the master lost, now %d (exchange %u)\n", master, exchangeNumber);
+		if (networkIndex_9395A_9395A == (int16_t)master)
+		{
+			for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
+			{
+				uint32_t otherNumber = 0;
+				std::vector<uint8_t> otherData;
+				if (i == networkIndex_9395A_9395A || !ReceiveExchange((uint16_t)i, otherNumber, otherData) || otherNumber <= number)
+					continue;
+				number = otherNumber;
+				data = otherData;
+			}
+			for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
+				if (i != networkIndex_9395A_9395A)
+					SendExchange((uint16_t)i, number, data);
+			break;
+		}
+		if (SendExchange(master, exchangeNumber, lastExchange) && ReceiveExchange(master, number, data))
+			break;
+		networkActive_939B0_939B0[master] = 0;
+	}
+	if (number != exchangeNumber + 1 || data.size() != size)
+		return false;
+	memcpy(buffer, data.data(), size);
+	return true;
+}
+
 void ExchangeAll_43930_43C70(uint8_t* buffer, uint32_t size)
 {
-	if (!networkFound_93958_93958)
+	if (!networkFound_93958_93958 || !networkJoined_93959_93959)
 		return;
-	if (networkIndex_9395A_9395A == (int16_t)networkMaster_9398A_9398A)
+	const uint32_t allSize = networkCount_9395C_9395C * size;
+	while (true)
 	{
-		// the master: the part of each one in, then all to all
-		for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
-			if (i != networkIndex_9395A_9395A)
-				ReceiveFrom_438D0_43C10((uint16_t)i, buffer + i * size, size);
-		for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
-			if (i != networkIndex_9395A_9395A)
-				SendTo_43870_43BB0((uint16_t)i, buffer, networkCount_9395C_9395C * size);
-	}
-	else
-	{
+		if (networkIndex_9395A_9395A == (int16_t)networkMaster_9398A_9398A)
+		{
+			// the master: the part of each one in, then all to all
+			for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
+				if (i != networkIndex_9395A_9395A)
+					ReceiveFrom_438D0_43C10((uint16_t)i, buffer + i * size, size);
+			// port: a lost player leaves (the command 2) for all in the same frame
+			if (size == sizeof(Type_Mc1PlayerInput))
+				for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
+					if (networkLost[i])
+					{
+						Type_Mc1PlayerInput leave = {};
+						leave.command_0x00_0 = 2;
+						memcpy(buffer + i * size, &leave, size);
+					}
+			for (int16_t i = 0; i < networkCount_9395C_9395C; i++)
+				if (i != networkIndex_9395A_9395A)
+					SendTo_43870_43BB0((uint16_t)i, buffer, allSize);
+			break;
+		}
 		// the own part to the master, all from it
-		SendTo_43870_43BB0(networkMaster_9398A_9398A, buffer + networkIndex_9395A_9395A * size, size);
-		ReceiveFrom_438D0_43C10(networkMaster_9398A_9398A, buffer, networkCount_9395C_9395C * size);
+		if (SendTo_43870_43BB0(networkMaster_9398A_9398A, buffer + networkIndex_9395A_9395A * size, size)
+			&& ReceiveFrom_438D0_43C10(networkMaster_9398A_9398A, buffer, allSize))
+			break;
+		if (TakeOverExchange(buffer, allSize))
+			break;
 	}
+	exchangeNumber++;
+	lastExchange.assign(buffer, buffer + allSize);
 }
 
 void CreatePlayerWizard_44D30_45070(Type_Mc1Player_340B* player, Type_Mc1Entity* wizard)
