@@ -134,6 +134,7 @@ namespace MyNetworkLib {
 		std::map<std::string, PeerInfo> directPeers;
 
 		void ConnectToServer();
+		void ServerConnectFailed();
 		// One port carries both roles, so an accepted connection is parked until its first
 		// message says whether it is a control client or a peer data session.
 		void AcceptIncoming();

@@ -1501,6 +1501,21 @@ void RemoveDeadClients()
 			oldConnected[i] = connected_E12CE[i];
 		}
 	}
+
+	// The node the token passed to is gone as well (the host and the next one lost at once).  Nobody here ever
+	// had a session with it, so nothing above notices: the CALL to it just fails, and the token stayed there.
+	const int16_t token = IndexInNetwork2_E12A8;
+	if (g_inGameLoop && netInSession_E1275 && token >= 0 && token < maxPlayers_E127A && token != IndexInNetwork_E1276
+		&& connected_E12CE[token] == 0 && world_D41A0.players_0x2BDE[token].playerActive_0x006_2BE4_11236
+		&& connection_E12AE[token]->ncb_command_0 == 0x90 && connection_E12AE[token]->ncb_cmd_cplt_49 == 0x0A)
+	{
+		NetworkHangUp_74B19(connection_E12AE[token]);
+		menuState_17DE38.netSessions_17DE68x[token].makeUpdate_0 = 1;
+		menuState_17DE38.netSessions_17DE68x[token].action_9 = 1;
+		g_vanishedHandled[token] = true;
+		NetworkPeerVanished_73AA1b(token);
+		DestroyPlayerCastle(token);
+	}
 }
 
 

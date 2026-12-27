@@ -1043,6 +1043,17 @@ static std::string pendingNetName;
 // other, and the level was never started for want of a second player.
 static bool reRegisterWithNewServer = false;
 
+// The connection to the server being made (not blocking: a connect to a dead node holds the network thread for 2 s,
+// and the game with it) and the servers lost since the last membership list, not to be followed again.
+static socket_t connectingSock = SOCK_INVALID;
+static std::chrono::steady_clock::time_point connectingSince;
+static std::chrono::steady_clock::time_point nextConnect;
+static int takeoverFailures = 0;
+static std::vector<std::string> goneServers;
+static const int CONNECT_TIMEOUT_MS = 3000;
+static const int CONNECT_PAUSE_MS = 200;
+static const int TAKEOVER_TRIES = 2;
+
 // ---------------------------------------------------------------------------
 // Connect / disconnect notice for the game to show on screen.
 //
@@ -1294,6 +1305,7 @@ namespace MyNetworkLib {
 		if (peerListenSock != SOCK_INVALID) { CLOSE_SOCKET(peerListenSock);   peerListenSock = SOCK_INVALID; }
 		if (ctrlListenSock != SOCK_INVALID) { CLOSE_SOCKET(ctrlListenSock);   ctrlListenSock = SOCK_INVALID; }
 		if (ctrlSock != SOCK_INVALID) { CLOSE_SOCKET(ctrlSock);         ctrlSock = SOCK_INVALID; }
+		if (connectingSock != SOCK_INVALID) { CLOSE_SOCKET(connectingSock); connectingSock = SOCK_INVALID; }
 	}
 
 	void NetworkClass::StartNetworkThread()
@@ -1319,20 +1331,55 @@ namespace MyNetworkLib {
 	}
 
 	// ---------------------------------------------------------------------------
+	// The server did not answer.  Before the first connection it may still be starting, so it is tried
+	// again; after a hand-over the node we were to follow is gone too and the next one takes its place.
+	void NetworkClass::ServerConnectFailed()
+	{
+		nextConnect = std::chrono::steady_clock::now() + std::chrono::milliseconds(CONNECT_PAUSE_MS);
+		if (!reRegisterWithNewServer || ++takeoverFailures < TAKEOVER_TRIES) return;
+		takeoverFailures = 0;
+		nextConnect = {};
+		HandleServerLoss();
+	}
+
 	void NetworkClass::ConnectToServer()
 	{
 		if (ctrlSock != SOCK_INVALID) return;
-		socket_t s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-		if (s == SOCK_INVALID) return;
-		set_nodelay(s);
-		sockaddr_in a{}; a.sin_family = AF_INET;
-		a.sin_port = htons((unsigned short)clServerPort);
-		inet_pton(AF_INET, clHost.c_str(), &a.sin_addr);
-		if (connect(s, (sockaddr*)&a, sizeof(a)) != 0) {
-			int e = sock_errno();
-			if (!would_block(e)) { CLOSE_SOCKET(s); return; }
+		const auto now = std::chrono::steady_clock::now();
+		if (connectingSock == SOCK_INVALID) {
+			if (now < nextConnect) return;
+			socket_t started = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+			if (started == SOCK_INVALID) return;
+			set_nodelay(started);
+			set_nonblocking(started);
+			sockaddr_in a{}; a.sin_family = AF_INET;
+			a.sin_port = htons((unsigned short)clServerPort);
+			inet_pton(AF_INET, clHost.c_str(), &a.sin_addr);
+			if (connect(started, (sockaddr*)&a, sizeof(a)) != 0 && !would_block(sock_errno())) {
+				CLOSE_SOCKET(started);
+				ServerConnectFailed();
+				return;
+			}
+			connectingSock = started;
+			connectingSince = now;
 		}
-		set_nonblocking(s);
+		fd_set writable, failed;
+		FD_ZERO(&writable); FD_SET(connectingSock, &writable);
+		FD_ZERO(&failed); FD_SET(connectingSock, &failed);
+		timeval none{};
+		const int ready = select((int)connectingSock + 1, nullptr, &writable, &failed, &none);
+		if (ready == 0 && now - connectingSince < std::chrono::milliseconds(CONNECT_TIMEOUT_MS)) return;
+		socket_t s = connectingSock;
+		connectingSock = SOCK_INVALID;
+		int error = 0;
+		socklen_t errorSize = sizeof(error);
+		if (ready <= 0 || !FD_ISSET(s, &writable)
+			|| getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&error, &errorSize) != 0 || error != 0) {
+			CLOSE_SOCKET(s);
+			ServerConnectFailed();
+			return;
+		}
+		takeoverFailures = 0;
 		{ std::lock_guard<std::mutex> lk(ctrlSendMtx); ctrlSock = s; }
 		ctrlLastRx = clock();   // start the silence clock from the moment we are connected
 		ctrlLastProbe = 0;
@@ -1350,6 +1397,15 @@ namespace MyNetworkLib {
 			SendCtrl(Pack_Message(MESS_CLIENT_TESTADDNAME, n, 0, clPort, padded, 16));
 			if (m_network_debug)
 				debug_net_printf("TAKEOVER: registering [%s] with the new server\n", myNetName.c_str());
+		}
+
+		// A LISTEN made while there was no server to tell is not known to it, and nobody could call us.
+		std::lock_guard<std::mutex> lk(connections_mutex);
+		for (auto& c : handleConnections) {
+			if (c.connection->ncb_command_0 != 0x91 || c.connection->ncb_cmd_cplt_49 != NRC_PENDING) continue;
+			myNCB safe = *c.connection; safe.ncb_buffer_4.p = nullptr;
+			SendCtrl(Pack_Message(MESS_CLIENT_MESSAGE_LISTEN, myNCBtoShadow(*c.connection), c.index, clPort,
+				(char*)&safe, sizeof(safe)));
 		}
 
 	}
@@ -1713,9 +1769,15 @@ namespace MyNetworkLib {
 		for (auto& e : roster)
 			if (clHost == e.ip && clServerPort == e.port) { deadName = e.name; break; }
 
+		// The servers lost before are still in the list when nobody was left to send a new one.
+		if (!deadName.empty()) goneServers.push_back(deadName);
+		auto isGone = [](const RosterEntry& e) {
+			return std::find(goneServers.begin(), goneServers.end(), std::string(e.name)) != goneServers.end();
+		};
+
 		const RosterEntry* successor = nullptr;
 		for (auto& e : roster) {
-			if (!deadName.empty() && deadName == e.name) continue;
+			if (isGone(e)) continue;
 			successor = &e;   // roster is sorted by name, so the first survivor wins
 			break;
 		}
@@ -1735,7 +1797,7 @@ namespace MyNetworkLib {
 			NetworkName.clear();
 			clientIpPort.clear();
 			for (auto& e : roster) {
-				if (!deadName.empty() && deadName == e.name) continue;
+				if (isGone(e)) continue;
 				std::string padded = e.name;
 				while (padded.size() < 15) padded += " ";
 				AddNetworkName(padded, TypeIpPort{ std::string(e.ip), e.port });
@@ -2214,6 +2276,7 @@ namespace MyNetworkLib {
 				previous = knownRoster;
 				knownRoster = entries;
 			}
+			goneServers.clear();
 			ReleasePendingForVanished(previous, entries);
 			if (m_network_debug) {
 				std::string list;
@@ -2265,9 +2328,7 @@ namespace MyNetworkLib {
 			std::lock_guard<std::mutex> lk(connections_mutex);
 			connectionTime* ct = GetConnection(u.index);
 			if (ct) {
-				ct->state = NETI_CALL_ACCEPT;
-				ct->connection->ncb_retcode_1 = NRC_GOODRET;
-				ct->connection->ncb_cmd_cplt_49 = NRC_GOODRET;
+				bool connected = true;
 				if (m_network_debug)
 					debug_net_printf("HandleClient: CALL_ACCEPT idx=%d name=[%.16s]\n", u.index, ct->connection->ncb_name_26);
 
@@ -2280,13 +2341,23 @@ namespace MyNetworkLib {
 						if (m_network_debug)
 							debug_net_printf("HandleClient: CALL_ACCEPT peer=[%.16s] %s:%d\n", u.messNCB.ncb_callName_10, ci.ip, ci.dataPort);
 
-						ConnectDataToPeer(ct->connection, std::string(ci.ip), ci.dataPort);
+						connected = ConnectDataToPeer(ct->connection, std::string(ci.ip), ci.dataPort);
 						// Register CALL NCB in clientConnection so Pass4 tracks
 						// liveness the same way as LISTEN NCBs.
 						// ncb_lsn_2=20 is required for Pass4 to consider it established.
-						ct->connection->ncb_lsn_2 = 20;
-						setListenConnection(ct->connection);
+						if (connected) {
+							ct->connection->ncb_lsn_2 = 20;
+							setListenConnection(ct->connection);
+						}
 					}
+				}
+				// Completed last, once the session is there: the game sends the moment it sees this, and a
+				// message sent before the session existed was lost with both sides left waiting for each other.
+				// Not connected: called again as after a reject.
+				ct->state = connected ? NETI_CALL_ACCEPT : NETI_CALL_REJECT;
+				if (connected) {
+					ct->connection->ncb_retcode_1 = NRC_GOODRET;
+					ct->connection->ncb_cmd_cplt_49 = NRC_GOODRET;
 				}
 			}
 		}
@@ -2815,7 +2886,15 @@ void simulateInterupt(myNCB* connection)
 	lc.index = locIndex;
 	lc.state = state;
 	lc.retryCount = 0;
-	{ std::lock_guard<std::mutex> lk(connections_mutex); handleConnections.push_back(lc); }
+	{
+		// An NCB carries one command at a time, so a record left from the previous one is finished with.  Kept, it
+		// went on under the new command: a CALL cancelled and made again was sent twice, and the two sides ended up
+		// holding different sessions, each waiting for the other.
+		std::lock_guard<std::mutex> lk(connections_mutex);
+		handleConnections.erase(std::remove_if(handleConnections.begin(), handleConnections.end(),
+			[connection](const connectionTime& c) { return c.connection == connection; }), handleConnections.end());
+		handleConnections.push_back(lc);
+	}
 }
 
 // ---------------------------------------------------------------------------
