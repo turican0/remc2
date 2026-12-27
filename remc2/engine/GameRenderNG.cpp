@@ -1050,7 +1050,7 @@ void GameRenderNG::DrawEntity(type_entity_0x6E8E* entity, const type_E9C38_small
 		if (depth > 64 && distance < m_drawCutOff)
 		{
 			spriteRender_F2C20.fogShade_0x00 = SpriteLight(distance);
-			const Type_SpriteDef_D951C& def = *RenderSpriteDef(spriteRender_F2C20.entity_0x14x->spriteIndex_0x5A_90);
+			const Type_SpriteDef_D951C& def = *RenderSpriteDef(RenderSpriteIndex(spriteRender_F2C20.entity_0x14x));
 			if (!def.lightingTableIdx_10)
 			{
 				ProjectSprite(across, height, depth);
@@ -1118,7 +1118,7 @@ void GameRenderNG::DrawEntity(type_entity_0x6E8E* entity, const type_E9C38_small
 	const int column = tileIndex % m_tileColumns - m_standardFirstColumn;
 	m_standardView = m_viewDistanceScale == 1 || (row >= 1 && row <= 20 && column >= 0 && column <= 38 && distance < m_standardCutOff);
 	spriteRender_F2C20.fogShade_0x00 = mc1Depth ? Mc1StereogramShade(depth) : SpriteLight(distance);
-	const Type_SpriteDef_D951C& def = *RenderSpriteDef(owner->spriteIndex_0x5A_90);
+	const Type_SpriteDef_D951C& def = *RenderSpriteDef(RenderSpriteIndex(owner));
 	ProjectSprite(across, z - spriteRender_F2C20.cameraZ_0x20, depth);
 	if (ChooseSprite(owner, def, depth, distance, true, true, sprite) == SpriteChoice::Skip)
 		return;
@@ -1175,7 +1175,7 @@ void GameRenderNG::DrawTileSpriteReflections_3FD60(int tileIndex)
 				if (depth > 64 && distance < m_drawCutOff)
 				{
 					spriteRender_F2C20.fogShade_0x00 = SpriteLight(distance);
-					const Type_SpriteDef_D951C& def = *RenderSpriteDef(entity->spriteIndex_0x5A_90);
+					const Type_SpriteDef_D951C& def = *RenderSpriteDef(RenderSpriteIndex(entity));
 					ProjectSprite(across, height, depth);
 					if (ChooseSprite(entity, def, depth, distance, true, false, sprite) != SpriteChoice::Skip)
 					{

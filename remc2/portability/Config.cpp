@@ -200,8 +200,12 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1SpellMenu = ReadBoolValue(game, "mc1SpellMenu");
 		if (game.contains("mc1FollowFix"))
 			gameValues.m_Mc1FollowFix = ReadBoolValue(game, "mc1FollowFix");
-		if (game.contains("mc1Mode"))
-			gameValues.m_Mc1Enhanced = ReadStringValue(game, "mc1Mode") != "classic";
+		if (game.contains("mc1VolcanoFix"))
+			gameValues.m_Mc1VolcanoFix = ReadBoolValue(game, "mc1VolcanoFix");
+		if (game.contains("mc1CastleFix"))
+			gameValues.m_Mc1CastleFix = ReadBoolValue(game, "mc1CastleFix");
+		if (game.contains("mc1DeadWizardManaFix"))
+			gameValues.m_Mc1DeadWizardManaFix = ReadBoolValue(game, "mc1DeadWizardManaFix");
 		if (game.contains("mc1FarActive"))
 			gameValues.m_Mc1FarActive = ReadBoolValue(game, "mc1FarActive");
 		if (game.contains("mc1FarReflections"))
@@ -289,7 +293,7 @@ Config::Settings::Controls Config::GetControls(const json& settings)
 				controlValues.m_GamePad.m_AxisLongInv = ReadBoolValue(gamePad, "axisLongInv");
 				controlValues.m_GamePad.m_AxisTrans = (uint16_t)ReadIntValue(gamePad, "axisTrans");
 				controlValues.m_GamePad.m_AxisTransDeadZone = (uint16_t)ReadIntValue(gamePad, "axisTransDeadZone");
-				controlValues.m_GamePad.m_AxisLongNavDeadZone = (uint16_t)ReadIntValue(gamePad, "axisTransNavDeadZone");
+				controlValues.m_GamePad.m_AxisTransNavDeadZone = (uint16_t)ReadIntValue(gamePad, "axisTransNavDeadZone");
 				controlValues.m_GamePad.m_AxisNavNs = (uint16_t)ReadIntValue(gamePad, "axisNavNs");
 				controlValues.m_GamePad.m_AxisNavNsInv = ReadBoolValue(gamePad, "axisNavNsInv");
 				controlValues.m_GamePad.m_AxisNavEw = (uint16_t)ReadIntValue(gamePad, "axisNavEw");
@@ -892,7 +896,9 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetInt(game, "mc1EntityLimit", gameSettings.m_Mc1EntityLimit);
 	SetBool(game, "mc1SpellMenu", gameSettings.m_Mc1SpellMenu);
 	SetBool(game, "mc1FollowFix", gameSettings.m_Mc1FollowFix);
-	SetString(game, "mc1Mode", gameSettings.m_Mc1Enhanced ? "enhanced" : "classic");
+	SetBool(game, "mc1VolcanoFix", gameSettings.m_Mc1VolcanoFix);
+	SetBool(game, "mc1CastleFix", gameSettings.m_Mc1CastleFix);
+	SetBool(game, "mc1DeadWizardManaFix", gameSettings.m_Mc1DeadWizardManaFix);
 	SetBool(game, "mc1FarActive", gameSettings.m_Mc1FarActive);
 	SetBool(game, "mc1FarReflections", gameSettings.m_Mc1FarReflections);
 	SetBool(game, "mc1MapEdgeFlags", gameSettings.m_Mc1MapEdgeFlags);

@@ -7,7 +7,7 @@
 
 GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const Config::Settings::Graphics& graphics)
 	: SaveCancelDialog(parent, wxID_ANY, "Game Settings",
-		wxDefaultPosition, wxSize(300, 520), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX),
+		wxDefaultPosition, wxSize(300, 585), wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX),
 	m_graphics(graphics)
 {
 	wxPanel* panel = new wxPanel(this, wxID_ANY);
@@ -71,21 +71,22 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 	m_mc1FollowFix->SetValue(g.m_Mc1FollowFix);
 	m_mc1FollowFix->SetToolTip("Far dragon segments stay behind each other (the original stretches or collapses the chain); a creature of a dead leader goes alone (the original can freeze a puff of smoke).");
 
-	auto* modeLabel = new wxStaticText(mc1Parent, wxID_ANY, "Mode:");
-	const wxString modes[] = { "Enhanced", "Classic" };
-	m_mc1Mode = new wxChoice(mc1Parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, 2, modes);
-	m_mc1Mode->SetSelection(g.m_Mc1Enhanced ? 0 : 1);
-	m_mc1Mode->SetToolTip("Enhanced: the creatures and the mana balls move as far as the view reaches, the entities, the view distance and the reflections by the settings. Classic: the limits of the original (24 tiles, 1000 entities, its view distance and reflections), the fixes and the UI of the port kept.");
-	wxBoxSizer* modeRow = new wxBoxSizer(wxHORIZONTAL);
-	modeRow->Add(modeLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
-	modeRow->Add(m_mc1Mode, wxSizerFlags(0));
+	m_mc1VolcanoFix = new wxCheckBox(mc1Parent, wxID_ANY, "Fixed volcano crash");
+	m_mc1VolcanoFix->SetValue(g.m_Mc1VolcanoFix);
+	m_mc1VolcanoFix->SetToolTip("An eruption leaves the balloons and the spells of the wizards alone (the original can remove one of them by mistake, then crash or hang).");
+	m_mc1CastleFix = new wxCheckBox(mc1Parent, wxID_ANY, "Fixed duplicate castles");
+	m_mc1CastleFix->SetValue(g.m_Mc1CastleFix);
+	m_mc1CastleFix->SetToolTip("Of several castle spells in flight only the first to land makes a castle (the original can make more castles for one wizard).");
+	m_mc1DeadWizardManaFix = new wxCheckBox(mc1Parent, wxID_ANY, "Fixed mana of dead wizards");
+	m_mc1DeadWizardManaFix->SetValue(g.m_Mc1DeadWizardManaFix);
+	m_mc1DeadWizardManaFix->SetToolTip("The mana balls do not stay with the removed mana of a dead wizard (in the original a new spell can get their mana as its cost).");
 
 	m_mc1FarActive = new wxCheckBox(mc1Parent, wxID_ANY, "Far mana balls and creatures move");
 	m_mc1FarActive->SetValue(g.m_Mc1FarActive);
-	m_mc1FarActive->SetToolTip("Enhanced: the mana balls fall and roll everywhere and the creatures move as far as the view reaches (the original freezes them 24 tiles away). Not while recording for DOSBox.");
+	m_mc1FarActive->SetToolTip("The mana balls fall and roll everywhere and the creatures move as far as the view reaches (the original freezes them 24 tiles away). Not while recording for DOSBox.");
 	m_mc1FarReflections = new wxCheckBox(mc1Parent, wxID_ANY, "Reflections from high up");
 	m_mc1FarReflections->SetValue(g.m_Mc1FarReflections);
-	m_mc1FarReflections->SetToolTip("Enhanced: the water reflects also from high up (the original switches the reflection off over the height 4096).");
+	m_mc1FarReflections->SetToolTip("The water reflects also from high up (the original switches the reflection off over the height 4096).");
 	m_mc1MapEdgeFlags = new wxCheckBox(mc1Parent, wxID_ANY, "Castle flags at the map edge");
 	m_mc1MapEdgeFlags->SetValue(g.m_Mc1MapEdgeFlags);
 	m_mc1MapEdgeFlags->SetToolTip("The castles out of the map shown by their flags at its edge, towards them.");
@@ -97,10 +98,12 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 	m_mc1ContinuousManaBars->SetToolTip("Shows spell mana bars using solid bars the same as Magic Carpet 2");
 
 	const wxSizerFlags innerFlags = wxSizerFlags(0).Expand().Border(wxALL, 6);
-	mc1Box->Add(modeRow, innerFlags);
 	mc1Box->Add(entityRow, innerFlags);
 	mc1Box->Add(m_mc1SpellMenu, innerFlags);
 	mc1Box->Add(m_mc1FollowFix, innerFlags);
+	mc1Box->Add(m_mc1VolcanoFix, innerFlags);
+	mc1Box->Add(m_mc1CastleFix, innerFlags);
+	mc1Box->Add(m_mc1DeadWizardManaFix, innerFlags);
 	mc1Box->Add(m_mc1FarActive, innerFlags);
 	mc1Box->Add(m_mc1FarReflections, innerFlags);
 	mc1Box->Add(m_mc1MapEdgeFlags, innerFlags);
@@ -138,10 +141,10 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 // flags at the map edge and reset the UI alignment. Saved with the game settings
 void GameDialog::ApplyPreset(bool enhanced)
 {
-	m_mc1Mode->SetSelection(enhanced ? 0 : 1);
 	m_mc1EntityLimit->SetValue(enhanced ? 32767 : 1000);
 	m_mc1MapEdgeFlags->SetValue(false); // off in both
-	for (wxCheckBox* option : { m_mc1SpellMenu, m_mc1FollowFix, m_mc1FarActive, m_mc1FarReflections,
+	for (wxCheckBox* option : { m_mc1SpellMenu, m_mc1FollowFix, m_mc1VolcanoFix, m_mc1CastleFix,
+		m_mc1DeadWizardManaFix, m_mc1FarActive, m_mc1FarReflections,
 		m_mc1MapDiscs, m_mc1ContinuousManaBars })
 		option->SetValue(enhanced);
 
@@ -186,7 +189,9 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1EntityLimit = m_mc1EntityLimit->GetValue();
 	g.m_Mc1SpellMenu = m_mc1SpellMenu->GetValue();
 	g.m_Mc1FollowFix = m_mc1FollowFix->GetValue();
-	g.m_Mc1Enhanced = m_mc1Mode->GetSelection() != 1;
+	g.m_Mc1VolcanoFix = m_mc1VolcanoFix->GetValue();
+	g.m_Mc1CastleFix = m_mc1CastleFix->GetValue();
+	g.m_Mc1DeadWizardManaFix = m_mc1DeadWizardManaFix->GetValue();
 	g.m_Mc1FarActive = m_mc1FarActive->GetValue();
 	g.m_Mc1FarReflections = m_mc1FarReflections->GetValue();
 	g.m_Mc1MapEdgeFlags = m_mc1MapEdgeFlags->GetValue();

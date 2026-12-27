@@ -233,7 +233,9 @@ public:
 			int m_Mc1EntityLimit = 32767; // MC1 / HW: 1000 the original, up to 32767
 			bool m_Mc1SpellMenu = true;   // MC1 / HW: Ctrl in flight shows a spell menu (as MC2)
 			bool m_Mc1FollowFix = true; // MC1 / HW: the fixed creature chain (dragon segments, a dead leader)
-			bool m_Mc1Enhanced = true; // MC1 / HW: mc1Mode enhanced (true) or classic (false, the limits of the original)
+			bool m_Mc1VolcanoFix = true; // MC1 / HW: a volcano does not free a reused entity (a crash, a hang)
+			bool m_Mc1CastleFix = true; // MC1 / HW: one castle from more castle spells in flight
+			bool m_Mc1DeadWizardManaFix = true; // MC1 / HW: the mana balls not left to a freed entity
 			bool m_Mc1FarActive = true; // MC1 / HW: mc1FarActive
 			bool m_Mc1FarReflections = true; // MC1 / HW: mc1FarReflections
 			bool m_Mc1MapEdgeFlags = false; // MC1 / HW: mc1MapEdgeFlags

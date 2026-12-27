@@ -142,6 +142,8 @@ namespace remc2_installer
 								new File(new Id("JSONCPP_DLL"), @"..\x64\Release\jsoncpp.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\x64\Release\images\*.png")),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\x64\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\x64\Release\jsoncpp.dll"),
 #else
 								new File(new Id("BROTLICOMMON_DLL"), @"..\Release\brotlicommon.dll"),
 								new File(new Id("BROTLIDEC_DLL"), @"..\Release\brotlidec.dll"),
@@ -168,6 +170,8 @@ namespace remc2_installer
 								new File(new Id("JSONCPP_DLL"), @"..\Release\jsoncpp.dll"),
 								new Dir(new Id("CONFIGURATOR_IMAGES_INSTALLDIR"), @"images",
 									new Files(@"..\Release\images\*.png")),
+								new File(new Id("OPENXR_LOADER_DLL"), @"..\Release\openxr_loader.dll"),
+								new File(new Id("JSONCPP_DLL"), @"..\Release\jsoncpp.dll"),
 #endif
 #if WIN64
 								new Dir(new Id("SHADERS_INSTALLDIR"), @"shaders",

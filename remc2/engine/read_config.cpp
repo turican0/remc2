@@ -50,7 +50,9 @@ int maxGameFps = 20; // all the games (MC2, MC1 and Hidden Worlds)
 int mc1EntityLimit = 32767;
 bool mc1SpellMenu = true;
 bool mc1FollowFix = true;
-bool mc1Enhanced = true;
+bool mc1VolcanoFix = true;
+bool mc1CastleFix = true;
+bool mc1DeadWizardManaFix = true;
 bool mc1FarActive = true;
 bool mc1FarReflectionsOption = true;
 bool mc1MapEdgeFlags = false;
@@ -230,7 +232,9 @@ bool SetConfig() {
 	mc1FollowFix = settingsValue.m_Game.m_Mc1FollowFix;
 	if (CommandLineParams.GetMc1FollowFix() >= 0)
 		mc1FollowFix = CommandLineParams.GetMc1FollowFix() != 0; // --mc1_follow_fix / --no_mc1_follow_fix
-	mc1Enhanced = settingsValue.m_Game.m_Mc1Enhanced;
+	mc1VolcanoFix = settingsValue.m_Game.m_Mc1VolcanoFix;
+	mc1CastleFix = settingsValue.m_Game.m_Mc1CastleFix;
+	mc1DeadWizardManaFix = settingsValue.m_Game.m_Mc1DeadWizardManaFix;
 	mc1FarActive = settingsValue.m_Game.m_Mc1FarActive;
 	mc1FarReflectionsOption = settingsValue.m_Game.m_Mc1FarReflections;
 	mc1MapEdgeFlags = settingsValue.m_Game.m_Mc1MapEdgeFlags;

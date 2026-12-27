@@ -236,6 +236,8 @@ set(SOURCE_FILES__portability
     "portability/LookingGlassRenderer.h"
     "portability/AnaglyphRenderer.cpp"
     "portability/AnaglyphRenderer.h"
+    "portability/OpenXRControllers.cpp"
+    "portability/OpenXRControllers.h"
     "portability/OpenXRRenderer.cpp"
     "portability/OpenXRRenderer.h"
     "portability/RenderPolygon.h"

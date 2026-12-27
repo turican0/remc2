@@ -3,6 +3,7 @@
 #include "Terrain.h"
 #include "../utilities/Maths.h"
 #include "Basic.h"
+#include "Effects.h"
 #include "TextureMaps.h"
 
 // MC1 helpers shared by all renderers
@@ -126,4 +127,26 @@ type_animations1* RenderTmapAnimation(uint16_t tmap)
 Type_SpriteDef_D951C* RenderSpriteDef(int16_t index)
 {
 	return renderSprites ? renderSprites->spriteDef(index) : &spriteDefsTable_D951C[index];
+}
+
+int16_t RenderSpriteIndex(const type_entity_0x6E8E* entity)
+{
+	// port: a mana sphere at rest away from the players skips SetManaSphereColorAndRot 36920 in 35940 (as 27030 in MC1),
+	// so it kept the colour of its old owner until a player came near it; drawn in the colour of its owner now, the
+	// sprite of the game (its size and box) unchanged. MC1 does the same in its own source (Mc1Render.cpp)
+	const int16_t index = entity->spriteIndex_0x5A_90;
+	if (renderSprites || entity->class_0x3F_63 != 10 || entity->model_0x40_64 != 39)
+		return index;
+	int size;
+	if (index >= 52 && index < 60) // without an owner: 8 sizes
+		size = index - 52;
+	else if (index >= 105 && index < 169) // 8 colours of 8 sizes
+		size = (index - 105) % 8;
+	else
+		return index;
+	const type_entity_0x6E8E* owner = Entities_EA3E4[entity->playerEntityIndex_0x94_148];
+	if (owner > Entities_EA3E4[0] && owner->class_0x3F_63 == 3 && !owner->playerData_0xA4_164x)
+		return index;
+	const int first = GetManaSphereColorIndexFromEntityId_369F0(entity->playerEntityIndex_0x94_148);
+	return first ? (int16_t)(first + size) : index;
 }
