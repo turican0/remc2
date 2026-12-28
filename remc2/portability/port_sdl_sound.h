@@ -219,6 +219,7 @@ extern bool awe32Music;//the XMI music of the game plays through the AWE32 emula
 extern bool useMagicCarpet1Music;
 extern bool awe32GmIntroMusic;//the intro and the cutscenes play the General MIDI version of the XMI music instead of the AWE32 one
 extern int awe32BufferMs;//how far ahead the AWE32 emulation renders, more for slow (debug) builds
+extern int dlcSpeechVolume;//percent of the loudness of the original speech
 
 void SOUND_ShowMusicWarning();
 uint8_t* SOUND_DosRealPointer(uint16_t segment, uint16_t offset);
@@ -278,6 +279,11 @@ void SOUND_StopTimer(int timerIdx);
 void SOUND_ChangeSamplePlaybackRate(HSAMPLE S, float percent);
 
 bool PlayCdTrackSegment(uint8_t trackIdx, int32_t startPosSec, int32_t lengthMs);
+bool PlaySpeech(const std::vector<uint8_t>& sound, int volume); // a WAV or OGG file, instead of the CD track
+bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume); // of a DLC, a WAV or OGG file, over and over
+void SetMenuMusicVolume(int volume);
+bool IsMenuMusicPlaying();
+void StopMenuMusic();
 bool IsCdTrackPlaying();
 bool EndPlayingCdTrackSegment();
 bool ClearCdTrackSegment();

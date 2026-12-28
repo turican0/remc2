@@ -21,6 +21,6 @@ typedef struct {//lenght 22
 }Type_MapScreenPortals_E17CC;
 #pragma pack(pop)
 
-extern Type_MapScreenPortals_E17CC mapScreenPortals_E17CC[26];
+extern Type_MapScreenPortals_E17CC mapScreenPortals_E17CC[65]; // 26 in the original game, more for the DLC
 
 #endif //TYPE_MAPSCREENPORTALS_E17CC_H

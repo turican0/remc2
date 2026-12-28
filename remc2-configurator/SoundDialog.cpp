@@ -155,9 +155,19 @@ SoundDialog::SoundDialog(wxWindow* parent, const Config::Settings::Sound& s)
 	m_autoShowObjectives->SetValue(s.m_AutoShowObjectivesForForeignLanguages);
 	m_autoShowObjectives->SetToolTip("Auto display objective and mission text when a different language to english is used.");
 
+	auto* dlcSpeechLabel = new wxStaticText(fxParent, wxID_ANY, "DLC Speech Volume (%):");
+	m_dlcSpeechVolume = new wxSpinCtrl(fxParent, wxID_ANY, wxEmptyString,
+		wxDefaultPosition, wxDefaultSize,
+		wxSP_ARROW_KEYS, 10, 250, s.m_DlcSpeechVolume);
+	m_dlcSpeechVolume->SetToolTip("The loudness of the speech of DLCs, 100 is the speech of the original game.");
+	wxBoxSizer* dlcSpeechRow = new wxBoxSizer(wxHORIZONTAL);
+	dlcSpeechRow->Add(dlcSpeechLabel, wxSizerFlags(0).CentreVertical().Border(wxRIGHT, 6));
+	dlcSpeechRow->Add(m_dlcSpeechVolume, wxSizerFlags(0));
+
 	fxBox->Add(m_fixSpeedSound, innerFlags);
 	fxBox->Add(maxRow, innerFlags);
 	fxBox->Add(speechRow, innerFlags);
+	fxBox->Add(dlcSpeechRow, innerFlags);
 	fxBox->Add(m_autoShowObjectives, innerFlags);
 
 	// ── Show / hide the controls of the Music Type and of the game ──────────
@@ -300,6 +310,7 @@ Config::Settings::Sound SoundDialog::GetSettings() const
 	s.m_UseMagicCarpet1Music = m_useMC1Music->GetValue();
 	s.m_Awe32GmIntroMusic = m_aweGmIntroMusic->GetValue();
 	s.m_Awe32BufferMs = m_aweBufferMs->GetValue();
+	s.m_DlcSpeechVolume = m_dlcSpeechVolume->GetValue();
 	s.m_OggMusicAlternative = m_oggMusicAlternative->GetValue();
 
 	// Sound FX

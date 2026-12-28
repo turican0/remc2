@@ -21,6 +21,7 @@
 #include "LevelInit.h"
 #include "DatTabIndexes.h"
 #include "MouseOnOff.h"
+#include "../dlc/DlcGame.h"
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
@@ -926,6 +927,7 @@ void InitMusic_8D970()//26e970
 //----- (0008E020) --------------------------------------------------------
 void StopMusic_8E020()//26f020
 {
+	StopMenuMusic();
 	if (musicAble_E37FC && musicActive_E37FD && songCurrentlyPlaying_E3802)
 	{
 		if (warMusicFading_E3818)
@@ -993,6 +995,19 @@ static void LoadGmMusicBank(FILE* filehandle)
 //----- (0008E160) --------------------------------------------------------
 void StartMusic_8E160(int track, int volume, bool animation)//26f160
 {
+	if (track == 4 && !animation && musicAble_E37FC && musicActive_E37FD) // of the menu
+	{
+		if (IsMenuMusicPlaying())
+			return;
+		const std::vector<uint8_t> music = DlcMenuMusic();
+		if (!music.empty())
+		{
+			StopMusic_8E020();
+			if (PlayMenuMusic(music, musicVolume_E37F8))
+				return;
+		}
+	}
+	StopMenuMusic();
 	const bool gm = animation && gmMusicHeader != nullptr;
 	if (musicAble_E37FC && musicActive_E37FD && track <= m_iNumberOfTracks && (songCurrentlyPlaying_E3802 != track || songIsGm != gm))
 	{
@@ -1432,6 +1447,7 @@ void SetMusicVolume_8E410(int master_volume)//26f410
 			if (master_volume != musicVolume_E37F8 && master_volume <= 127 && master_volume >= 0)
 			{
 				AilSetXMidiMasterVolume_96670(master_volume);
+				SetMenuMusicVolume(master_volume);
 				musicVolume_E37F8 = master_volume;
 			}
 		}

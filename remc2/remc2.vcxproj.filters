@@ -69,6 +69,18 @@
     <ClInclude Include="dlc\DlcData.h">
       <Filter>Header Files\dlc</Filter>
     </ClInclude>
+    <ClInclude Include="dlc\DlcLand.h">
+      <Filter>Header Files\dlc</Filter>
+    </ClInclude>
+    <ClInclude Include="dlc\DlcMap.h">
+      <Filter>Header Files\dlc</Filter>
+    </ClInclude>
+    <ClInclude Include="dlc\DlcPlay.h">
+      <Filter>Header Files\dlc</Filter>
+    </ClInclude>
+    <ClInclude Include="dlc\DlcGame.h">
+      <Filter>Header Files\dlc</Filter>
+    </ClInclude>
     <ClInclude Include="dlc\DlcPackage.h">
       <Filter>Header Files\dlc</Filter>
     </ClInclude>
@@ -480,6 +492,18 @@
       <Filter>Source Files\dlc</Filter>
     </ClCompile>
     <ClCompile Include="dlc\DlcData.cpp">
+      <Filter>Source Files\dlc</Filter>
+    </ClCompile>
+    <ClCompile Include="dlc\DlcLand.cpp">
+      <Filter>Source Files\dlc</Filter>
+    </ClCompile>
+    <ClCompile Include="dlc\DlcMap.cpp">
+      <Filter>Source Files\dlc</Filter>
+    </ClCompile>
+    <ClCompile Include="dlc\DlcPlay.cpp">
+      <Filter>Source Files\dlc</Filter>
+    </ClCompile>
+    <ClCompile Include="dlc\DlcGame.cpp">
       <Filter>Source Files\dlc</Filter>
     </ClCompile>
     <ClCompile Include="dlc\DlcPackage.cpp">

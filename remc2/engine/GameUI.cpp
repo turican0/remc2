@@ -29,6 +29,7 @@
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
 #include "Vr.h"
+#include "../dlc/DlcGame.h"
 
 
 char redrawFrame_D41C4 = 99; // weak
@@ -855,7 +856,12 @@ void DrawCurrentObjectiveTextbox_30630(uint8_t scale)//211630
 	result = 0;
 	if (!(gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE) && !(gameState_D41A4.setting_byte1_22 & 0x20))
 	{
-		if (gameState_D41A4.setting_byte2_23 & 2)
+		std::string dlcText;
+		if (DlcActive())
+		{
+			dlcText = DlcScreenText(world_D41A0.objectiveBoxCounter_0x36E04 != 0);
+		}
+		else if (gameState_D41A4.setting_byte2_23 & 2)
 		{
 			if (world_D41A0.playerObjectives_0x3659C[world_D41A0.LevelIndex_0xc].substr_3659C.IsLevelEnd_0)
 				result = objectiveTextIndexes_DB520[6];//Toggle help on / off
@@ -890,9 +896,9 @@ void DrawCurrentObjectiveTextbox_30630(uint8_t scale)//211630
 					+ IndexLevelText_DB4EE[gameState_D41A4.levelnumber_43w];
 			}
 		}
-		if (result)
+		if (result || !dlcText.empty())
 		{
-			text = (char*)langStrings_E9C4C[result];
+			text = result ? (char*)langStrings_E9C4C[result] : &dlcText[0];
 			/*"Fly towards my beacon."*/
 
 			textbox.charWidth_0x10 = 8;
@@ -3262,7 +3268,26 @@ void DrawMinimapMarks_644F0(int16_t x, int16_t y, int16_t posX, int16_t posY, ui
 	v13 = world_D41A0.LevelIndex_0xc;
 	v75x = Entities_EA3E4[world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].playerIndex_0x00a_2BE4_11240];
 	v14 = GetObjectiveStage_595C0(v13);
-	switch (v14 + 3)
+	if (DlcActive())
+	{
+		std::vector<axis_3d> places;
+		bool ground = false;
+		DlcObjectiveTargets(places, ground);
+		v51x.v64xb_46 = (*xadataclrd0dat.colorPalette_var28)[ground ? 0xff0 : 3840];
+		for (axis_3d& place : places)
+		{
+			v51x.v51y = place;
+			DrawObjectiveRectangle_64CE0(&v51x, markScale);
+			v19 = Maths::DistanceXY_58490(&v75x->position_0x4C_76, &place);
+			if (v19 < v8)
+			{
+				v81 = 1;
+				v8 = v19;
+				v67x = place;
+			}
+		}
+	}
+	else switch (v14 + 3)
 	{
 	case 0:
 	case 1:
@@ -5720,7 +5745,7 @@ void DrawGameFrame_2BE30()//20CE30
 			help_ScreenBuffer = nullptr;
 		}
 	}
-	if (world_D41A0.objectiveBoxCounter_0x36E04)
+	if (world_D41A0.objectiveBoxCounter_0x36E04 || DlcActive())
 		DrawCurrentObjectiveTextbox_30630(scale);
 	GetFont_6FC50(FontType_D419D);
 	if (!(gameState_D41A4.setting_byte1_22 & 4))

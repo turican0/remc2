@@ -1,6 +1,6 @@
 #include "Type_MapScreenPortals_E17CC.h"
 
-Type_MapScreenPortals_E17CC mapScreenPortals_E17CC[26] = {//E1960 //0x2b2960
+Type_MapScreenPortals_E17CC mapScreenPortals_E17CC[65] = {//E1960 //0x2b2960
 	{0x00000000,116,478,0x0028,0x0028,420 ,820,0x0021,2,0x00,0x0000},
 	{0x00000000,368,478,0x0028,0x0028,666 ,805,0x0021,2,0x00,0x0000},
 	{0x00000000,576,478,0x0028,0x0028,881 ,734,0x0021,2,0x00,0x0000},

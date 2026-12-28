@@ -526,6 +526,8 @@ Config::Settings::Sound Config::GetSound(const json& settings)
 		soundValues.m_UseMagicCarpet1Music = ReadBoolValue(sound, "useMagicCarpet1Music");
 		soundValues.m_Awe32GmIntroMusic = ReadBoolValue(sound, "awe32GmIntroMusic");
 		soundValues.m_Awe32BufferMs = ReadIntValue(sound, "awe32BufferMs");
+		if (sound.contains("dlcSpeechVolume"))
+			soundValues.m_DlcSpeechVolume = ReadIntValue(sound, "dlcSpeechVolume");
 	}
 	return soundValues;
 }
@@ -784,6 +786,7 @@ void Config::SaveSoundToDoc(Config::Settings::Sound soundSettings)
 	SetBool(sound, "useMagicCarpet1Music", soundSettings.m_UseMagicCarpet1Music);
 	SetBool(sound, "awe32GmIntroMusic", soundSettings.m_Awe32GmIntroMusic);
 	SetInt(sound, "awe32BufferMs", soundSettings.m_Awe32BufferMs);
+	SetInt(sound, "dlcSpeechVolume", soundSettings.m_DlcSpeechVolume);
 	// the folders of older configs, now in the paths
 	for (const char* key : { Settings::PathKey::SpeechFolder, Settings::PathKey::OggFolder, Settings::PathKey::Awe32RomFolder })
 		sound.erase(key);

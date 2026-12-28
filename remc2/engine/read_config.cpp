@@ -288,6 +288,8 @@ bool SetConfig() {
 	fixspeedsound = settingsValue.m_Sound.m_FixSpeedSound;
 	autoShowObjectivesForForeignLanguages = settingsValue.m_Sound.m_AutoShowObjectivesForForeignLanguages;
 
+	dlcSpeechVolume = std::clamp(settingsValue.m_Sound.m_DlcSpeechVolume, 10, 250);
+
 	musicType = settingsValue.m_Sound.m_MusicType;
 	const char* soundGame = CommandLineParams.GetGameType() == GameType::MC2 ? GameName::MagicCarpet2
 		: CommandLineParams.GetGameType() == GameType::MC1HW ? GameName::HiddenWorlds : GameName::MagicCarpet;

@@ -147,6 +147,7 @@ public:
 			bool m_UseMagicCarpet1Music = false;
 			bool m_Awe32GmIntroMusic = true;
 			int m_Awe32BufferMs = 200;
+			int m_DlcSpeechVolume = 180;
 			bool m_OggMusicAlternative = false;
 			Paths m_Paths; // speechFolder, oggFolder, awe32RomFolder
 		};

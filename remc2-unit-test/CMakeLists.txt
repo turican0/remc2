@@ -5,6 +5,7 @@ set(UNIT_TEST_TARGET remc2-unit-test)
 ################################################################################
 set(SOURCE_FILES_UNITTESTS
     "dlc/DlcDataUT.cpp"
+    "dlc/DlcLandUT.cpp"
     "dlc/McsScriptUT.cpp"
     "engine/CommandLineParserUT.cpp"
     "portability/fcaseopenUT.cpp"
@@ -24,6 +25,14 @@ set(SOURCE_FILES_UNITTESTS_DEPENDENCIES
     "../remc2/dlc/DlcApi.h"
     "../remc2/dlc/DlcData.cpp"
     "../remc2/dlc/DlcData.h"
+    "../remc2/dlc/DlcLand.cpp"
+    "../remc2/dlc/DlcMap.cpp"
+    "../remc2/dlc/DlcPlay.cpp"
+    "../remc2/dlc/DlcGame.cpp"
+    "../remc2/dlc/DlcLand.h"
+    "../remc2/dlc/DlcMap.h"
+    "../remc2/dlc/DlcPlay.h"
+    "../remc2/dlc/DlcGame.h"
     "../remc2/dlc/DlcPackage.cpp"
     "../remc2/dlc/DlcPackage.h"
     "../remc2/dlc/McsCompiler.cpp"

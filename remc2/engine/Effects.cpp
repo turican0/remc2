@@ -23,6 +23,7 @@
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
+#include "../dlc/DlcGame.h"
 
 
 #if defined(__linux__) || defined(__APPLE__)
@@ -510,7 +511,7 @@ void UpdateFire_31760(type_entity_0x6E8E* a1x)//212760
 	}
 	a1x->position_0x4C_76.z = a1x->param2_0x2C_44 + GetTerrainAlt_10C40(&a1x->position_0x4C_76);
 	v8 = TerrainTileIsWater_104D0(&a1x->position_0x4C_76);
-	if (v8 == 1)
+	if (v8 == 1 && !(DlcActive() && a1x->flags_0xc_12_15.byte[2] & 1)) // a bonfire of a DLC burns on water too
 		DisableEntityDrawing04_57F10(a1x);
 	if (!(a1x->flags_0xc_12_15.byte[2] & 1))
 		SendMailToOverlappingEntities2_11400(a1x, 0, a1x->subSpellIndex_0x2A_42);
@@ -2962,6 +2963,11 @@ void UpdatePortal_35390(type_entity_0x6E8E* a1x)//216390
 	v2 = a1x->life_0x8;
 	if (v2 <= 0 || (a1x->life_0x8 = v2 - 1, v2 != 1))
 	{
+		if (DlcActive() && a1x->axis_0x9A_154x.x == a1x->position_0x4C_76.x && a1x->axis_0x9A_154x.y == a1x->position_0x4C_76.y)
+		{
+			a1x->position_0x4C_76.z = GetTerrainAlt_10C40(&a1x->position_0x4C_76);
+			return; // a portal without a target, for the script only
+		}
 		//v3 = x_D41A0_BYTEARRAY_0 + 11230;
 		for (i = 0; ; i++)
 		{

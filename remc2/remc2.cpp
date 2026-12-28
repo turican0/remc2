@@ -2,6 +2,7 @@
 
 #include "engine/CommandLineParser.h"
 #include "engine/engine_support.h"
+#include "dlc/DlcGame.h"
 #include "sub_main.h"
 #include "../remc1/Mc1Main.h"
 
@@ -23,6 +24,8 @@ int main(int argc, char** argv)
 	//mine_texts((char*)"0160-0022A288", 0x2a1000, 1000, (char*)"mined-texts.txt");
 
 	CommandLineParams.Init(argc, argv);
+	if (const int result = DlcTool(); result >= 0)
+		return result;
 	if (CommandLineParams.GetGameType() != GameType::MC2)
 		return Mc1Main(argc, argv);
 

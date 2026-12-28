@@ -47,6 +47,7 @@
 
 
 #include <filesystem>
+#include "../dlc/DlcGame.h"
 //first multi is 50(51) 10
 //first hide level is 30(31) 5
 
@@ -1104,6 +1105,7 @@ void MainLoop_46830(unsigned __int16 actLevel)//227830
 {//graphics already inited
 	bool isSecretLevel;
 	bool skipMenus = false;
+	bool dlcWon = false;
 	int16_t setLevel = -1;
 	std::string customLevelPath = "";
 
@@ -1125,6 +1127,13 @@ void MainLoop_46830(unsigned __int16 actLevel)//227830
 		if(CommandLineParams.ModeRegressionsTestType()==-1)
 			gameState_D41A4.OptionsSettingFlag_24 |= LEVEL_LOADED_FROM_ARG;
 		skipMenus = true;
+	}
+	const bool dlcGame = DlcActive();
+	if (dlcGame)
+	{
+		skipMenus = true;
+		setLevel = DlcLevelNumber();
+		customLevelPath = "";
 	}
 
 	if (CommandLineParams.DoStateMonitor()) {
@@ -1155,7 +1164,27 @@ void MainLoop_46830(unsigned __int16 actLevel)//227830
 					g_autotest_match, (int)skipMenus);
 			}
 		}
+		DlcNetworkGame(false);
 		MenusAndIntros_76930(skipMenus);//set language, intro, menu, atd. //257930
+		DlcNetworkGame(gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE);
+		if (DlcActive())
+			gameState_D41A4.OptionsSettingFlag_24 |= LEVEL_LOADED_FROM_ARG;
+		else if (dlcGame)
+			gameState_D41A4.OptionsSettingFlag_24 &= ~LEVEL_LOADED_FROM_ARG;
+		if (DlcActive() && !world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].syncReady_0x004_2BE0_11234 && !DlcNextLevel()) // 1: exit chosen in the menu
+		{
+			directStart_E29E1 = 1; // the main menu, not the map at once
+			nextMenu_E29D8 = MenuItem::MainMenu;
+			skipMenus = false;
+			setLevel = -1;
+			DlcToMenu();
+			continue;
+		}
+		if (DlcActive())
+		{
+			skipMenus = true;
+			setLevel = DlcLevelNumber();
+		}
 
 		//debug
 		if (CommandLineParams.ModeRegressionsSaveIndex()>0)
@@ -1330,12 +1359,15 @@ void MainLoop_46830(unsigned __int16 actLevel)//227830
 					VgaBlit320_90478(maxGameFps);
 				else
 					VgaBlit640_75200(480, maxGameFps);
+				dlcWon = DlcActive() && world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] & 2;
 				if (world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] & 2
-					&& !(gameState_D41A4.setting_38545 & 4))
+					&& !(gameState_D41A4.setting_38545 & 4) && !DlcActive())
 				{
 					GrantSpellToPlayer_6DB50(1, 0);
 				}
 				FreeTmapsAndAnimations_713A0();
+				if (DlcActive() && !dlcWon && !(world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] & 4))
+					world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] = 8; // no portals of the original campaign
 				if (world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] & 4)
 				{
 					LoadLevel_56D60(actLevel, 0);
@@ -1411,9 +1443,17 @@ void MainLoop_46830(unsigned __int16 actLevel)//227830
 			}
 
 			nextMenu_E29D8 = MenuItem::MainMenu;
-			skipMenus = false;
-			setLevel = -1;
-			customLevelPath = "";
+			if (DlcActive())
+				directStart_E29E1 = 1;
+			const bool dlcGoesOn = DlcActive() && DlcLevelOver(dlcWon);
+			if (DlcActive() && !dlcGoesOn)
+				DlcToMenu();
+			if (!dlcGoesOn)
+			{
+				skipMenus = false;
+				setLevel = -1;
+				customLevelPath = "";
+			}
 		}
 
 		if (CommandLineParams.DoTestRenderers()) {

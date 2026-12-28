@@ -51,6 +51,7 @@ after NetworkCancel_748F7 not changed
 #include <filesystem>
 #include "./engine/EventsFunctions.h"
 #include "engine/Vr.h"
+#include "dlc/DlcGame.h"
 
 InputRecorder* m_InputRecorder = nullptr;
 Scene m_CurrentScene = Scene::PREAMBLE_MENU;
@@ -582,6 +583,9 @@ int sub_main(int argc, char** argv, char**  /*envp*/)//236F70
 			return -1;
 		}
 #endif
+
+		if (!DlcStart())
+			return -1;
 
 		EventDispatcher::I = new EventDispatcher();
 

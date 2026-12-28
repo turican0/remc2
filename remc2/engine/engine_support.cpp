@@ -1,4 +1,5 @@
 #include "engine_support.h"
+#include "../dlc/DlcGame.h"
 #include "CommandLineParser.h"
 #include <string>
 #include <cstring>
@@ -37,7 +38,7 @@ std::string LevelsDirectory()
 std::string SaveDirectory()
 {
 	if (!unitTests)
-		return gameDataPath + "/SAVE";
+		return DlcSaveDirectory(gameDataPath + "/SAVE");
 	static const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("remc2-save-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 	std::filesystem::create_directories(dir);
 	return dir.string();

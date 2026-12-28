@@ -1,0 +1,369 @@
+#include "DlcGame.h"
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+
+#ifdef _MSC_VER
+#include <windows.h>
+#endif
+
+#include <nlohmann/json.hpp>
+
+#include "DlcData.h"
+#include "DlcMap.h"
+#include "DlcPlay.h"
+#include "../engine/CommandLineParser.h"
+#include "../engine/MenusAndIntros.h"
+#include "../engine/engine_support.h"
+#include "../engine/read_config.h"
+
+static std::unique_ptr<DlcData> playedDlc;
+static int playedLevel = 0;
+static std::unique_ptr<DlcPlay> play;
+static DlcProgress progress;
+static int lastLevel = -1; // played, for the map
+static bool lastWon = false;
+static std::set<std::string> shownMovies; // not again after a defeat
+static bool progressRead = false;
+static bool networkGame = false;
+static bool menuShown = false; // the main menu comes first, as in the original game
+static bool chosenLevel = false; // --dlc-level: straight into it
+
+// ---- tools ----
+
+// The game is a window program, the lines go to the console it was started from.
+static void OpenConsole()
+{
+#ifdef _MSC_VER
+	if (_fileno(stdout) < 0 && AttachConsole(ATTACH_PARENT_PROCESS))
+	{
+		FILE* file;
+		freopen_s(&file, "CONOUT$", "w", stdout);
+	}
+	SetConsoleOutputCP(CP_UTF8);
+#endif
+}
+
+static bool CheckDlc(const std::string& path)
+{
+	DlcData dlc;
+	std::vector<std::string> errors, warnings;
+	const bool good = dlc.Load(path, errors, warnings);
+	for (const std::string& error : errors)
+		printf("error: %s\n", error.c_str());
+	for (const std::string& warning : warnings)
+		printf("warning: %s\n", warning.c_str());
+	if (good)
+		printf("%s %s: %d levels, no errors\n", dlc.id.c_str(), dlc.version.c_str(), (int)dlc.levels.size());
+	return good;
+}
+
+int DlcTool()
+{
+	const std::string& name = CommandLineParams.GetDlcTool();
+	if (name.empty())
+		return -1;
+	OpenConsole();
+	std::string path = CommandLineParams.GetDlcPath(), error;
+	while (path.size() > 1 && (path.back() == '/' || path.back() == '\\'))
+		path.pop_back();
+	bool good = false;
+	if (name == "--check-dlc")
+		good = CheckDlc(path);
+	else if (name == "--pack-dlc")
+	{
+		const std::string file = path + ".binz";
+		good = CheckDlc(path) && DlcPackage::Pack(path, file, error);
+		if (good)
+			printf("%s was made\n", file.c_str());
+	}
+	else if (path.size() > 5 && path.compare(path.size() - 5, 5, ".binz") == 0)
+	{
+		const std::string folder = path.substr(0, path.size() - 5);
+		good = DlcPackage::Unpack(path, folder, error);
+		if (good)
+			printf("%s was made\n", folder.c_str());
+	}
+	else
+		error = path + " is not a .binz file";
+	if (!error.empty())
+		printf("error: %s\n", error.c_str());
+	fflush(stdout);
+	return good ? 0 : 1;
+}
+
+// ---- campaign ----
+
+static std::string ProgressFile() { return SaveDirectory() + "/campaign.json"; }
+
+// ---- game ----
+
+bool DlcStart()
+{
+	const std::string path = CommandLineParams.GetDlcPath();
+	if (path.empty())
+		return true;
+	auto dlc = std::make_unique<DlcData>();
+	std::vector<std::string> errors, warnings;
+	if (dlc->Load(path, errors, warnings))
+	{
+		const std::string& name = CommandLineParams.GetDlcLevel();
+		playedLevel = name.empty() ? dlc->startLevel : dlc->FindLevel(name);
+		if (playedLevel < 0)
+			errors.push_back("--dlc-level: there is no level " + name);
+	}
+	for (const std::string& warning : warnings)
+		Logger->warn("DLC: {}", warning);
+	if (!errors.empty())
+	{
+		std::string text;
+		for (size_t i = 0; i < errors.size(); i++)
+		{
+			Logger->error("DLC: {}", errors[i]);
+			if (i < 15)
+				text += errors[i] + "\n";
+			else if (i == 15)
+				text += "...";
+		}
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "DLC", text.c_str(), nullptr);
+		return false;
+	}
+	Logger->info("DLC {} {}, level {}", dlc->id, dlc->version, dlc->levels[playedLevel].name);
+	playedDlc = std::move(dlc);
+	chosenLevel = !CommandLineParams.GetDlcLevel().empty();
+	progress.open = playedLevel;
+	progressRead = false;
+	menuShown = false;
+	return true;
+}
+
+static void PlayMovieOf(const std::string& when, int level)
+{
+	if (level < 0)
+		return;
+	const auto movie = playedDlc->movies.find(when + playedDlc->levels[level].name);
+	if (movie != playedDlc->movies.end() && shownMovies.insert(movie->first).second)
+		DlcMovie(movie->second);
+}
+
+bool DlcNextLevel()
+{
+	if (chosenLevel)
+	{
+		chosenLevel = false;
+		return true;
+	}
+	if (!progressRead && !playedDlc->mapPicture.empty() && CommandLineParams.GetDlcLevel().empty())
+		progress.Load(*playedDlc, ProgressFile()); // the save folder was not known in DlcStart
+	progressRead = true;
+	if (!config_skip_screen)
+		if (shownMovies.insert("intro").second) // in place of the one of the original game
+		{
+			const auto movie = playedDlc->movies.find("intro");
+			DlcIntro(*playedDlc, movie == playedDlc->movies.end() ? std::string() : movie->second);
+		}
+	if (!menuShown && CommandLineParams.GetDlcLevel().empty())
+	{
+		menuShown = true;
+		return false;
+	}
+	PlayMovieOf("before:", progress.open);
+	if (playedDlc->mapPicture.empty())
+		return true;
+	const int level = DlcShowMap(*playedDlc, progress, lastLevel, lastWon);
+	lastWon = false; // the scores were shown
+	if (level < 0)
+		return false;
+	playedLevel = level;
+	return true;
+}
+
+bool DlcLevelOver(bool won)
+{
+	const DlcLevel& level = playedDlc->levels[playedLevel];
+	const bool map = !playedDlc->mapPicture.empty();
+	if (won)
+	{
+		const std::string next = play && !play->Next().empty() ? play->Next() : level.next;
+		progress.done.insert(level.name);
+		uint32_t* scores = levelScores_17DBC8 + 5 * std::min<int>(gameState_D41A4.levelnumber_43w, DlcLevelsOnMap); // 263AB0
+		std::copy(scores, scores + 5, progress.scores[level.name].begin());
+		PlayMovieOf("after:", playedLevel);
+		if (playedLevel == progress.open) // not a finished one once more
+			progress.open = playedDlc->FindLevel(next);
+		if (map && CommandLineParams.GetDlcLevel().empty())
+			progress.Save(*playedDlc, ProgressFile());
+	}
+	play.reset();
+	lastLevel = playedLevel;
+	lastWon = won;
+	if (won)
+		playedLevel = progress.open;
+	return map || (won && playedLevel >= 0);
+}
+
+bool DlcActive() { return playedDlc && !networkGame; }
+int DlcLevelNumber() { return playedLevel; }
+std::vector<uint8_t> DlcMenuMusic()
+{
+	std::vector<uint8_t> file;
+	if (DlcActive() && !playedDlc->menuMusic.empty())
+		playedDlc->package.Read(playedDlc->menuMusic, file);
+	return file;
+}
+
+void DlcMenuPicture(uint8_t* picture)
+{
+	if (DlcActive())
+		DlcMenuName(*playedDlc, picture);
+}
+
+// A new game goes on where the last one ended, a finished campaign starts again.
+static void OpenWithoutMap()
+{
+	if (!playedDlc->mapPicture.empty())
+		return;
+	if (progress.open < 0)
+	{
+		progress = DlcProgress();
+		progress.open = playedDlc->startLevel;
+		shownMovies = { "intro" };
+	}
+	playedLevel = progress.open;
+}
+
+void DlcToMenu()
+{
+	play.reset();
+	lastWon = false;
+	OpenWithoutMap();
+}
+
+void DlcSaveProgress(int slot) { progress.Save(*playedDlc, DlcMapSlotProgress(slot)); }
+
+void DlcLoadProgress(int slot)
+{
+	progress.Load(*playedDlc, DlcMapSlotProgress(slot));
+	progressRead = true;
+	lastLevel = -1;
+	OpenWithoutMap();
+}
+
+void DlcNetworkGame(bool played) { networkGame = played; }
+
+void DlcShapeLand(uint8_t* height) { DlcAddLand(playedDlc->levels[playedLevel], height); }
+
+void DlcLevelStart()
+{
+	play = std::make_unique<DlcPlay>(*playedDlc, playedDlc->levels[playedLevel], progress.values);
+	play->Start();
+}
+
+void DlcTick()
+{
+	if (play)
+		play->Tick();
+}
+
+void DlcNewEntity(size_t index)
+{
+	if (play)
+		play->NewEntity(index);
+}
+
+bool DlcStaysOut(type_entity_0x6E8E* entity) { return play && play->Spawned(entity); }
+bool DlcHeldWizard(type_entity_0x6E8E* wizard) { return play && play->Held(wizard); }
+
+std::string DlcScreenText(bool objective) { return !play ? std::string() : objective ? play->ObjectiveText() : play->Text(); }
+
+void DlcObjectiveTargets(std::vector<axis_3d>& places, bool& ground)
+{
+	if (play)
+		play->Targets(places, ground);
+}
+
+static std::string SaveFile(int file)
+{
+	return SaveDirectory() + "/SDLC" + std::to_string(file + 1) + ".DAT"; // as SLEV_55250
+}
+
+void DlcSaveLevel(int file)
+{
+	if (!play)
+		return;
+	const std::vector<uint8_t> data = play->Save();
+	std::ofstream out(std::filesystem::path(SaveFile(file)), std::ios::binary);
+	out.write((const char*)data.data(), (std::streamsize)data.size());
+	if (!out)
+		Logger->error("DLC: the script could not be saved to {}", SaveFile(file));
+}
+
+bool DlcLoadLevel(int file)
+{
+	std::ifstream in(std::filesystem::path(SaveFile(file)), std::ios::binary);
+	const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	if (play && play->Load(data))
+		return true;
+	Logger->error("DLC: {} is missing or of another version of the DLC", SaveFile(file));
+	return false;
+}
+
+std::string DlcSaveDirectory(const std::string& saveDirectory)
+{
+	if (!DlcActive())
+		return saveDirectory;
+	const std::string directory = saveDirectory + "/DLC/" + playedDlc->saveFolder;
+	std::error_code code;
+	std::filesystem::create_directories(directory, code);
+	return directory;
+}
+
+void DlcFillLevel(Type_Level_2FECE* to)
+{
+	const DlcLevel& from = playedDlc->levels[playedLevel];
+	memset((void*)to, 0, sizeof(*to));
+	to->word_2FECE = 2; // as in LEVELS.DAT
+	to->levelID_2FED0 = (uint16_t)(playedLevel + 1);
+	to->MapType = from.mapType == "cave" ? MapType_t::Cave : from.mapType == "night" ? MapType_t::Night : MapType_t::Day;
+	to->basicHeight_0x2FED3 = (uint8_t)from.caveHeight;
+	to->numberOfPlayers_0x2FED7 = 1;
+	const DlcGenerator& generator = from.generator;
+	to->seed_0x2FEE5 = (uint16_t)generator.seed;
+	to->offset_0x2FEE9 = (uint16_t)generator.offset;
+	to->raise_0x2FEED = (uint16_t)generator.raise;
+	to->gnarl_0x2FEF1 = (uint16_t)generator.gnarl;
+	to->river_0x2FEF5 = (uint32_t)generator.river;
+	to->lriver_0x2FEF9 = (uint16_t)generator.lriver;
+	to->source_0x2FEFD = (uint16_t)generator.source;
+	to->snLin_0x2FF01 = (uint16_t)generator.snLin;
+	to->snFlt_0x2FF05 = (uint16_t)generator.snFlt;
+	to->bhLin_0x2FF09 = (uint16_t)generator.bhLin;
+	to->bhFlt_0x2FF0D = (uint16_t)generator.bhFlt;
+	to->rkSte_0x2FF11 = (uint16_t)generator.rkSte;
+
+	type_entity_0x30311& start = to->entity_0x30311[1]; // the first one is not used by the game
+	start.type_0x30311 = 3;
+	start.subtype_0x30311 = 4;
+	start.axis2d_4.x = (uint16_t)from.start.x;
+	start.axis2d_4.y = (uint16_t)from.start.y;
+
+	for (int i = 0; i < DlcWizardCount; i++)
+	{
+		Type_WizardMapSettings_0x360D2& wizard = to->WizardMapSettings_0x360D2[i];
+		wizard.Aggression_0x360D5 = (int16_t)from.wizards[i].aggression;
+		wizard.Reflexes_0x360D9 = (int16_t)from.wizards[i].reflexes;
+		wizard.Perception_0x360DD = (int16_t)from.wizards[i].perception;
+		wizard.Life_0x3612F = (int16_t)(from.wizards[i].life * 256 / 100);
+		for (size_t spell = 0; spell < DlcSpells.size(); spell++)
+		{
+			wizard.StartingSpells_0x360E1x[spell] = i ? from.wizards[i].spells >> spell & 1 : from.allSpells;
+			wizard.spellLevels_0x360FBx[spell] = (uint8_t)((i ? from.wizards[i].spellLevel : from.spellLevel) - 1);
+		}
+	}
+	for (type_str_0x36442& stage : to->stages_0x36442)
+		stage.index_0 = -1; // the objectives belong to the script
+}

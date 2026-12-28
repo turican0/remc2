@@ -20,6 +20,7 @@
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
+#include "../dlc/DlcGame.h"
 type_SPELLS_BEGIN_BUFFER_str SPELLS_BEGIN_BUFFER_str[26] =
 { {0x03,0x00,{
 {0x000000FA,0x00000064,0x00000000,0x00000000,0x00000000,0x00BA,0x0005,0x00,0x00},
@@ -869,7 +870,7 @@ void InitialiseSpells_54A50(int playerIndex2, int playerIndex)//235a50
 		{
 			world_D41A0.players_0x2BDE[playerIndex].playerData_0x3E6_2BE4_12228.str_611.SpellLevels_0x41D_1053z.SpellIndex[result] = world_D41A0.terrain_2FECE.WizardMapSettings_0x360D2[tempPlayerIndex2].spellLevels_0x360FBx[result];
 		}
-		else if (gameState_D41A4.setting_byte1_22 & 8 || gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE)
+		else if (gameState_D41A4.setting_byte1_22 & 8 || gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE || DlcActive())
 		{
 			int tempByte0x360FB = world_D41A0.terrain_2FECE.WizardMapSettings_0x360D2[tempPlayerIndex2].spellLevels_0x360FBx[result];
 			if (world_D41A0.players_0x2BDE[playerIndex].playerData_0x3E6_2BE4_12228.str_611.SpellLevels_0x41D_1053z.SpellIndex[result] < tempByte0x360FB)
@@ -881,6 +882,8 @@ void InitialiseSpells_54A50(int playerIndex2, int playerIndex)//235a50
 					tempByte0x360FB = 2;
 				world_D41A0.players_0x2BDE[playerIndex].playerData_0x3E6_2BE4_12228.str_611.SpellLevels_0x41D_1053z.SpellIndex[result] = tempByte0x360FB;
 				world_D41A0.players_0x2BDE[playerIndex].playerData_0x3E6_2BE4_12228.str_611.SpellExperience_0x263_611x.SpellExperience[result] = SPELLS_BEGIN_BUFFER_str[result].subspell[tempByte0x360FB].xpos2_0x12 + 1;
+				if (DlcActive()) // 24E9C0 counts the level of a single player from this one
+					world_D41A0.players_0x2BDE[playerIndex].playerData_0x3E6_2BE4_12228.str_611.SpellExperience_0x263_611x.SpellExperience[result] = SPELLS_BEGIN_BUFFER_str[result].subspell[tempByte0x360FB].xpos1_E;
 			}
 		}
 		world_D41A0.players_0x2BDE[playerIndex].playerData_0x3E6_2BE4_12228.str_611.SpellIndexes_0x39B_923x.SpellIndex[i] = -1;

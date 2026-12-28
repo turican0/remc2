@@ -2,9 +2,21 @@
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
 #include <iostream>
 
 CommandLineParser CommandLineParams;
+
+// a .binz file or the folder of a DLC, also dropped on the program
+static bool IsDlcPath(const std::string& param)
+{
+	if (param.empty() || param[0] == '-')
+		return false;
+	std::string end = param.size() > 5 ? param.substr(param.size() - 5) : "";
+	std::transform(end.begin(), end.end(), end.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+	std::error_code error;
+	return end == ".binz" || std::filesystem::exists(std::filesystem::path(param) / "dlc.json", error);
+}
 
 CommandLineParser::CommandLineParser (int argc, char **argv) {
     this->Init(argc, argv);
@@ -58,6 +70,9 @@ void CommandLineParser::Init(int argc, char **argv) {
     m_set_objective = false;
     m_set_level = -1;
     m_custom_level_path = "";
+	m_dlc_path = "";
+	m_dlc_level = "";
+	m_dlc_tool = "";
     m_record_file = "";
     m_play_file = "";
     m_test_network_chng1 = false;
@@ -313,6 +328,13 @@ void CommandLineParser::InterpretParams() {
 		else if (param == "--custom_level") {
 			m_custom_level_path = *(++p);
 		}
+		else if ((param == "--dlc" || param == "--check-dlc" || param == "--pack-dlc" || param == "--unpack-dlc") && p + 1 != params.cend()) {
+			m_dlc_path = *(++p);
+			m_dlc_tool = param == "--dlc" ? "" : param;
+		}
+		else if (param == "--dlc-level" && p + 1 != params.cend()) {
+			m_dlc_level = *(++p);
+		}
 		else if (param == "-l" || param == "--log_level") {
 			m_log_level_str = *(++p);
 		}
@@ -322,6 +344,8 @@ void CommandLineParser::InterpretParams() {
 		else if (param == "--play_file") {
 			m_play_file = *(++p);
 		}
+		else if (m_dlc_path.empty() && IsDlcPath(param))
+			m_dlc_path = param;
 		else
 			m_unknown_params.push_back(param); // passed to MC1 (-game mc1/mc1hw/select)
     }

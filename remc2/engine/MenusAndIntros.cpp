@@ -1,4 +1,6 @@
 #include "MenusAndIntros.h"
+#include "../dlc/DlcGame.h"
+#include "../dlc/DlcMap.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -108,7 +110,7 @@ int32_t times_17DBB8[4]; // weak//times_17DBB8[0]
 
 char mainMenuState_17DBC6; // weak
 
-uint32_t levelScores_17DBC8[125];
+uint32_t levelScores_17DBC8[325];
 
 uint32_t secretLevelScores_17DDBC[26];
 
@@ -1002,6 +1004,17 @@ void Intros_76D10(char introType)//257d10
 		sprintf(introPath, "%s/%s", cdDataPath.c_str(), "INTRO/INTRO2.DAT");
 		PlayInfoFmv(1, 1, intro2SoundEvents_E192C, introPath);//E192C
 		break;
+	case 3: // with the movie and the name of the DLC
+		ShowWelcomeScreen_83850();
+		DlcIntroMovie();
+		LastPressedKey_1806E4 = 0;
+		DisplaySubtitles_D41C1 = 0;
+		DisplaySubtitles_D41C0 = 0;
+		sprintf(introPath, "%s/%s", cdDataPath.c_str(), "INTRO/INTRO2.DAT");
+		DlcTitleOpen(true);
+		PlayInfoFmv(1, 1, intro2SoundEvents_E192C, introPath);
+		DlcTitleOpen(false);
+		break;
 	}
 	VgaPalFadeInFadeOut_90B27(0, 0x10u, 0);
 	EndSample_8D8F0();
@@ -1034,8 +1047,10 @@ void MainMenu_76FA0()//257fa0
 	menuState_17DE38.savedGameIndex_17DF04 = -1;
 	menuState_17DE38.savedSmalltit_17DE44 = smalltitBuffer_E9C38;
 	SetCenterScreenForFlyAssistant_6EDB0();
-	StopMusic_8E020();//26f020
-	StartMusic_8E160(4, 0x7Fu);//26f160
+	if (!IsMenuMusicPlaying()) // of a DLC, it goes on from its map
+		StopMusic_8E020();//26f020
+	if (!DlcActive() || (!m_ExitMenuLoop_E29DC && (directStart_E29E1 || gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE))) // a DLC goes on to its intro or map at once
+		StartMusic_8E160(4, 0x7Fu);//26f160
 	x_WORD_17DE26 = 0;
 
 	if (!g_matchResultPending.empty())
@@ -1156,13 +1171,25 @@ void MainMenu_76FA0()//257fa0
 }
 
 //----- (00077350) --------------------------------------------------------
+// the levels over this one are secret
+static int LastMapLevel() { return DlcActive() ? DlcLevelsOnMap : 24; }
+
+static std::string MapSaveFile(int slot) { return DlcActive() ? DlcMapSlot(slot) : GetSaveGameFile(gameFolder.c_str(), slot); }
+
 bool NewGameDialog_77350(type_menuButtons_E1F84* a1x)//258350
 {
 	bool result=false;
 
+	if (DlcActive() && !DlcMapOpen()) // out of the main menu, its map comes then
+	{
+		m_ExitMenuLoop_E29DC = 1;
+		if (a1x)
+			a1x->state_4 = 0;
+		return true;
+	}
 	int endAction = 0;
 	mapNotMoving_E29D6 = false;
-	if (world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] & 2 && gameState_D41A4.levelnumber_43w == 24) {
+	if (world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] & 2 && gameState_D41A4.levelnumber_43w == 24 && !DlcMapOpen()) {
 		// show credits after finishing the last level
 		ShowEndCredits_833C0();
 	}
@@ -1183,6 +1210,8 @@ bool NewGameDialog_77350(type_menuButtons_E1F84* a1x)//258350
 		else
 			mapMenuState_17DB70.mapState_17DB8F = 1;
 		LoadHscreen_7A110(videoMode_180660, 6);//here init sprites
+		if (DlcMapOpen())
+			DlcMapPicture();
 		SetCursor_8CD27((*filearray_2aa18c[filearrayindex_POINTERSDATTAB].posistruct)[0]); //Set cursor to Null (Don't Draw)
 
 		ResetMouse_7B5A0();
@@ -1623,6 +1652,11 @@ signed int NewGameDialog_7E640(type_menuButtons_E1F84* a1x)//25f640
 		StopCdPlayback_86860(cdDrive_1803EC);
 		LoadAndDecompressDatFile_7AA70(dataPath, menuState_17DE38.gameWorldMap_17DE64, 0xB2C44 + 3, 0x87D80 + 3);
 		LoadAndDecompressDatFile_7AA70(0, 0, 0, 0);
+		if (DlcMapOpen())
+		{
+			DlcMapNew();
+			DlcMapPicture();
+		}
 		IsPlayingCDTrack_17E09D = 0;
 		world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].stateFlags_0_2BDE_11230.byte[2] = 0;
 		memset(&mapMenuState_17DB70, 0, 56);
@@ -1676,7 +1710,7 @@ bool LoadGameDialog_780F0(type_menuButtons_E1F84* menuButtons) //0x2590f0
 			strcpy(save_name, langStrings_E9C4C[414]);
 			menuState_17DE38.xx_BYTE_17DF14[index][41] = 0;
 			menuState_17DE38.xx_BYTE_17DF14[index][42] = 0;
-			std::string saveGameFilePath = GetSaveGameFile(gameFolder.c_str(), index + 1);
+			std::string saveGameFilePath = MapSaveFile(index + 1);
 			SEARCH_FILE = DataFileIO::CreateOrOpenFile(saveGameFilePath.c_str(), 512);
 			if (SEARCH_FILE != NULL)
 			{
@@ -1698,7 +1732,7 @@ bool LoadGameDialog_780F0(type_menuButtons_E1F84* menuButtons) //0x2590f0
 		if (drawScrollResult == 1 && menuState_17DE38.savedGameIndex_17DF04 > 0)
 		{
 			//Load Saved Game File
-			std::string loadFilePath = GetSaveGameFile(gameFolder.c_str(), menuState_17DE38.savedGameIndex_17DF04);
+			std::string loadFilePath = MapSaveFile(menuState_17DE38.savedGameIndex_17DF04);
 			FILE = DataFileIO::CreateOrOpenFile(loadFilePath.c_str(), 512);
 			if (FILE != NULL)
 			{
@@ -1754,6 +1788,10 @@ bool LoadGameDialog_780F0(type_menuButtons_E1F84* menuButtons) //0x2590f0
 							gameState_D41A4.levelnumber_43w = i;
 						i++;
 					}
+					if (DlcMapOpen())
+						DlcMapLoaded(menuState_17DE38.savedGameIndex_17DF04);
+					else if (DlcActive())
+						DlcLoadProgress(menuState_17DE38.savedGameIndex_17DF04);
 					mapMenuState_17DB70.mapState_17DB8F = 1;
 					memset(&levelDescription_17DE28, 0, 13);
 					mapMenuState_17DB70.selectedLevel_17DB8A = -1;
@@ -2453,7 +2491,7 @@ void PortalsUpdate_7DD70()//25ed70
 			mapScreenPortals_E17CC[levelIndex].spriteIndex_16 = 37;
 		mapScreenPortals_E17CC[levelIndex].state_19 = 0;
 	}
-	if (gameState_D41A4.levelnumber_43w > 0x18u)
+	if (gameState_D41A4.levelnumber_43w > LastMapLevel())
 	{
 		for (int ir = 0; secretMapScreenPortals_E2970[ir].activated_12; ir++)
 		{
@@ -2788,7 +2826,7 @@ char SaveGameDialog_78730(type_menuButtons_E1F84* a1x)//259730
 				v5 += 2;
 			} while (v7);*/
 			v56 = v45;
-			std::string saveGameFilePath = GetSaveGameFile(gameFolder.c_str(), v2);
+			std::string saveGameFilePath = MapSaveFile(v2);
 			file1 = DataFileIO::CreateOrOpenFile(saveGameFilePath.c_str(), 512);
 			if (file1 != NULL)
 			{
@@ -2820,7 +2858,7 @@ char SaveGameDialog_78730(type_menuButtons_E1F84* a1x)//259730
 				v9[1] = v12;
 				v9 += 2;
 			} while (v12);*/
-			std::string saveGameFilePath = GetSaveGameFile(gameFolder.c_str(), menuState_17DE38.savedGameIndex_17DF04);
+			std::string saveGameFilePath = MapSaveFile(menuState_17DE38.savedGameIndex_17DF04);
 			file2 = DataFileIO::CreateOrOpenFile(saveGameFilePath.c_str(), 546);
 			if (file2 != NULL)
 			{
@@ -2847,6 +2885,10 @@ char SaveGameDialog_78730(type_menuButtons_E1F84* a1x)//259730
 				DataFileIO::WriteFile_98CAA(file2, (uint8_t*)levelScores_17DBC8, 500);
 				DataFileIO::WriteFile_98CAA(file2, (uint8_t*)secretLevelScores_17DDBC, 100);
 				DataFileIO::Close(file2);
+				if (DlcMapOpen())
+					DlcMapSaved(menuState_17DE38.savedGameIndex_17DF04);
+				else if (DlcActive())
+					DlcSaveProgress(menuState_17DE38.savedGameIndex_17DF04);
 			}
 		}
 		menuState_17DE38.savedGameIndex_17DF04 = -1;
@@ -3013,7 +3055,7 @@ void DrawAnimTextsAndPlaySounds_7D400(__int16 posx, __int16 posy, char a4)//25e4
 	int index2 = -1;
 	int index3 = -1;
 	int time = j___clock();
-	for (int i = 0; mapAnimSprites_E26C8[i].x1_8; i++)
+	for (int i = 0; !DlcMapOpen() && mapAnimSprites_E26C8[i].x1_8; i++) // at the places of the original picture
 	{
 		if (mapScreenPortals_E17CC[24].activated_18 != 1 || mapAnimSprites_E26C8[i].firstFrame_12 != 85 && mapAnimSprites_E26C8[i].firstFrame_12 != 86)
 			DrawAnimSprite_81CA0(posx, posy, &mapAnimSprites_E26C8[i]);		
@@ -3299,7 +3341,7 @@ int NewGameDraw_7EAE0(int16_t* posx, int16_t* posy, __int16* portPosX, __int16* 
 						if (*posy > 480) *posy = 480;
 						if (*posx > 640) *posx = 640;
 						*a5 = 3;
-						if (jx < 24)
+						if (jx < LastMapLevel())
 						{
 							levelDescription_17DE28.posX_17DE30 = *posx;
 							levelDescription_17DE28.posY_17DE32 = *posy;
@@ -3328,7 +3370,7 @@ int NewGameDraw_7EAE0(int16_t* posx, int16_t* posy, __int16* portPosX, __int16* 
 			{
 				if (mapScreenPortals_E17CC[jx].activated_18 == 2)
 				{
-					if (jx < 24)
+					if (jx < LastMapLevel())
 					{
 						levelDescription_17DE28.posX_17DE30 = *posx;
 						levelDescription_17DE28.posY_17DE32 = *posy;
@@ -3407,7 +3449,7 @@ int NewGameDraw_7EAE0(int16_t* posx, int16_t* posy, __int16* portPosX, __int16* 
 		}
 		break;
 	case 4:
-		if (mapMenuState_17DB70.selectedLevel_17DB8A > 24)
+		if (mapMenuState_17DB70.selectedLevel_17DB8A > LastMapLevel())
 		{
 			Type_SecretMapScreenPortals_E2970* tempPortal = GetSecretAndActivedPortal2_824E0(mapMenuState_17DB70.selectedLevel_17DB8A);
 			if (tempPortal)
@@ -3479,7 +3521,8 @@ int NewGameDraw_7EAE0(int16_t* posx, int16_t* posy, __int16* portPosX, __int16* 
 					mapMenuState_17DB70.levelChosen_17DB8E = 0;
 				}
 			}
-			DrawRoundFrame_85CC3((uint16_t*)menuState_17DE38.borderBitmap_17DE5C);
+			if (!DlcMapOpen() || !DlcMapFrame())
+				DrawRoundFrame_85CC3((uint16_t*)menuState_17DE38.borderBitmap_17DE5C);
 			if (*a5 == 4)
 			{
 				DrawEndGameTable_82C20(mapMenuState_17DB70.selectedLevel_17DB8A);
@@ -3500,7 +3543,8 @@ int NewGameDraw_7EAE0(int16_t* posx, int16_t* posy, __int16* portPosX, __int16* 
 				if (result)
 					mapMenuState_17DB70.levelChosen_17DB8E = 0;
 			}
-			DrawRoundFrame_85CC3((unsigned __int16*)menuState_17DE38.borderBitmap_17DE5C);
+			if (!DlcMapOpen() || !DlcMapFrame())
+				DrawRoundFrame_85CC3((unsigned __int16*)menuState_17DE38.borderBitmap_17DE5C);
 			mapNotMoving_E29D6 = true;
 			if (*a5 == 4)
 			{
@@ -3581,7 +3625,7 @@ int NewGameDraw_7EAE0(int16_t* posx, int16_t* posy, __int16* portPosX, __int16* 
 							Type_SecretMapScreenPortals_E2970* tempPortal = GetSecretAndActivedPortal_824B0(gameState_D41A4.levelnumber_43w);
 							if (tempPortal && tempPortal->activated_12 == 2)
 								gameState_D41A4.setting_38545 |= 0x10u;
-							if (gameState_D41A4.levelnumber_43w == 24)
+							if (gameState_D41A4.levelnumber_43w == 24 && !DlcMapOpen())
 								gameState_D41A4.setting_38545 |= 0x20u;
 							found = true;
 							break;
@@ -3821,13 +3865,19 @@ void PresentLevelDescription_80C30(__int16 posX, __int16 posY, __int16 addWidth)
 		}
 		GetFont_6FC50(1);
 		uint8_t colorIndex = GetPaletteIndex_5BE80(menuState_17DE38.palette_17DE38x, 0x3Fu, 0x3Fu, 0x3Fu);
-		DrawTextWithBoarder_7FCB0(langStrings_E9C4C[23 + levelIdx_v3], posX + 4 * GetLetterWidth_6FC10(), posX + addWidth - 3 * GetLetterWidth_6FC10(), posY, 5, colorIndex, 1);
+		std::string description = DlcMapOpen() ? DlcMapDescription(levelIdx_v3) : std::string();
+		DrawTextWithBoarder_7FCB0(DlcMapOpen() ? description.data() : langStrings_E9C4C[23 + levelIdx_v3], posX + 4 * GetLetterWidth_6FC10(), posX + addWidth - 3 * GetLetterWidth_6FC10(), posY, 5, colorIndex, 1);
 		//"You must explore the outer Netherworlds while you learn its magic. Your first destination is the ancient city of Jahwl."+
 	}
-	if (levelDescription_17DE28.DisplayLevelDescriptionText_17DE34 != 3 && gameState_D41A4.OptionsSettingFlag_24 & 0x40 && !IsPlayingCDTrack_17E09D)
+	if (DlcMapOpen())
+		DlcMapSpoken(false);
+	const bool speech = gameState_D41A4.OptionsSettingFlag_24 & SPEECH_ENABLED || (DlcMapOpen() && !cdSpeechEnabled_E2A28); // a DLC has its own files
+	if (levelDescription_17DE28.DisplayLevelDescriptionText_17DE34 != 3 && speech && !IsPlayingCDTrack_17E09D)
 	{
 		IsPlayingCDTrack_17E09D = 1;
-		if ((signed __int16)levelIdx_v3 != -1)
+		if (DlcMapOpen())
+			DlcMapSpeak(levelIdx_v3);
+		else if ((signed __int16)levelIdx_v3 != -1)
 			PlayCDTrackSegmentNumber_86EB0(levelIdx_v3, 0, 0);
 	}
 }
@@ -4030,7 +4080,7 @@ void MapMenuPortalsDraw_81760()//262760
 	type_animStruct animStruct;
 	bool inArea = false;
 	bool firstPortal = false;
-	if (mapScreenPortals_E17CC[24].activated_18 == 1)//end game vulcan
+	if (mapScreenPortals_E17CC[24].activated_18 == 1 && !DlcMapOpen())//end game vulcan
 	{
 		temp_screen_buffer = pdwScreenBuffer_351628;
 		pdwScreenBuffer_351628 = menuState_17DE38.gameWorldMap_17DE64;
@@ -4118,7 +4168,7 @@ void MapMenuPortalsDraw_81760()//262760
 			if (mapScreenPortals_E17CC[k].activated_18 == 2)
 				break;
 		}
-		if (k < 24 && activated1)
+		if (k < LastMapLevel() && mapScreenPortals_E17CC[k].viewPortPosX_4 && activated1)
 		{
 			tempPortalPosX = mapScreenPortals_E17CC[activatedIndex].portalPosX_12 + menuSprites_17DED4[37].width_4 / 2;
 			tempPortalPosY = mapScreenPortals_E17CC[activatedIndex].portalPosY_14 + menuSprites_17DED4[37].height_5 / 2;
@@ -4425,6 +4475,28 @@ void PlayInGameFmv_82670()//263670
 		}
 	}
 	DisplaySubtitles_D41C1 = 0;
+}
+
+// a movie outside of its place in the campaign, for the DLC
+void PlayMovie(int cutScene)
+{
+	if (cutScene < 1 || cutScene > 6)
+	{
+		const MenuItem next = nextMenu_E29D8;
+		Intros_76D10(1);
+		nextMenu_E29D8 = next;
+		return;
+	}
+	char path[MAX_PATH];
+	snprintf(path, sizeof(path), "%s/INTRO/CUT%d.DAT", cdDataPath.c_str(), cutScene);
+	StopSubtitles_2EB40();
+	DisplaySubtitles_D41C1 = 0;
+	DisplaySubtitles_D41C0 = 0;
+	PlayInfoFmv(1, 1, cutScene_E16E0[cutScene - 1].pSoundEvent_0, path);
+	VgaPalFadeInFadeOut_90B27(0, 0x10u, 0);
+	EndSample_8D8F0();
+	StopMusic_8E020();
+	FadeClearBlit_7B5D0();
 }
 
 //----- (00083250) --------------------------------------------------------
@@ -4766,6 +4838,8 @@ void ShowWelcomeScreen_83850()//264850
 	LoadAndDecompressDatFile_7AA70(dataPath, smalltitBuffer_E9C38, 0x178E5F, 0x32B9);
 	LoadAndDecompressDatFile_7AA70(dataPath, *xadatapald0dat2.colorPalette_var28, 0x17C118, 0x300);
 	LoadAndDecompressDatFile_7AA70(cdDataPath.c_str(), nullptr, 0, 0);
+	if (DlcActive() && videoMode_180660 & 1)
+		DlcLogoName(smalltitBuffer_E9C38, (TColor*)*xadatapald0dat2.colorPalette_var28);
 	bool afterFade = false;
 	int time = j___clock();
 	LastPressedKey_1806E4 = 0;
@@ -4983,7 +5057,7 @@ void DrawAndSoundDragonAndFire_81EE0(__int16 a5, __int16 a6) //262ee0
 							dragonAnims_E20A4[index].anim_18.act2_8 = dragonAnims_E20A4[index].anim_18.begin_6;
 						dragonAnims_E20A4[index].time_0 = time;
 					}
-					if (mapScreenPortals_E17CC[24].activated_18 == 1) {
+					if (mapScreenPortals_E17CC[24].activated_18 == 1 && !DlcMapOpen()) {
 						int tempWidth = screenWidth_18062C;
 						int tempHeight = screenHeight_180624;
 						temp_screen_buffer = pdwScreenBuffer_351628;
@@ -5021,7 +5095,8 @@ void DrawEndGameTable_82C20(__int16 a1) //263c20
 	int y2 = 50;
 	EventDispatcher::I->DispatchEvent(EventType::E_SCENE_CHANGE, Scene::PREAMBLE_MENU);
 	if (a1 > -1) {
-		texts[0] = (char*)LevelsNames_D9204[a1];
+		std::string title = DlcMapOpen() ? DlcMapTitle(a1) : std::string();
+		texts[0] = DlcMapOpen() ? title.data() : (char*)LevelsNames_D9204[a1];
 		texts[1] = langStrings_E9C4C[386]; //Spells found
 		texts[2] = langStrings_E9C4C[385]; //Accuracy
 		texts[3] = langStrings_E9C4C[384]; //Creatures Killed
@@ -5030,7 +5105,7 @@ void DrawEndGameTable_82C20(__int16 a1) //263c20
 		v30x[0] = 0;
 		v30x[1] = 0;
 		v30x[7] = 0;
-		if (a1 > 24) {
+		if (a1 > LastMapLevel()) {
 			int portalIndex = 0;
 			while (secretMapScreenPortals_E2970[portalIndex].activated_12) {
 				if (a1 == secretMapScreenPortals_E2970[portalIndex].levelNumber_6) {
@@ -6976,6 +7051,7 @@ void LoadHscreen_7A110(char a1, char a2)//25b110
 				LoadFixedFonts(0, (char*)"4b");
 				LoadFixedFonts(3, (char*)"FONT1");
 			}
+			DlcMenuPicture(smalltitBuffer_E9C38);
 			break;
 		case 6://adress 25b533
 			menuState_17DE38.fontData_17DE54 = &gameState_D41A4.pointer_0xE2_heapbuffer_226[0x4D54A + 301787];//(uint8_t*)x_DWORD_17DE48c + 301787;//49adb * //44ffef
@@ -7710,7 +7786,7 @@ void ActivateSecretPortal_82AB0(unsigned __int8 a1)//263ab0
 	//int v6; // eax
 	int v7; // edx
 
-	if (a1 > 0x18u)
+	if (a1 > LastMapLevel())
 	{
 		//v4 = x_WORD_E2970;
 		int v4i = 0;

@@ -7,6 +7,8 @@
 #include "awe32/Awe32Rom.h"
 
 #include <adlmidi.h>
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <atomic>
 #include <filesystem>
@@ -47,6 +49,7 @@ bool awe32Music = false;
 bool useMagicCarpet1Music = false;
 bool awe32GmIntroMusic = true;
 int awe32BufferMs = 200;
+int dlcSpeechVolume = 180;
 static std::string awe32RomPath;
 static std::string musicWarning;//shown in the game when the AWE32 music could not be used
 
@@ -408,6 +411,7 @@ void clean_up_sound()
 	}
 
 	//Quit SDL_mixer
+	StopMenuMusic();
 	if (awe32Music)
 		Mix_HookMusic(nullptr, nullptr);
 	Mix_CloseAudio();
@@ -1239,6 +1243,148 @@ bool PlayCdTrackSegment(uint8_t trackIdx, int32_t startPosMs, int32_t lengthMs)
 	{
 		return false;
 	}
+}
+
+// The recordings of DLCs differ, all of them are raised to dlcSpeechVolume percent of the original speech.
+static void RaiseSpeech(Mix_Chunk* chunk)
+{
+	const double volume = dlcSpeechVolume / 100.0;
+	const double speechPower = 0.029 * volume * volume; // -15.4 dB, mean of TRACK02 to TRACK20 without the pauses
+	const double maxGain = 4 * (std::max)(1.0, volume);
+	constexpr double peak = 32000;
+	constexpr size_t block = 2 * 441; // stereo samples of 10 ms
+	int frequency = 0, channels = 0;
+	Uint16 format = 0;
+	if (!Mix_QuerySpec(&frequency, &format, &channels) || format != AUDIO_S16SYS)
+		return;
+	int16_t* samples = (int16_t*)chunk->abuf;
+	const size_t blocks = chunk->alen / sizeof(int16_t) / block;
+	std::vector<double> power(blocks), even(blocks, 1), gain(blocks + 1, 1);
+	for (size_t i = 0; i < blocks; i++)
+	{
+		for (size_t j = 0; j < block; j++)
+			power[i] += (double)samples[i * block + j] * samples[i * block + j];
+		power[i] /= 32768.0 * 32768.0 * block;
+	}
+	const auto mean = [](const std::vector<double>& values, double above)
+	{
+		double sum = 0;
+		size_t count = 0;
+		for (const double one : values)
+			if (one > above)
+			{
+				sum += one;
+				count++;
+			}
+		return count ? sum / count : 0;
+	};
+	double loudness = mean(power, mean(power, 1e-5) / 10);
+	if (volume > 1 && loudness > 0) // louder than the original: the syllables are made more even, the peaks have no room
+	{
+		const auto around = [blocks](const std::vector<double>& values, size_t i) // 110 ms
+		{
+			const size_t first = i < 5 ? 0 : i - 5, last = (std::min)(blocks - 1, i + 5);
+			double sum = 0;
+			for (size_t j = first; j <= last; j++)
+				sum += values[j];
+			return sum / (last - first + 1);
+		};
+		std::vector<double> step(blocks, 1);
+		for (size_t i = 0; i < blocks; i++)
+		{
+			const double here = around(power, i);
+			if (here >= loudness / 100)
+				step[i] = std::clamp(std::pow(loudness / here, 0.25), 0.5, 1.6);
+		}
+		for (size_t i = 0; i < blocks; i++)
+			even[i] = around(step, i);
+		for (size_t i = 0; i < blocks; i++)
+			power[i] *= even[i] * even[i];
+		loudness = mean(power, mean(power, 1e-5) / 10);
+	}
+	if (loudness <= 0 || (volume >= 1 && loudness >= speechPower))
+		return;
+	const double wanted = (std::min)(maxGain, std::sqrt(speechPower / loudness));
+	for (size_t i = 0; i < blocks; i++)
+	{
+		int loudest = 1;
+		for (size_t j = 0; j < block; j++)
+			loudest = (std::max)(loudest, std::abs((int)samples[i * block + j]));
+		gain[i] = (std::min)(wanted * even[i], peak / loudest);
+	}
+	gain[blocks] = blocks ? gain[blocks - 1] : 1;
+	std::vector<double> smooth(gain); // at the start of each block, so no block is over its own gain
+	for (size_t i = 1; i <= blocks; i++)
+		smooth[i] = (std::min)(gain[i - 1], gain[i]);
+	for (size_t i = 1; i <= blocks; i++)
+		smooth[i] = (std::min)(smooth[i], smooth[i - 1] * 1.05);
+	for (size_t i = blocks; i > 0; i--)
+		smooth[i - 1] = (std::min)(smooth[i - 1], smooth[i] * 1.1);
+	for (size_t i = 0; i < blocks; i++)
+		for (size_t j = 0; j < block; j++)
+		{
+			const double now = smooth[i] + (smooth[i + 1] - smooth[i]) * (double)(j / 2) / (block / 2);
+			samples[i * block + j] = (int16_t)std::clamp(samples[i * block + j] * now, -32768.0, 32767.0);
+		}
+}
+
+static Mix_Music* menuMusic = nullptr;
+static std::vector<uint8_t> menuMusicFile; // SDL_mixer reads it while it plays
+
+bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume)
+{
+	if (unitTests)
+		return false;
+	StopMenuMusic();
+	menuMusicFile = sound;
+	menuMusic = Mix_LoadMUS_RW(SDL_RWFromConstMem(menuMusicFile.data(), (int)menuMusicFile.size()), 1);
+	if (!menuMusic)
+	{
+		Logger->warn("DLC: the music of the menu can not be played: {}", Mix_GetError());
+		return false;
+	}
+	Mix_HaltMusic();
+	if (awe32Music)
+		Mix_HookMusic(nullptr, nullptr); // the hook is in place of the music of the mixer
+	Mix_VolumeMusic(std::clamp(volume, 0, 127));
+	if (Mix_PlayMusic(menuMusic, -1) == 0)
+		return true;
+	StopMenuMusic();
+	return false;
+}
+
+void SetMenuMusicVolume(int volume)
+{
+	if (menuMusic)
+		Mix_VolumeMusic(std::clamp(volume, 0, 127));
+}
+
+bool IsMenuMusicPlaying() { return menuMusic != nullptr; }
+
+void StopMenuMusic()
+{
+	if (!menuMusic)
+		return;
+	Mix_HaltMusic();
+	Mix_FreeMusic(menuMusic);
+	menuMusic = nullptr;
+	menuMusicFile.clear();
+	Mix_VolumeMusic(settingsMusicVolume);
+	if (awe32Music)
+		Mix_HookMusic(awe32MusicHook, nullptr);
+}
+
+bool PlaySpeech(const std::vector<uint8_t>& sound, int volume)
+{
+	Mix_HaltChannel(maxSimultaniousSounds);
+	ClearCdTrackSegment();
+	m_ptrSpeechBytesOffSet = 0;
+	m_ptrSpeechChunk = Mix_LoadWAV_RW(SDL_RWFromConstMem(sound.data(), (int)sound.size()), 1);
+	if (!m_ptrSpeechChunk)
+		return false;
+	RaiseSpeech(m_ptrSpeechChunk);
+	m_ptrSpeechChunk->volume = (uint8_t)std::clamp(volume, 0, 127);
+	return Mix_PlayChannel(maxSimultaniousSounds, m_ptrSpeechChunk, 0) >= 0;
 }
 
 bool IsCdTrackPlaying()

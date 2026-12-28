@@ -1,4 +1,5 @@
 #include "Creatures.h"
+#include "../dlc/DlcGame.h"
 #include "EventsFunctions.h"
 #include "Castle.h"
 #include "Effects.h"
@@ -6138,7 +6139,7 @@ void TownieWander_23340(type_entity_0x6E8E* a1x)//204340
 				a1x->roll_0x20_32 = Maths::GetYawAngle_581E0(&a1x->position_0x4C_76, &v12x->position_0x4C_76);
 				goto LABEL_43;
 			}
-			if ((signed int)v12x->minSpeed_0x84_132 > v12x->param_0x10_16)
+			if ((signed int)v12x->minSpeed_0x84_132 > v12x->param_0x10_16 && !DlcStaysOut(a1x))
 			{
 				a1x->param_0x10_16 = 1;
 				//LOBYTE(j) = 108;
@@ -6366,7 +6367,7 @@ void TraderWander_237B0(type_entity_0x6E8E* a1x)//2047b0
 				a1x->roll_0x20_32 = Maths::GetYawAngle_581E0(&a1x->position_0x4C_76, &v13x->position_0x4C_76);
 				goto LABEL_44;
 			}
-			if (v13x->minSpeed_0x84_132 > v13x->param_0x10_16)
+			if (v13x->minSpeed_0x84_132 > v13x->param_0x10_16 && !DlcStaysOut(a1x))
 			{
 				a1x->param_0x10_16 = 1;
 				//LOBYTE(v1) = 116;

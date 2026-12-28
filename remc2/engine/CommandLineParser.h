@@ -102,6 +102,9 @@ class CommandLineParser {
 		int16_t GetSetLevel() const { return m_set_level; };
 		uint32_t GetMaxRegressionsSteps() const { return m_max_regressions_steps;};
 		std::string GetCustomLevelPath() const { return m_custom_level_path; };
+		const std::string& GetDlcPath() const { return m_dlc_path; };
+		const std::string& GetDlcLevel() const { return m_dlc_level; };
+		const std::string& GetDlcTool() const { return m_dlc_tool; }; // --check-dlc, --pack-dlc or --unpack-dlc
 		std::string GetLogLevelStr() const { return m_log_level_str; };
 		std::string GetRecordingPath() const { return m_record_file; };
 		std::string GetPlaybackPath() const { return m_play_file; };
@@ -176,6 +179,9 @@ class CommandLineParser {
         uint16_t m_set_level;
 		uint32_t m_max_regressions_steps;
         std::string m_custom_level_path;
+		std::string m_dlc_path;
+		std::string m_dlc_level;
+		std::string m_dlc_tool;
 		std::string m_log_level_str;
 		std::string m_record_file;
 		std::string m_play_file;

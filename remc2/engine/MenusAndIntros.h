@@ -253,7 +253,7 @@ extern char langLoaded_E29E0;
 extern uint8_t* memoryBufferAlloc_E9C3C;
 extern int32_t times_17DBB8[4];
 extern char mainMenuState_17DBC6;
-extern uint32_t levelScores_17DBC8[125];
+extern uint32_t levelScores_17DBC8[325]; // 125 in the original game, more for the DLC
 extern uint32_t secretLevelScores_17DDBC[26];
 extern char IsPlayingCDTrack_17E09D;
 
@@ -376,3 +376,4 @@ Type_SecretMapScreenPortals_E2970* GetSecretAndActivedPortal_824B0(__int16 actLe
 void ActivateSecretPortal_82AB0(unsigned __int8 a1);
 void DrawRoundFrame_85CC3(/*unsigned int a1, int a2, */unsigned __int16* a3);
 extern Type_CutScene_E16E0 cutScene_E16E0[];
+void PlayMovie(int cutScene); // 1 to 6, 0 intro

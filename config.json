@@ -51,6 +51,7 @@
 					"useMagicCarpet1Music: set to true to use Original Magic Carpet music midi tracks. Requires awe32 music type set",
 					"awe32GmIntroMusic: the intro and the cutscenes play the General MIDI version of the XMI music through the AWE32 emulation, the game keeps the AWE32 version",
 					"awe32BufferMs: how many ms the AWE32 emulation renders ahead (100-2000), raise it when the music crackles (debug build); the music starts this much later",
+					"dlcSpeechVolume: the loudness of the speech of DLCs in percent of the original speech (10-250), over about 200 only the quiet syllables rise",
 					"oggFolder: folder for ogg music tracks, uses less CPU than AWE32 Emulation",
 					"oggMusicAlternative: set to true to use alternative ogg sound tracks",
 					"paths: the folders of each game (name), path: speechFolder, oggFolder, awe32RomFolder (key, value)"
@@ -87,6 +88,7 @@
 				"useMagicCarpet1Music": false,
 				"awe32GmIntroMusic": true,
 				"awe32BufferMs": 200,
+				"dlcSpeechVolume": 180,
 				"oggMusicAlternative": false
 			},
 			"graphics": {

@@ -26,6 +26,7 @@
 #include "ConvertMapInfo.h"
 #include "MouseOnOff.h"
 #include "PrintMessages.h"
+#include "../dlc/DlcGame.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
 
@@ -1739,6 +1740,8 @@ type_entity_0x6E8E* NewEvent_4A050()//22b050
 	if (world_D41A0.freeEntityCount_0x35 >= 0)
 	{
 		memset(world_D41A0.freeEntities_0x246[world_D41A0.freeEntityCount_0x35], 0, sizeof(type_entity_0x6E8E));
+		if (DlcActive())
+			DlcNewEntity(world_D41A0.freeEntities_0x246[world_D41A0.freeEntityCount_0x35] - world_D41A0.entities_0x6E8E);
 		spellTableOverrun[world_D41A0.freeEntities_0x246[world_D41A0.freeEntityCount_0x35] - world_D41A0.entities_0x6E8E] = false;
 		world_D41A0.freeEntities_0x246[world_D41A0.freeEntityCount_0x35]->maxLife_0x4 = 300;
 		world_D41A0.freeEntities_0x246[world_D41A0.freeEntityCount_0x35]->flags_0xc_12_15.dword = 8;
@@ -1766,6 +1769,8 @@ type_entity_0x6E8E* NewEvent_4A050()//22b050
 		SetMapEntity_57E50(world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6]);
 		world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6]->class_0x3F_63 = 0;
 		memset(world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6], 0, sizeof(type_entity_0x6E8E));
+		if (DlcActive())
+			DlcNewEntity(world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6] - world_D41A0.entities_0x6E8E);
 		spellTableOverrun[world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6] - world_D41A0.entities_0x6E8E] = false;
 		world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6]->maxLife_0x4 = 300;
 		world_D41A0.freeEntities2_0x11EA[world_D41A0.freeEntityCount2_0x11e6]->flags_0xc_12_15.dword = 8;
@@ -1798,11 +1803,13 @@ void CallUpdateFunction_4A190(uint32_t adress, type_entity_0x6E8E* a1_6E8E)//pre
 	switch (adress)
 	{
 	case 0x1f3910: {
-		UpdateWizardAi_12910(a1_6E8E);
+		if (!DlcActive() || !DlcHeldWizard(a1_6E8E))
+			UpdateWizardAi_12910(a1_6E8E);
 		break;
 	}
 	case 0x1f3a70: {
-		UpdateWizardAiState_12A70(a1_6E8E);
+		if (!DlcActive() || !DlcHeldWizard(a1_6E8E))
+			UpdateWizardAiState_12A70(a1_6E8E);
 		break;
 	}
 	case 0x1f3e70: {
@@ -8349,6 +8356,8 @@ void UpdateEntities_57730()//238730
 		if (world_D41A0.buildingCheckEntity_0x3654A)
 			EmuCheckNearbyEntities_21F60(Entities_EA3E4[world_D41A0.buildingCheckEntity_0x3654A]);
 	}
+	if (DlcActive() && !(gameState_D41A4.OptionsSettingFlag_24 & GAME_PAUSED))
+		DlcTick();
 }
 
 int debug_CopyEntityPosition_57CF0 = 0;

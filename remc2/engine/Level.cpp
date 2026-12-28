@@ -1,3 +1,4 @@
+#include "../dlc/DlcGame.h"
 #include "Level.h"
 #include <memory>
 #include "EventsFunctions.h"
@@ -335,6 +336,8 @@ bool LoadLevel_555D0(uint8_t fileindex, int levelindex, bool loadRegressionTest)
 					CreatePlayerSpellEntities_55AB0(&world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc]);
 					ReloadLevelTmaps_71990();
 					FlvInitSet_473B0();
+					if (DlcActive() && !DlcLoadLevel(fileindex))
+						readSuccess = false;
 				}
 			}
 		}
@@ -447,6 +450,8 @@ bool SaveLevel_55080(uint8_t savefileindex, int32_t LevelNumber, char* savefilei
 			success = SaveLevelSMAP_55320(savefileindex, savefileindex2);
 			if (success)
 				success = SaveLevelSVER_55450(savefileindex, LevelNumber, savefileindex2);
+			if (success && DlcActive())
+				DlcSaveLevel(savefileindex);
 		}
 		ConvertObjectivePointers_55100(2);
 		RebuildEntityLists_49F90();
@@ -543,6 +548,8 @@ void GenerateLevelFeatures_49270(Type_Level_2FECE* terrain)//22a270
 	if (CommandLineParams.DoDebugSequences()) {
 		add_compare(0x22A288, CommandLineParams.DoDebugafterload());
 	}
+	if (DlcActive())
+		DlcLevelStart();
 }
 
 static std::string MapTypeFolder(MapType_t mt)
@@ -763,7 +770,7 @@ static bool PatchFont(
 // the extended fonts set in config.json; Czech and Polish need them always
 bool UseExtendedFonts()
 {
-	if (extendedFonts)
+	if (extendedFonts || DlcActive())
 		return true;
 	if (PackedGameData() || CommandLineParams.DoTestRegression())
 		return false;
@@ -3135,6 +3142,13 @@ type_entity_0x6E8E* AddSwitch31atyp_50FF0(axis_3d* position)//231ff0
 //----- (000533B0) --------------------------------------------------------
 char LevelDecompress_533B0(int16 levelIndex, Type_Level_2FECE* levelData, std::string customLevelPath)//2343b0
 {
+	if (DlcActive())
+	{
+		DlcFillLevel(levelData);
+		LevelInit_56C00(levelData);
+		SetLevelId_53590(levelData);
+		return 1;
+	}
 	if (levelIndex < 1000)
 	{
 		std::string levelDataPath = LevelsDirectory() + "/LEVELS.DAT";
@@ -4123,7 +4137,7 @@ void PresentObjective_59820()//23a820
 
 	if (world_D41A0.objectiveBoxCounter_0x36E04)
 	{
-		if (world_D41A0.objectiveBoxCounter_0x36E04-- == 1)
+		if (world_D41A0.objectiveBoxCounter_0x36E04-- == 1 && !DlcActive())
 			UpdateObjectiveHelp_88BA0();
 	}
 	if (gameState_D41A4.setting_38545 & 0x40 && GetCdTrackStatus_86180(cdDrive_1803EC) == 256)
@@ -4133,7 +4147,7 @@ void PresentObjective_59820()//23a820
 		v3 = world_D41A0.tempObjective_0x36E02;
 		if (v3)
 		{
-			if (gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE)
+			if (gameState_D41A4.setting_byte1_22 & Setting::MULTIPLAYER_MODE || DlcActive())
 			{
 			LABEL_38:
 				world_D41A0.tempObjective_0x36E02 = 0;

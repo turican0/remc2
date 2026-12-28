@@ -1,4 +1,5 @@
 #include "Animation.h"
+#include "../dlc/DlcMap.h"
 #include "EventsFunctions.h"
 #include "CommandLineParser.h"
 #include "GameUI.h"
@@ -280,6 +281,7 @@ void DrawFrame_75E70()//256e70
 	FliChunkHeader chunkHeader;
 	uint8_t* chunkStreamPos;
 	bool paletteChanged = false;
+	DlcTitleName((uint8_t*)framebuffer_E12F4x, unk_17D838x, ActualKeyframe_17DB60, false);
 	chunkStream_17DB50 = smalltitBuffer_E9C38;
 	frameInfoText_17D738[0] = 0;
 	if (chunkType_17D724 == 0xf100)
@@ -362,6 +364,7 @@ void DrawFrame_75E70()//256e70
 	}
 	else
 	{
+		DlcTitleName((uint8_t*)framebuffer_E12F4x, unk_17D838x, ActualKeyframe_17DB60, true);
 		VgaBlit320_90478(UINT8_MAX);
 	}
 }

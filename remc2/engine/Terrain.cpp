@@ -18,6 +18,7 @@
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
+#include "../dlc/DlcGame.h"
 
 
 #define FIX_SetHeightmapByBuilding_48B90// - when set game have error, but compactible with original
@@ -46,6 +47,8 @@ void GenerateLevelMap_43830(Type_Level_2FECE* a2x)//224830
 	DecompressTerrainMapLevel_B5E70(rand2_17B4E0, a2x->offset_0x2FEE9, a2x->raise_0x2FEED, a2x->gnarl_0x2FEF1);
 
 	TruncTerrainHeight_44DB0(mapEntityIndex_15B4E0, mapHeightmap_11B4E0);//225db0 //trunc and create
+	if (DlcActive())
+		DlcShapeLand(mapHeightmap_11B4E0);
 
 	memset((void*)mapEntityIndex_15B4E0, 0, 0x20000);
 	MarkLandAndRivers_44E40(a2x->river_0x2FEF5, a2x->lriver_0x2FEF9);//225e40 //add any fields

@@ -190,6 +190,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\MC2\music-ogg" "$(TargetDir)MC2\music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\music-ogg" "$(TargetDir)MC1\music-ogg\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\MC2\graphics\fixed\fonts" "$(TargetDir)MC2\graphics\fixed\fonts\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\graphics" "$(TargetDir)MC1\graphics\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\languages" "$(TargetDir)MC1\languages\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\sound\awe32data" "$(TargetDir)sound\awe32data\" /S /Y
@@ -228,6 +229,7 @@
       <Command>
         XCOPY "$(SolutionDir)enhancedassets\MC2\music-ogg" "$(TargetDir)MC2\music-ogg\" /S /Y
         XCOPY "$(SolutionDir)enhancedassets\MC1\music-ogg" "$(TargetDir)MC1\music-ogg\" /S /Y
+        XCOPY "$(SolutionDir)enhancedassets\MC2\graphics\fixed\fonts" "$(TargetDir)MC2\graphics\fixed\fonts\" /S /Y
         XCOPY "$(SolutionDir)enhancedassets\MC1\graphics" "$(TargetDir)MC1\graphics\" /S /Y
         XCOPY "$(SolutionDir)enhancedassets\MC1\languages" "$(TargetDir)MC1\languages\" /S /Y
         XCOPY "$(SolutionDir)enhancedassets\sound\awe32data" "$(TargetDir)sound\awe32data\" /S /Y
@@ -268,6 +270,7 @@
 		XCOPY "$(SolutionDir)remc2\font" "$(TargetDir)font\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC2\music-ogg" "$(TargetDir)MC2\music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\music-ogg" "$(TargetDir)MC1\music-ogg\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\MC2\graphics\fixed\fonts" "$(TargetDir)MC2\graphics\fixed\fonts\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\graphics" "$(TargetDir)MC1\graphics\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\languages" "$(TargetDir)MC1\languages\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\sound\awe32data" "$(TargetDir)sound\awe32data\" /S /Y
@@ -310,6 +313,7 @@
 		XCOPY "$(SolutionDir)remc2\font" "$(TargetDir)font\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC2\music-ogg" "$(TargetDir)MC2\music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\music-ogg" "$(TargetDir)MC1\music-ogg\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\MC2\graphics\fixed\fonts" "$(TargetDir)MC2\graphics\fixed\fonts\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\graphics" "$(TargetDir)MC1\graphics\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\languages" "$(TargetDir)MC1\languages\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\sound\awe32data" "$(TargetDir)sound\awe32data\" /S /Y
@@ -339,6 +343,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\MC2\music-ogg" "$(TargetDir)MC2\music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\music-ogg" "$(TargetDir)MC1\music-ogg\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\MC2\graphics\fixed\fonts" "$(TargetDir)MC2\graphics\fixed\fonts\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\graphics" "$(TargetDir)MC1\graphics\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\languages" "$(TargetDir)MC1\languages\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\sound\awe32data" "$(TargetDir)sound\awe32data\" /S /Y
@@ -364,6 +369,7 @@
       <Command>
 		XCOPY "$(SolutionDir)enhancedassets\MC2\music-ogg" "$(TargetDir)MC2\music-ogg\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\music-ogg" "$(TargetDir)MC1\music-ogg\" /S /Y
+		XCOPY "$(SolutionDir)enhancedassets\MC2\graphics\fixed\fonts" "$(TargetDir)MC2\graphics\fixed\fonts\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\graphics" "$(TargetDir)MC1\graphics\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\MC1\languages" "$(TargetDir)MC1\languages\" /S /Y
 		XCOPY "$(SolutionDir)enhancedassets\sound\awe32data" "$(TargetDir)sound\awe32data\" /S /Y
@@ -374,6 +380,10 @@
   <ItemGroup>
     <ClInclude Include="dlc\DlcApi.h" />
     <ClInclude Include="dlc\DlcData.h" />
+    <ClInclude Include="dlc\DlcLand.h" />
+    <ClInclude Include="dlc\DlcMap.h" />
+    <ClInclude Include="dlc\DlcPlay.h" />
+    <ClInclude Include="dlc\DlcGame.h" />
     <ClInclude Include="dlc\DlcPackage.h" />
     <ClInclude Include="dlc\McsScript.h" />
     <ClInclude Include="build_config.h" />
@@ -559,6 +569,10 @@
   <ItemGroup>
     <ClCompile Include="dlc\DlcApi.cpp" />
     <ClCompile Include="dlc\DlcData.cpp" />
+    <ClCompile Include="dlc\DlcLand.cpp" />
+    <ClCompile Include="dlc\DlcMap.cpp" />
+    <ClCompile Include="dlc\DlcPlay.cpp" />
+    <ClCompile Include="dlc\DlcGame.cpp" />
     <ClCompile Include="dlc\DlcPackage.cpp" />
     <ClCompile Include="dlc\McsCompiler.cpp" />
     <ClCompile Include="dlc\McsMachine.cpp" />
