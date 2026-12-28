@@ -181,6 +181,10 @@ source_group("Source Files\\engine" FILES ${SOURCE_FILES_ENGINE})
 set(SOURCE_FILES_DLC
     "dlc/DlcApi.cpp"
     "dlc/DlcApi.h"
+    "dlc/DlcData.cpp"
+    "dlc/DlcData.h"
+    "dlc/DlcPackage.cpp"
+    "dlc/DlcPackage.h"
     "dlc/McsCompiler.cpp"
     "dlc/McsMachine.cpp"
     "dlc/McsScript.h"

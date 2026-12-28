@@ -373,6 +373,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="dlc\DlcApi.h" />
+    <ClInclude Include="dlc\DlcData.h" />
+    <ClInclude Include="dlc\DlcPackage.h" />
     <ClInclude Include="dlc\McsScript.h" />
     <ClInclude Include="build_config.h" />
     <ClInclude Include="engine\Animation.h" />
@@ -556,6 +558,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dlc\DlcApi.cpp" />
+    <ClCompile Include="dlc\DlcData.cpp" />
+    <ClCompile Include="dlc\DlcPackage.cpp" />
     <ClCompile Include="dlc\McsCompiler.cpp" />
     <ClCompile Include="dlc\McsMachine.cpp" />
     <ClCompile Include="engine\Animation.cpp" />

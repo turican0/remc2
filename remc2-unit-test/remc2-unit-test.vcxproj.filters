@@ -5,6 +5,9 @@
     <ClCompile Include="portability\fcaseopenUT.cpp">
       <Filter>portability</Filter>
     </ClCompile>
+    <ClCompile Include="dlc\DlcDataUT.cpp">
+      <Filter>dlc</Filter>
+    </ClCompile>
     <ClCompile Include="dlc\McsScriptUT.cpp">
       <Filter>dlc</Filter>
     </ClCompile>

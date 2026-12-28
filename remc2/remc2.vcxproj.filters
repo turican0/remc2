@@ -66,6 +66,12 @@
     <ClInclude Include="dlc\DlcApi.h">
       <Filter>Header Files\dlc</Filter>
     </ClInclude>
+    <ClInclude Include="dlc\DlcData.h">
+      <Filter>Header Files\dlc</Filter>
+    </ClInclude>
+    <ClInclude Include="dlc\DlcPackage.h">
+      <Filter>Header Files\dlc</Filter>
+    </ClInclude>
     <ClInclude Include="dlc\McsScript.h">
       <Filter>Header Files\dlc</Filter>
     </ClInclude>
@@ -471,6 +477,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dlc\DlcApi.cpp">
+      <Filter>Source Files\dlc</Filter>
+    </ClCompile>
+    <ClCompile Include="dlc\DlcData.cpp">
+      <Filter>Source Files\dlc</Filter>
+    </ClCompile>
+    <ClCompile Include="dlc\DlcPackage.cpp">
       <Filter>Source Files\dlc</Filter>
     </ClCompile>
     <ClCompile Include="dlc\McsCompiler.cpp">
