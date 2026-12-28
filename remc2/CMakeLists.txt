@@ -178,6 +178,15 @@ set(SOURCE_FILES_ENGINE
 )
 source_group("Source Files\\engine" FILES ${SOURCE_FILES_ENGINE})
 
+set(SOURCE_FILES_DLC
+    "dlc/DlcApi.cpp"
+    "dlc/DlcApi.h"
+    "dlc/McsCompiler.cpp"
+    "dlc/McsMachine.cpp"
+    "dlc/McsScript.h"
+)
+source_group("Source Files\\dlc" FILES ${SOURCE_FILES_DLC})
+
 set(SOURCE_FILES__libs__findfirst
     "../findfirst/findfirst.c"
     "../findfirst/findfirst.h"
@@ -346,6 +355,7 @@ set(ALL_FILES
     ${HEADER_FILES}
     ${SOURCE_FILES}
     ${SOURCE_FILES_ENGINE}
+    ${SOURCE_FILES_DLC}
     ${SOURCE_FILES__portability}
     ${SOURCE_FILES__networklib}
     ${SOURCE_FILES_REMC1}

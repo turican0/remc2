@@ -4,6 +4,7 @@ set(UNIT_TEST_TARGET remc2-unit-test)
 # Source groups
 ################################################################################
 set(SOURCE_FILES_UNITTESTS
+    "dlc/McsScriptUT.cpp"
     "engine/CommandLineParserUT.cpp"
     "portability/fcaseopenUT.cpp"
     "engine/TerrainUT.cpp"
@@ -18,6 +19,11 @@ set(SOURCE_FILES_UNITTESTS
 set(SOURCE_FILES_UNITTESTS_DEPENDENCIES
     "pch.cpp"
     "pch.h"
+    "../remc2/dlc/DlcApi.cpp"
+    "../remc2/dlc/DlcApi.h"
+    "../remc2/dlc/McsCompiler.cpp"
+    "../remc2/dlc/McsMachine.cpp"
+    "../remc2/dlc/McsScript.h"
     "../remc2/engine/Animation.cpp"
     "../remc2/engine/Animation.h"
     "../remc1/Mc1Main.cpp"
