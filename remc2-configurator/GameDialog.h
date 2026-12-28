@@ -29,5 +29,8 @@ private:
 	wxCheckBox* m_mc1MapEdgeFlags = nullptr;
 	wxCheckBox* m_mc1MapDiscs = nullptr;
 	wxCheckBox* m_mc1ContinuousManaBars = nullptr;
+	wxCheckBox* m_mc2LargeMapScreen = nullptr;
+	wxCheckBox* m_mc2MapDiscs = nullptr;
+	wxCheckBox* m_mc2MapEdgeFlags = nullptr;
 	wxSpinCtrl* m_menuFps = nullptr;
 };

@@ -343,6 +343,17 @@ bool UseInGameUiLayout()
 	return !DefaultResolutions();
 }
 
+//mc2LargeMapScreen: the map over the whole height of the screen, the view of the world in the rest of the width
+static bool LargeMapScreen()
+{
+	return mc2LargeMapScreen && !(videoMode_180660 & 1) && !DefaultResolutions() && !IsVrHeadsetActive();
+}
+
+static int LargeMapWidth()
+{
+	return (std::min)(UiScreenHeight(), UiScreenWidth() * 5 / 8) & ~3; // the renderers draw groups of 4 pixels
+}
+
 // A margin from the config (screen pixels) in the UI's coordinates: doubled in the low res UI
 static int UiMargin(int pixels)
 {
@@ -1103,7 +1114,9 @@ void SetMenuCursorPosition_52E90(type_str_0x2BDE* playStr, uint16_t newMenuState
 	case (int)MenuState::SHOW_MAP_GAME_OPTIONS:
 	case (int)MenuState::SHOW_MAP_VOLUME_OPTIONS:
 	case (int)MenuState::SHOW_MAP_OK_CANCEL_OPTIONS:
-		if (!DefaultResolutions())
+		if (LargeMapScreen())
+			viewPort.SetViewPortScreenCoordinates_2CA60(LargeMapWidth(), 0, UiScreenWidth() - LargeMapWidth(), UiScreenHeight() - 80);
+		else if (!DefaultResolutions())
 			viewPort.SetViewPortScreenCoordinates_2CA60(384 * scale, 0, UiScreenWidth() - 384, UiScreenHeight() - 80);
 		else
 			viewPort.SetViewPortScreenCoordinates_2CA60(384, 0, 256, 400);
@@ -1346,6 +1359,47 @@ void DrawMapBlock(uint8_t* mapBuffer, uint8_t* mapBuffer2, int posX, int posY, u
 				mapBuffer2[y * screenWidth_18062C + x] = colour;
 		}
 	}
+}
+
+//mc2MapDiscs, mc2MapEdgeFlags: as the MC1 maps (remc1 Mc1Minimap.cpp)
+static bool InMapShape(int x, int y, int width, int height)
+{
+	return x >= 0 && x < width && y >= 0 && y < height && x >= mapSpans_F4960[1 + 2 * y] && x < mapSpans_F4960[2 * y];
+}
+
+static void DrawMapDisc(uint8_t* mapBuffer, int posX, int posY, int width, int height, int radius, uint8_t colour)
+{
+	const int limit = radius <= 1 ? radius * radius : radius * radius + radius;
+	for (int dy = -radius; dy <= radius; dy++)
+	{
+		for (int dx = -radius; dx <= radius; dx++)
+		{
+			if (dx * dx + dy * dy > limit || !InMapShape(posX + dx, posY + dy, width, height))
+				continue;
+			uint8_t* pixel = &mapBuffer[(posY + dy) * screenWidth_18062C + posX + dx];
+			*pixel = colour;
+			SetAlphaAt(pixel, ALPHA_VISIBLE);
+		}
+	}
+}
+
+//The farthest place from the centre towards (toX, toY) where the whole flag is on the map
+static bool MapEdgePoint(int toX, int toY, int width, int height, int left, int top, int right, int* posX, int* posY)
+{
+	const int length = (int)std::sqrt((double)toX * toX + (double)toY * toY);
+	for (int r = (std::min)(length, width + height); r > 0; r--)
+	{
+		const int x = width / 2 + (int)((int64_t)toX * r / length);
+		const int y = height / 2 + (int)((int64_t)toY * r / length);
+		if (InMapShape(x - left, y - top, width, height) && InMapShape(x + right, y - top, width, height)
+			&& InMapShape(x - left, y, width, height) && InMapShape(x + right, y, width, height))
+		{
+			*posX = x;
+			*posY = y;
+			return true;
+		}
+	}
+	return false;
 }
 
 //Draws an enemy player's position on the minimap as a scale x scale block centred on (posX, posY), clipped to the minimap shape
@@ -1872,10 +1926,18 @@ void DrawMinimapEntitiesB_61A00(int16_t x, int16_t y, int16_t posX, int16_t posY
 			v53 = (int16_t)(jy->position_0x4C_76.y - posY);
 			posx = v82 + projection.X(v52, v53);
 			posx -= CalculateScaleOffset(scale);
+			posy = projection.Y(v52, v53) + v76;
+			posy -= CalculateScaleOffset(scale);
+			if (mc2MapEdgeFlags && v31 >= 0x3Au && v31 < 0x42u && !(videoMode_180660 & 1) && !InMapShape(posx, posy, width, height))
+			{
+				const bitmap_pos_struct_t& flag = (*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[v31];
+				const int flagWidth = flag.width_4 * iconScale;
+				const int flagLeft = v31 < 0x3Cu ? 0 : flagWidth / 2;
+				MapEdgePoint(projection.X(v52, v53), projection.Y(v52, v53), width, height, flagLeft, flag.height_5 * iconScale,
+					flagWidth - flagLeft, &posx, &posy);
+			}
 			if (posx >= 0 && posx < width)
 			{//24324e
-				posy = projection.Y(v52, v53) + v76;
-				posy -= CalculateScaleOffset(scale);
 				if (posy >= 0 && posy < height && posx >= mapSpans_F4960[1 + 2 * posy] && posx < mapSpans_F4960[2 * posy])
 				{//adress 24329e 0x1e xx 0x17
 					ptrBlipBufferIdx_v56 = (char*)(posx + ptrMapBufferStart_v84 + posy * screenWidth_18062C);
@@ -1887,7 +1949,11 @@ void DrawMinimapEntitiesB_61A00(int16_t x, int16_t y, int16_t posX, int16_t posY
 							if (v78 > 1)
 								blipSize = 2;
 
-							DrawMapBlock(ptrMapBufferStart_v84, nullptr, posx - blipShift, posy - blipShift, width, height, blipSize * markScale, BlipColourIdx_v94, true);
+							if (mc2MapDiscs && markScale > 1)
+								DrawMapDisc(ptrMapBufferStart_v84, posx + CalculateScaleOffset(scale), posy + CalculateScaleOffset(scale), width, height,
+									(markScale + 1) / 2 + blipSize - 1, BlipColourIdx_v94);
+							else
+								DrawMapBlock(ptrMapBufferStart_v84, nullptr, posx - blipShift, posy - blipShift, width, height, blipSize * markScale, BlipColourIdx_v94, true);
 						}
 						else if (videoMode_180660 == 1)
 						{
@@ -5439,8 +5505,18 @@ void DrawGameFrame_2BE30()//20CE30
 		int locViewportWidth;
 		int locViewportHeight;
 		int locMinimapHeight;
+		int mapScaling;
+		mapScaling = 204 / scale;
 
-		if (videoMode_180660 == 1 && DefaultResolutions())
+		if (LargeMapScreen())
+		{
+			locViewportPosx = LargeMapWidth();
+			locViewportWidth = UiScreenWidth() - locViewportPosx;
+			locViewportHeight = UiScreenHeight();
+			locMinimapHeight = UiScreenHeight();
+			mapScaling = (std::max)(72000 / locMinimapHeight, 1); // the whole world (65536) and a bit of it again
+		}
+		else if (videoMode_180660 == 1 && DefaultResolutions())
 		{
 			locViewportPosx = 384;//320x200
 			locViewportWidth = 256;
@@ -5480,7 +5556,7 @@ void DrawGameFrame_2BE30()//20CE30
 			locViewportPosx - 2,
 			locMinimapHeight,
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
-			204 / scale,
+			mapScaling,
 			1);
 
 		DrawMinimapEntites_61880(
@@ -5491,7 +5567,7 @@ void DrawGameFrame_2BE30()//20CE30
 			locViewportPosx - 2,
 			locMinimapHeight,
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
-			204 / scale,
+			mapScaling,
 			scale);
 
 		// VR headset: the view of the game ([ ] sizes it), the normal view of the eyes; the minimap goes over it (the HW
@@ -5594,7 +5670,7 @@ void DrawGameFrame_2BE30()//20CE30
 			locViewportPosx - 2,
 			locMinimapHeight,
 			world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].positions_0x1d1_2BDE_11695[actPlayerIndex + 1].rotation__2BDE_11701.yaw,
-			204 / scale,
+			mapScaling,
 			scale);
 		switch (world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].MenuState_0x3DF_2BE4_12221)
 		{

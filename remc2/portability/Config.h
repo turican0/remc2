@@ -266,6 +266,9 @@ public:
 			bool m_Mc1FarReflections = true; // MC1 / HW: mc1FarReflections
 			bool m_Mc1MapEdgeFlags = false; // MC1 / HW: mc1MapEdgeFlags
 			bool m_Mc1MapDiscs = true; // MC1 / HW: mc1MapDiscs
+			bool m_Mc2MapEdgeFlags = false; // MC2 and its DLC: mc2MapEdgeFlags
+			bool m_Mc2MapDiscs = false; // MC2 and its DLC: mc2MapDiscs
+			bool m_Mc2LargeMapScreen = false; // MC2 and its DLC: mc2LargeMapScreen
 			bool m_Mc1ContinuousManaBars = true; // MC1 / HW: mc1ContinuousManaBars
 		};
 

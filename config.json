@@ -271,6 +271,9 @@
 					"mc1FarReflections: Magic Carpet 1 / Hidden Worlds (enhanced): the reflections in the water also from high up, the original stops them over the height 4096",
 					"mc1MapEdgeFlags: Magic Carpet 1 / Hidden Worlds: the flags of the castles out of the map at its edge, towards the castle",
 					"mc1MapDiscs: Magic Carpet 1 / Hidden Worlds: the dots of the map as crosses (640x480) and discs growing with the resolution, false squares",
+					"mc2MapEdgeFlags: Magic Carpet 2 and its DLC: the flags of the castles out of the map at its edge, towards the castle. false = the original map",
+					"mc2MapDiscs: Magic Carpet 2 and its DLC: the dots of the map as discs growing with gameUiScale. false = the original squares",
+					"mc2LargeMapScreen: Magic Carpet 2 and its DLC: the map screen over the whole height, the view of the world in the rest of the width (not at 320x200 and 640x480). false = the original size",
 					"mc1ContinuousManaBars: Magic Carpet 1 / Hidden Worlds: shows spell mana bars using solid bars the same as Magic Carpet 2"
 				],
 				"language": "",
@@ -284,6 +287,9 @@
 				"mc1FarReflections": true,
 				"mc1MapEdgeFlags": false,
 				"mc1MapDiscs": true,
+				"mc2MapEdgeFlags": false,
+				"mc2MapDiscs": false,
+				"mc2LargeMapScreen": false,
 				"mc1ContinuousManaBars": true
 			},
 			"controls": {

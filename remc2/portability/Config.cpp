@@ -212,6 +212,12 @@ Config::Settings::Game Config::GetGame(const json& settings)
 			gameValues.m_Mc1MapEdgeFlags = ReadBoolValue(game, "mc1MapEdgeFlags");
 		if (game.contains("mc1MapDiscs"))
 			gameValues.m_Mc1MapDiscs = ReadBoolValue(game, "mc1MapDiscs");
+		if (game.contains("mc2MapEdgeFlags"))
+			gameValues.m_Mc2MapEdgeFlags = ReadBoolValue(game, "mc2MapEdgeFlags");
+		if (game.contains("mc2MapDiscs"))
+			gameValues.m_Mc2MapDiscs = ReadBoolValue(game, "mc2MapDiscs");
+		if (game.contains("mc2LargeMapScreen"))
+			gameValues.m_Mc2LargeMapScreen = ReadBoolValue(game, "mc2LargeMapScreen");
 		if (game.contains("mc1ContinuousManaBars"))
 			gameValues.m_Mc1ContinuousManaBars = ReadBoolValue(game, "mc1ContinuousManaBars");
 	}
@@ -900,6 +906,9 @@ void Config::SaveGameToDoc(Config::Settings::Game gameSettings)
 	SetBool(game, "mc1FarReflections", gameSettings.m_Mc1FarReflections);
 	SetBool(game, "mc1MapEdgeFlags", gameSettings.m_Mc1MapEdgeFlags);
 	SetBool(game, "mc1MapDiscs", gameSettings.m_Mc1MapDiscs);
+	SetBool(game, "mc2MapEdgeFlags", gameSettings.m_Mc2MapEdgeFlags);
+	SetBool(game, "mc2MapDiscs", gameSettings.m_Mc2MapDiscs);
+	SetBool(game, "mc2LargeMapScreen", gameSettings.m_Mc2LargeMapScreen);
 	game.erase("mc1LargeMapScreen"); // the large map screen at any resolution but 320x200 and 640x480 now
 	SetBool(game, "mc1ContinuousManaBars", gameSettings.m_Mc1ContinuousManaBars);
 	game.erase("mc1MaxGameFps"); // one maxGameFps for all the games now

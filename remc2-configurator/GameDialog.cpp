@@ -67,6 +67,21 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 	m_skipIntro->SetValue(g.m_SkipIntro);
 	m_skipIntro->SetToolTip("Skip the intro sequence on startup.");
 
+	// ── Magic Carpet 2 group: its maps ───────────────────────────────────────
+	auto* mc2Box = new wxStaticBoxSizer(wxVERTICAL, panel, "Magic Carpet 2 and its DLC");
+	wxStaticBox* mc2Parent = mc2Box->GetStaticBox();
+	m_mc2LargeMapScreen = new wxCheckBox(mc2Parent, wxID_ANY, "Large map screen");
+	m_mc2LargeMapScreen->SetValue(g.m_Mc2LargeMapScreen);
+	m_mc2LargeMapScreen->SetToolTip("The map over the whole height of the screen, the view of the world in the rest of the width (not at 320x200 and 640x480).");
+	m_mc2MapDiscs = new wxCheckBox(mc2Parent, wxID_ANY, "Round map dots");
+	m_mc2MapDiscs->SetValue(g.m_Mc2MapDiscs);
+	m_mc2MapDiscs->SetToolTip("The dots of the map as discs growing with the UI scale (else squares).");
+	m_mc2MapEdgeFlags = new wxCheckBox(mc2Parent, wxID_ANY, "Castle flags at the map edge");
+	m_mc2MapEdgeFlags->SetValue(g.m_Mc2MapEdgeFlags);
+	m_mc2MapEdgeFlags->SetToolTip("The castles out of the map shown by their flags at its edge, towards them.");
+	for (wxCheckBox* option : { m_mc2LargeMapScreen, m_mc2MapDiscs, m_mc2MapEdgeFlags })
+		mc2Box->Add(option, wxSizerFlags(0).Expand().Border(wxALL, 6));
+
 	// ── Magic Carpet 1 group: its options (also Hidden Worlds) ───────────────
 	auto* mc1Box = new wxStaticBoxSizer(wxVERTICAL, panel, "Magic Carpet 1 and Hidden Worlds");
 	wxStaticBox* mc1Parent = mc1Box->GetStaticBox();
@@ -138,6 +153,7 @@ GameDialog::GameDialog(wxWindow* parent, const Config::Settings::Game& g, const 
 	mainSizer->Add(maxRow, rowFlags);
 	mainSizer->Add(menuFpsRow, rowFlags);
 	mainSizer->Add(m_skipIntro, wxSizerFlags(0).Border(wxLEFT | wxRIGHT | wxTOP, 12));
+	mainSizer->Add(mc2Box, rowFlags);
 	mainSizer->Add(mc1Box, rowFlags);
 	mainSizer->AddStretchSpacer(1);
 	mainSizer->Add(btnSizer, wxSizerFlags(0).Expand().Border(wxALL, 8));
@@ -162,6 +178,11 @@ void GameDialog::ApplyPreset(bool enhanced)
 	for (wxCheckBox* option : { m_mc1SpellMenu, m_mc1FollowFix, m_mc1FarActive, m_mc1FarReflections,
 		m_mc1MapDiscs, m_mc1ContinuousManaBars })
 		option->SetValue(enhanced);
+	if (!enhanced)
+	{
+		for (wxCheckBox* option : { m_mc2LargeMapScreen, m_mc2MapDiscs, m_mc2MapEdgeFlags })
+			option->SetValue(false);
+	}
 
 	const int width = enhanced ? 1920 : 640;
 	const int height = enhanced ? 1080 : 480;
@@ -212,5 +233,8 @@ Config::Settings::Game GameDialog::GetSettings() const
 	g.m_Mc1MapEdgeFlags = m_mc1MapEdgeFlags->GetValue();
 	g.m_Mc1MapDiscs = m_mc1MapDiscs->GetValue();
 	g.m_Mc1ContinuousManaBars = m_mc1ContinuousManaBars->GetValue();
+	g.m_Mc2LargeMapScreen = m_mc2LargeMapScreen->GetValue();
+	g.m_Mc2MapDiscs = m_mc2MapDiscs->GetValue();
+	g.m_Mc2MapEdgeFlags = m_mc2MapEdgeFlags->GetValue();
 	return g;
 }

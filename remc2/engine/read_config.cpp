@@ -57,6 +57,9 @@ bool mc1FarActive = true;
 bool mc1FarReflectionsOption = true;
 bool mc1MapEdgeFlags = false;
 bool mc1MapDiscs = true;
+bool mc2MapEdgeFlags = false;
+bool mc2MapDiscs = false;
+bool mc2LargeMapScreen = false;
 bool mc1ContinuousManaBars = true;
 int menuFps = 30;
 int displayIndex = 0;
@@ -261,6 +264,9 @@ bool SetConfig() {
 	mc1FarReflectionsOption = settingsValue.m_Game.m_Mc1FarReflections;
 	mc1MapEdgeFlags = settingsValue.m_Game.m_Mc1MapEdgeFlags;
 	mc1MapDiscs = settingsValue.m_Game.m_Mc1MapDiscs;
+	mc2MapEdgeFlags = settingsValue.m_Game.m_Mc2MapEdgeFlags;
+	mc2MapDiscs = settingsValue.m_Game.m_Mc2MapDiscs;
+	mc2LargeMapScreen = settingsValue.m_Game.m_Mc2LargeMapScreen;
 	mc1ContinuousManaBars = settingsValue.m_Game.m_Mc1ContinuousManaBars;
 	if (settingsValue.m_Game.m_SkipIntro)
 		config_skip_screen = 1;
