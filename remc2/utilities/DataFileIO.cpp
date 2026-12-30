@@ -3,6 +3,7 @@
 #include "../engine/Basic.h"
 #include "../engine/engine_support.h"
 #include "../engine/Graphics.h"
+#include "../dlc/DlcGame.h"
 
 Pathstruct pstr[100] = {
 xasearchd_2bac30 ,//00
@@ -207,7 +208,7 @@ bool DataFileIO::TestExistingSaveFile_55750(uint8_t fileindex, int levelindex, b
 					filesize = DataFileIO::FileLengthBytes(savesmapfile);
 					DataFileIO::Close(savesmapfile);
 					if (filesize == 0x712C2)
-						result = true;
+						result = !DlcActive() || DlcCanLoadLevel(fileindex);
 				}
 			}
 		}
