@@ -42,6 +42,7 @@ Type_Sprite** DlcTmap(int tmap);
 int DlcSpellCost(int spell); // the price given by the script, needs no castle; -1: as in the game
 const bitmap_pos_struct_t& DlcSpellIcon(const bitmap_pos_struct_t& icon, int spell, int level, bool big); // the one of the level or the same
 void DlcLevelPictures(bitmap_pos_struct_t* icons); // loads those of the level, the icons over the ones of the game
+void DlcMenuIntro(); // the movie and the title of the DLC, when the main menu waits too long
 void DlcMenuPicture(uint8_t* picture); // the name of the DLC into the one of the main menu
 void DlcToMenu(); // the main menu, its new game leads back to the DLC
 void DlcSaveProgress(int slot); // in the main menu

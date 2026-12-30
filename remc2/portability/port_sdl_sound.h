@@ -280,7 +280,9 @@ void SOUND_ChangeSamplePlaybackRate(HSAMPLE S, float percent);
 
 bool PlayCdTrackSegment(uint8_t trackIdx, int32_t startPosSec, int32_t lengthMs);
 bool PlaySpeech(const std::vector<uint8_t>& sound, int volume); // a WAV or OGG file, instead of the CD track
-bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume); // of a DLC, a WAV or OGG file, over and over
+constexpr int dlcSounds = 4; // at a time
+bool PlayDlcSound(const std::vector<uint8_t>& sound, int volume, int pan); // pan: 0 left, 128 middle, 255 right
+bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume, bool loop = true); // of a DLC, a WAV or OGG file
 void SetMenuMusicVolume(int volume);
 bool IsMenuMusicPlaying();
 void StopMenuMusic();

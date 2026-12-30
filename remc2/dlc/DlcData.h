@@ -86,7 +86,8 @@ constexpr int DlcFrameWidth = 640, DlcFrameHeight = 480;
 
 struct DlcSpellLook { std::string name; std::vector<std::string> icons, levelIcons; }; // empty: as in the game; one icon or three, three level icons
 
-struct DlcThing { std::string type, picture; int height = 256, pictureWidth = 0, pictureHeight = 0; }; // a scenery, 256 is a tile
+// a scenery, 256 is a tile; its other pictures follow it with an empty type
+struct DlcThing { std::string type, picture; int height = 256, pictureWidth = 0, pictureHeight = 0; };
 
 struct DlcLevel
 {
@@ -117,6 +118,17 @@ struct DlcLevel
 
 struct DlcDialog { std::string speaker, portrait; int ticks = 0; };
 
+// A movie in the formats of the original game, a folder with movie.json.
+struct DlcMovieEvent { int frame; char key; int index; }; // as in 1FC280
+struct DlcOwnMovie
+{
+	std::string picture, sound, music; // CUT1.DAT, SOUND.DAT, OGG or WAV; the last two may be empty
+	bool musicLoop = false;
+	double musicDuck = 1; // the part of the volume under a speech
+	std::map<std::string, std::vector<DlcMovieEvent>> events; // language
+	std::map<std::string, std::vector<std::string>> texts;
+};
+
 struct DlcData
 {
 	DlcPackage package;
@@ -127,7 +139,8 @@ struct DlcData
 	std::vector<std::string> authors;
 	std::string mapPicture; // of the campaign, may be empty
 	std::string mapFrame; // over it, may be empty
-	std::map<std::string, std::string> movies; // intro, before:<level> or after:<level>, mc2:cut6
+	std::map<std::string, std::string> movies; // intro, before:<level> or after:<level>, mc2:cut6 or one of the own ones
+	std::map<std::string, DlcOwnMovie> ownMovies; // the folder
 	std::vector<DlcLevel> levels;
 	int startLevel = 0;
 	std::map<std::string, DlcDialog> dialogs;

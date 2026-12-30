@@ -128,6 +128,7 @@ namespace
 
 	constexpr int movieWidth = 320, movieHeight = 200;
 	std::string introName, introMovie;
+	const DlcData* introDlc = nullptr;
 	std::vector<uint8_t> introLogo; // red, green, blue, alpha; may be empty
 	int introLogoWidth = 0, introLogoHeight = 0;
 	bool titleOpen = false;
@@ -409,18 +410,126 @@ void DlcMapSpoken(bool stop)
 
 // ---- screens ----
 
-void DlcMovie(const std::string& name)
+static const DlcData* movieDlc = nullptr; // only while an own movie plays
+static const DlcOwnMovie* ownMovie = nullptr;
+static std::vector<std::string> movieTexts; // in the letters of the game
+static int movieSpeech = 0; // the sample
+static double movieMusicLevel = 1;
+static std::chrono::steady_clock::time_point movieMusicTime;
+
+// A file of the movie, gone when it is closed.
+static FILE* OpenMovieFile(const std::string& name)
+{
+	std::vector<uint8_t> data;
+	if (!movieDlc->package.Read(name, data))
+		return nullptr;
+#ifdef _WIN32
+	wchar_t* path = _wtempnam(nullptr, L"remc2"); // tmpfile needs the rights to C:\ in older systems
+	FILE* file = path ? _wfopen(path, L"w+bTD") : nullptr;
+	free(path);
+#else
+	FILE* file = tmpfile();
+#endif
+	if (file && fwrite(data.data(), 1, data.size(), file) == data.size() && fseek(file, 0, SEEK_SET) == 0)
+		return file;
+	Logger->error("DLC: {} could not be written to the folder of temporary files", name);
+	if (file)
+		fclose(file);
+	return nullptr;
+}
+
+FILE* DlcMoviePicture() { return ownMovie ? OpenMovieFile(ownMovie->picture) : nullptr; }
+FILE* DlcMovieSound() { return ownMovie && !ownMovie->sound.empty() ? OpenMovieFile(ownMovie->sound) : nullptr; }
+char* DlcMovieText(int index) { return ownMovie ? movieTexts[index].data() : nullptr; }
+
+bool DlcMovieMusic()
+{
+	std::vector<uint8_t> music;
+	if (ownMovie && !ownMovie->music.empty() && musicAble_E37FC && musicActive_E37FD && movieDlc->package.Read(ownMovie->music, music))
+		PlayMenuMusic(music, (int)(gameState_D41A4.musicVolume_8 * movieMusicLevel), ownMovie->musicLoop);
+	return ownMovie != nullptr;
+}
+
+void DlcMovieSpeech(int index)
+{
+	movieSpeech = index;
+	if (soundAble_E3798 && index)
+		PlaySample_8F100(0, index, 127, 64, 0x64u, 0, IfNotPlayingPlaySample);
+}
+
+// The music goes down in 0.1 s and back in 0.7 s.
+void DlcMovieFrame()
+{
+	if (!ownMovie || ownMovie->musicDuck == 1)
+		return;
+	const auto now = std::chrono::steady_clock::now();
+	const double step = (1 - ownMovie->musicDuck) * std::chrono::duration<double>(now - movieMusicTime).count();
+	movieMusicTime = now;
+	const double before = movieMusicLevel;
+	movieMusicLevel = movieSpeech && IsSamplePlaying(0, movieSpeech) ? std::max<double>(ownMovie->musicDuck, before - step / 0.1) : std::min<double>(1, before + step / 0.7);
+	if (movieMusicLevel != before)
+		SetMenuMusicVolume((int)(gameState_D41A4.musicVolume_8 * movieMusicLevel));
+}
+
+static void PlayOwnMovie(const DlcData& dlc, const DlcOwnMovie& movie)
+{
+	const bool dubbed = movie.events.count(gameLanguage) != 0;
+	const std::string& language = dubbed ? gameLanguage : dlc.defaultLanguage;
+	std::vector<Type_SoundEvent_E17CC> events;
+	for (const DlcMovieEvent& event : movie.events.at(language))
+		events.push_back({ (int16_t)event.frame, event.key, event.index });
+	events.push_back({ -1, 0, 0 });
+	movieTexts.clear();
+	if (const auto texts = movie.texts.find(language); texts != movie.texts.end())
+		for (const std::string& text : texts->second)
+			movieTexts.push_back(DlcGameLetters(text));
+	LoadIntroFont();
+	StopSubtitles_2EB40();
+	DisplaySubtitles_D41C1 = 0;
+	DisplaySubtitles_D41C0 = !dubbed || !soundAble_E3798 || !gameState_D41A4.soundVolume_6; // as 257D10
+	EndSample_8D8F0();
+	StopMusic_8E020();
+	ForgetSounds();
+	movieSpeech = 0;
+	movieMusicLevel = 1;
+	movieMusicTime = std::chrono::steady_clock::now();
+	movieDlc = &dlc;
+	ownMovie = &movie;
+	char path[] = "";
+	PlayInfoFmv(1, 1, events.data(), path);
+	ownMovie = nullptr;
+	StopSubtitles_2EB40();
+	DisplaySubtitles_D41C0 = 0;
+	VgaPalFadeInFadeOut_90B27(0, 0x10u, 0);
+	EndSample_8D8F0();
+	StopMusic_8E020();
+	ForgetSounds();
+	LoadSounds_84300(0);
+	FadeClearBlit_7B5D0();
+}
+
+void DlcMovie(const DlcData& dlc, const std::string& name)
 {
 	const std::string cut = "mc2:cut";
+	const auto own = dlc.ownMovies.find(name);
 	SetMovieMode();
-	PlayMovie(name.compare(0, cut.size(), cut) == 0 ? std::atoi(name.c_str() + cut.size()) : 0);
+	if (own != dlc.ownMovies.end())
+		PlayOwnMovie(dlc, own->second);
+	else
+		PlayMovie(name.compare(0, cut.size(), cut) == 0 ? std::atoi(name.c_str() + cut.size()) : 0);
 	SetMovieMode();
+}
+
+void DlcSetIntro(const DlcData& dlc, const std::string& movie)
+{
+	LoadName(dlc);
+	introDlc = &dlc;
+	introMovie = movie;
 }
 
 void DlcIntro(const DlcData& dlc, const std::string& movie)
 {
-	LoadName(dlc);
-	introMovie = movie;
+	DlcSetIntro(dlc, movie);
 	const MenuItem next = nextMenu_E29D8;
 	SetMovieMode();
 	Intros_76D10(3);
@@ -431,7 +540,7 @@ void DlcIntro(const DlcData& dlc, const std::string& movie)
 void DlcIntroMovie()
 {
 	if (!introMovie.empty())
-		DlcMovie(introMovie);
+		DlcMovie(*introDlc, introMovie);
 }
 
 // The logo fills the whole screen, it gets smaller to leave place for the name.

@@ -503,3 +503,84 @@ TEST_F(DlcFiles, MoviesOfTheCampaign)
 		EXPECT_NE(messages.find(mistake.message), std::string::npos) << messages;
 	}
 }
+
+TEST_F(DlcFiles, OwnMovie)
+{
+	const auto number = [](uint32_t value, int bytes)
+	{
+		std::string text;
+		for (int i = 0; i < bytes; i++)
+			text += (char)(value >> (8 * i));
+		return text;
+	};
+	const auto chunk = [&](int type, const std::string& data) { return number((uint32_t)data.size() + 6, 4) + number(type, 2) + data; };
+	const auto frame = [&](const std::string& data) { return number((uint32_t)data.size() + 16, 4) + number(0xf1fa, 2) + number(1, 2) + std::string(8, 0) + data; };
+	const auto picture = [&](const std::string& second)
+	{
+		return number(12, 4) + number(0xaf12, 2) + number(4, 2) + number(320, 2) + number(200, 2) + frame(chunk(16, std::string(64000, 1))) + frame(second) + frame(chunk(13, "")) + frame(chunk(13, ""));
+	};
+	const std::string change = chunk(7, number(1, 2) + number(0x10000 - 199, 2) + number(2, 2) + std::string("\x10\xff" "ab" "\x04\x01" "cd", 8)); // the last line
+	const std::string wave = "RIFF" + std::string(36, 0) + number(4, 4) + "wave";
+	const auto entry = [&](int from, int size) { return std::string(18, 0) + number(from, 4) + number(0, 4) + number(size, 4) + number(0, 2); };
+	const auto sounds = [&](int size)
+	{
+		std::string data = entry(0, 48) + entry(0, size) + wave, table;
+		const uint32_t at = (uint32_t)data.size();
+		for (int i = 0; i < 6; i++)
+			data += number(i == 3 || i == 4, 2);
+		for (int i = 0; i < 6; i++)
+			data += i == 3 || i == 4 ? number(0, 4) + number(64, 4) + number(64, 4) + number(48, 4) : std::string(8, '\xff') + std::string(8, 0);
+		return data + number(at, 4);
+	};
+	Files files = SmallDlc();
+	Replace(files["campaign.json"], "\"start\"", "\"movies\": { \"intro\": \"movies/a\" }, \"start\"");
+	files["movies/a/a.dat"] = picture(change);
+	files["movies/a/s.dat"] = sounds(48);
+	files["movies/a/movie.json"] = R"({ "picture": "a.dat", "sound": "s.dat", "music_loop": true, "music_duck": 0.4, "events": { "en": [[0, "E", 0], [0, "V", 0], [1, "S", 1], [2, "U", 0], [-1, "", 0]] }, "texts": { "en": ["Hello"] } })";
+	DlcData dlc;
+	std::vector<std::string> errors, warnings;
+	ASSERT_TRUE(dlc.Load(Folder("good", files), errors, warnings)) << Joined(errors);
+	EXPECT_EQ(dlc.movies["intro"], "movies/a");
+	const DlcOwnMovie& movie = dlc.ownMovies["movies/a"];
+	EXPECT_EQ(movie.picture, "movies/a/a.dat");
+	EXPECT_TRUE(movie.musicLoop);
+	EXPECT_EQ(movie.musicDuck, 0.4);
+	ASSERT_EQ(movie.events.at("en").size(), 4u); // without the end
+	EXPECT_EQ(movie.events.at("en")[2].key, 'S');
+	EXPECT_EQ(movie.texts.at("en")[0], "Hello");
+
+	const std::string json = files["movies/a/movie.json"];
+	const auto with = [&](const std::string& from, const std::string& to) { std::string text = json; Replace(text, from, to); return text; };
+	const struct { std::string file, text, message; } mistakes[] = {
+		{ "a.dat", picture(change).substr(0, 64090), "not a movie of 320 x 200" },
+		{ "a.dat", picture(chunk(16, "short")), "not a movie of 320 x 200" },
+		{ "a.dat", picture(chunk(7, number(1, 2) + number(1, 2) + std::string("\xf0\x90" "ab", 4))), "not a movie of 320 x 200" }, // over the edge
+		{ "a.dat", picture(chunk(7, number(1, 2) + number(0x10000 - 200, 2) + number(0, 2))), "not a movie of 320 x 200" }, // under the picture
+		{ "a.dat", picture(chunk(4, number(2, 2) + std::string("\0\0", 2) + std::string(768, 0) + std::string("\0\1abc", 5))), "not a movie of 320 x 200" }, // 257 colours
+		{ "a.dat", picture(chunk(15, std::string("\0\x7f", 2))), "not a movie of 320 x 200" },
+		{ "a.dat", picture(chunk(12, std::string(8, 0))), "not a movie of 320 x 200" },
+		{ "s.dat", sounds(49), "not a file of sounds" },
+		{ "s.dat", "something", "not a file of sounds" },
+		{ "movie.json", with("\"S\", 1", "\"S\", 2"), "whole number from 0 to 1" },
+		{ "movie.json", with("\"U\", 0", "\"U\", 1"), "whole number from 0 to 0" },
+		{ "movie.json", with("[2, \"U\"", "[4, \"U\""), "whole number from -1 to 3" },
+		{ "movie.json", with("[2, \"U\"", "[0, \"U\""), "the frames must go up" },
+		{ "movie.json", with("\"V\"", "\"B\""), "unknown letter B" },
+		{ "movie.json", with("\"events\": { \"en\"", "\"events\": { \"de\""), "the default language" },
+		{ "movie.json", with("\"S\", 1", "\"G\", 2"), "whole number from 0 to 1" },
+		{ "movie.json", with("0.4", "1.5"), "must be a number from 0 to 1" },
+		{ "movie.json", with("true", "1"), "must be true or false" },
+		{ "movie.json", with("a.dat", "b.dat"), "movies/a/b.dat is missing" },
+	};
+	int count = 0;
+	for (const auto& mistake : mistakes)
+	{
+		Files wrong = files;
+		wrong["movies/a/" + mistake.file] = mistake.text;
+		errors.clear();
+		DlcData bad;
+		EXPECT_FALSE(bad.Load(Folder("bad" + std::to_string(count), wrong), errors, warnings)) << count;
+		EXPECT_NE(Joined(errors).find(mistake.message), std::string::npos) << count << ": " << Joined(errors);
+		count++;
+	}
+}

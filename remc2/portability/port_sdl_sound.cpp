@@ -1153,7 +1153,7 @@ bool init_sound()
 
 	// the war music after the sample channels (MC1 mixes 32 of them, set by the config)
 	music_war_channel_index = maxSimultaniousSounds + 1;
-	Mix_AllocateChannels(maxSimultaniousSounds + 1 + 1);
+	Mix_AllocateChannels(maxSimultaniousSounds + 1 + 1 + dlcSounds);
 	if (awe32Music)
 		Mix_HookMusic(awe32MusicHook, nullptr);
 	Mix_SetPostMix(muteReplayPostMix, nullptr);
@@ -1331,7 +1331,7 @@ static void RaiseSpeech(Mix_Chunk* chunk)
 static Mix_Music* menuMusic = nullptr;
 static std::vector<uint8_t> menuMusicFile; // SDL_mixer reads it while it plays
 
-bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume)
+bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume, bool loop)
 {
 	if (unitTests)
 		return false;
@@ -1347,7 +1347,7 @@ bool PlayMenuMusic(const std::vector<uint8_t>& sound, int volume)
 	if (awe32Music)
 		Mix_HookMusic(nullptr, nullptr); // the hook is in place of the music of the mixer
 	Mix_VolumeMusic(std::clamp(volume, 0, 127));
-	if (Mix_PlayMusic(menuMusic, -1) == 0)
+	if (Mix_PlayMusic(menuMusic, loop ? -1 : 0) == 0)
 		return true;
 	StopMenuMusic();
 	return false;
@@ -1385,6 +1385,28 @@ bool PlaySpeech(const std::vector<uint8_t>& sound, int volume)
 	RaiseSpeech(m_ptrSpeechChunk);
 	m_ptrSpeechChunk->volume = (uint8_t)std::clamp(volume, 0, 127);
 	return Mix_PlayChannel(maxSimultaniousSounds, m_ptrSpeechChunk, 0) >= 0;
+}
+
+// On channels of their own, so the samples of the game do not cut them.
+bool PlayDlcSound(const std::vector<uint8_t>& sound, int volume, int pan)
+{
+	static Mix_Chunk* chunks[dlcSounds] = {};
+	static int next = 0;
+	if (unitTests)
+		return true;
+	Mix_Chunk* chunk = Mix_LoadWAV_RW(SDL_RWFromConstMem(sound.data(), (int)sound.size()), 1);
+	if (!chunk)
+		return false;
+	const int channel = music_war_channel_index + 1 + next;
+	Mix_HaltChannel(channel);
+	if (chunks[next])
+		Mix_FreeChunk(chunks[next]);
+	chunks[next] = chunk;
+	next = (next + 1) % dlcSounds;
+	chunk->volume = (uint8_t)std::clamp(volume, 0, 127);
+	const int right = std::clamp(pan, 0, 255);
+	Mix_SetPanning(channel, (uint8_t)(std::min)(255, 2 * (255 - right)), (uint8_t)(std::min)(255, 2 * right));
+	return Mix_PlayChannel(channel, chunk, 0) >= 0;
 }
 
 bool IsCdTrackPlaying()

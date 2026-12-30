@@ -153,8 +153,16 @@ static void PlayMovieOf(const std::string& when, int level)
 		return;
 	const auto movie = playedDlc->movies.find(when + playedDlc->levels[level].name);
 	if (movie != playedDlc->movies.end() && shownMovies.insert(movie->first).second)
-		DlcMovie(movie->second);
+		DlcMovie(*playedDlc, movie->second);
 }
+
+static std::string IntroMovie()
+{
+	const auto movie = playedDlc->movies.find("intro");
+	return movie == playedDlc->movies.end() ? std::string() : movie->second;
+}
+
+void DlcMenuIntro() { DlcSetIntro(*playedDlc, IntroMovie()); }
 
 bool DlcNextLevel()
 {
@@ -168,10 +176,7 @@ bool DlcNextLevel()
 	progressRead = true;
 	if (!config_skip_screen)
 		if (shownMovies.insert("intro").second) // in place of the one of the original game
-		{
-			const auto movie = playedDlc->movies.find("intro");
-			DlcIntro(*playedDlc, movie == playedDlc->movies.end() ? std::string() : movie->second);
-		}
+			DlcIntro(*playedDlc, IntroMovie());
 	if (!menuShown && CommandLineParams.GetDlcLevel().empty())
 	{
 		menuShown = true;

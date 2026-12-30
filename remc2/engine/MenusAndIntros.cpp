@@ -941,7 +941,7 @@ void SetToIntro_76CF0()
 }
 
 //----- (00076D10) --------------------------------------------------------
-void Intros_76D10(char introType)//257d10
+void LoadIntroFont() // from 257d10
 {
 	char dataPath[MAX_PATH];
 	menuState_17DE38.fontData_17DE54 = &gameState_D41A4.pointer_0xE2_heapbuffer_226[301787];
@@ -959,7 +959,11 @@ void Intros_76D10(char introType)//257d10
 	//LoadExternalFonts("",fontSprites_17DEC0);
 	if (UseExtendedFonts())
 		LoadFixedFonts(0,(char*)"intro");
+}
 
+void Intros_76D10(char introType)//257d10
+{
+	LoadIntroFont();
 	StopSubtitles_2EB40();
 	if (soundAble_E3798 && gameState_D41A4.SelectedLangIndex == 2)
 	{
@@ -994,6 +998,14 @@ void Intros_76D10(char introType)//257d10
 		PlayInfoFmv(1, 1, intro2SoundEvents_E192C, introPath);//E192C
 		break;
 	case 1:
+		if (DlcActive())
+		{
+			DlcMenuIntro();
+			DlcIntroMovie();
+			break;
+		}
+		// fall through
+	case 4: // the original one in a DLC too
 		sprintf(introPath, "%s/%s", cdDataPath.c_str(), "INTRO/INTRO.DAT");
 		PlayInfoFmv(1, 1, introSoundEvents_E17CC, introPath);
 		break;
@@ -1002,7 +1014,11 @@ void Intros_76D10(char introType)//257d10
 		DisplaySubtitles_D41C1 = 0;
 		DisplaySubtitles_D41C0 = 0;
 		sprintf(introPath, "%s/%s", cdDataPath.c_str(), "INTRO/INTRO2.DAT");
+		if (DlcActive())
+			DlcMenuIntro();
+		DlcTitleOpen(DlcActive());
 		PlayInfoFmv(1, 1, intro2SoundEvents_E192C, introPath);//E192C
+		DlcTitleOpen(false);
 		break;
 	case 3: // with the movie and the name of the DLC
 		ShowWelcomeScreen_83850();
@@ -1594,6 +1610,7 @@ char LanguageSettingDialog_779E0(type_menuButtons_E1F84* a1y)//2589E0
 			CopyScreen((void*)pdwScreenBuffer_351628, (void*)smalltitBuffer_E9C38, 320, 200);
 		else
 			CopyScreen((void*)pdwScreenBuffer_351628, (void*)smalltitBuffer_E9C38, 640, 480);
+		DlcMenuPicture(smalltitBuffer_E9C38);
 		DrawBitmap640_7C120(185, 232, menuSprites_17DED4[66]);
 	}
 	else
@@ -4483,7 +4500,7 @@ void PlayMovie(int cutScene)
 	if (cutScene < 1 || cutScene > 6)
 	{
 		const MenuItem next = nextMenu_E29D8;
-		Intros_76D10(1);
+		Intros_76D10(4);
 		nextMenu_E29D8 = next;
 		return;
 	}

@@ -542,6 +542,13 @@ bool DlcPlay::LooksAt(const type_entity_0x6E8E* wizard, axis_3d place, int range
 
 int DlcPlay::PictureCount(const type_entity_0x6E8E* entity) const
 {
+	if (const int first = FirstPicture(entity); first >= 0)
+	{
+		int next = first + 1;
+		while (next < (int)m_level.things.size() && m_level.things[next].type.empty())
+			next++;
+		return next - first;
+	}
 	for (const auto& item : m_level.pictures)
 	{
 		const EntityType* type = FindType(item.first);
@@ -549,6 +556,17 @@ int DlcPlay::PictureCount(const type_entity_0x6E8E* entity) const
 			return (int)item.second.size();
 	}
 	return 0;
+}
+
+// Of an own scenery in the things of the level, -1: another thing.
+int DlcPlay::FirstPicture(const type_entity_0x6E8E* entity) const
+{
+	int first = entity->class_0x3F_63 == 2 && entity->model_0x40_64 == 3 ? OwnThing(entity) : -1;
+	if (first >= (int)m_level.things.size())
+		return -1;
+	while (first > 0 && m_level.things[first].type.empty())
+		first--;
+	return first;
 }
 
 int DlcPlay::Picture(const type_entity_0x6E8E* entity) const
@@ -579,7 +597,7 @@ EntityRef DlcPlay::Nearest(const std::string& kind, axis_3d place, int range)
 			const bool wizard = one->class_0x3F_63 == 3 && one->model_0x40_64 <= 1, creature = one->class_0x3F_63 == 5;
 			const bool wanted = type ? one->class_0x3F_63 == type->type && one->model_0x40_64 == type->model
 				: castles ? one->class_0x3F_63 == 3 && one->model_0x40_64 == 2
-				: (wizard && (wizards || (enemies && one != Player()))) || (creature && (creatures || enemies));
+				: (wizard && (wizards || (enemies && one != Player()))) || (creature && (creatures || (enemies && one->id_0x1A_26 != Player()->id_0x1A_26))); // not the guards of his castle
 			if (wanted && Alive(Ref(one)))
 				things.push_back(Ref(one));
 		}
@@ -922,6 +940,30 @@ bool DlcSpeak(const DlcData& data, const std::string& text)
 	return false;
 }
 
+// A sound of the DLC, weaker with the distance as those of the game (24F450); without a place it is everywhere the same.
+void DlcPlay::Sound(const std::string& name, const Value* place)
+{
+	std::vector<uint8_t> sound;
+	if (!m_data.package.Read("sounds/" + name + ".ogg", sound) && !m_data.package.Read("sounds/" + name + ".wav", sound))
+		throw ScriptError{ "there is no sound " + name };
+	if (!soundAble_E3798 || !soundActive_E3799)
+		return;
+	int volume = gameState_D41A4.soundVolume_6;
+	int pan = 128;
+	const type_entity_0x6E8E* player = Entities_EA3E4[world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].playerIndex_0x00a_2BE4_11240];
+	if (place && player)
+	{
+		axis_3d from = player->position_0x4C_76;
+		axis_3d to = Place(*place);
+		const int range = 32 * 256;
+		volume = volume * std::max<int>(range - (int)Maths::DistanceXY_58490(&from, &to), 0) / range;
+		const int turn = (Maths::GetYawAngle_581E0(&from, &to) - player->yaw_0x1C_28) & 0x7ff;
+		pan += (int)(100 * std::sin(turn * 3.14159265 / 1024));
+	}
+	if (volume > 0 && !PlayDlcSound(sound, volume, pan))
+		Logger->warn("DLC: the sound {} can not be played", name);
+}
+
 std::string DlcPlay::Text() const
 {
 	if (m_shown.empty() || m_shown.front().ticks <= lineGap)
@@ -965,10 +1007,20 @@ void DlcPlay::SetObjective(const std::vector<Value>& arguments)
 	if (type_entity_0x6E8E* smoke = Thing(m_beacon))
 		DisableEntityDrawing04_57F10(smoke);
 	m_beacon = EntityRef();
-	if (!m_objective.text.empty())
-		PrepareEventSound_6E450(world_D41A0.LevelIndex_0xc, -1, 61);
+	if (arguments.size() > 2 && arguments[2].type != Type::Bool)
+		throw ScriptError{ "show is true or false" };
+	if (arguments.size() > 2 && !arguments[2].x) // only the key shows it
+	{
+		world_D41A0.objectiveBoxCounter_0x36E04 = 0;
+		m_newObjective = false;
+	}
+	else if (objective.text != m_objective.text) // the same task only moves its target
+	{
+		if (!m_objective.text.empty())
+			PrepareEventSound_6E450(world_D41A0.LevelIndex_0xc, -1, 61);
+		m_newObjective = true;
+	}
 	m_objective = std::move(objective);
-	m_newObjective = true;
 }
 
 void DlcPlay::ShowObjective()
@@ -1124,7 +1176,7 @@ Value DlcPlay::GetProperty(Instance&, EntityRef ref, int property)
 	if (name == "pos")
 		return Value::Pos(entity->position_0x4C_76.x, entity->position_0x4C_76.y, entity->position_0x4C_76.z);
 	if (name == "picture")
-		return Value::Int(Picture(entity));
+		return Value::Int(Picture(entity) - std::max<int>(FirstPicture(entity), 0));
 	const bool mine = entity->class_0x3F_63 == 10 && entity->model_0x40_64 == 78;
 	if (name == "spell_level")
 		return mine ? Value::Int(entity->subSpellIndex_0x2A_42 + 1) : Value();
@@ -1192,7 +1244,7 @@ void DlcPlay::SetProperty(Instance&, EntityRef ref, int property, const Value& v
 		const int picture = IntOf(value, "the picture");
 		if (picture < 0 || picture >= PictureCount(entity))
 			throw ScriptError{ "the thing has no picture " + std::to_string(picture) + " in this level" };
-		m_pictures[(int)(entity - world_D41A0.entities_0x6E8E)] = picture;
+		m_pictures[(int)(entity - world_D41A0.entities_0x6E8E)] = std::max<int>(FirstPicture(entity), 0) + picture;
 	}
 	else if (name == "yaw") entity->yaw_0x1C_28 = (int16_t)(number(INT32_MIN, INT32_MAX) & 0x7ff);
 	else if (name == "pitch") entity->pitch_0x1E_30 = (int16_t)(number(INT32_MIN, INT32_MAX) & 0x7ff);
@@ -1387,6 +1439,8 @@ CallResult DlcPlay::Call(Instance&, int function, const std::vector<Value>& argu
 		if (type_entity_0x6E8E* entity = Create(text(0), place, nullptr, true))
 			entity->flags_0xc_12_15.byte[2] |= 1;
 	}
+	else if (name == "sound")
+		Sound(text(0), arguments.size() > 1 ? &arguments[1] : nullptr);
 	else if (name == "bolt")
 	{
 		const auto middle = [this](const Value& value)

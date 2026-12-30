@@ -78,6 +78,7 @@ extern type_E37A0_sound_buffer2* soundIndex_E37A0;
 void InitSound_8D290();
 void LoadSoundsWithFallback_8D800();
 void EndSample_8D8F0();
+void ForgetSounds(); // the next 265300 reads the bank again
 void InitMusic_8D970();
 void StopMusic_8E020();
 int MusicTriggerCallback_8E0D0(HSEQUENCE hSequence, int a2, int a3);
@@ -91,6 +92,7 @@ int ReadIntoFileBuffer_8F0AB(FILE* a1, int a3);
 void PlaySample_8F100(uint32_t a1, int16_t wavIndex, int volume, int volumePan, uint16_t playRate, int8_t loopCount, uint8_t playType);
 void SetSamplePositionFromPlayer(uint32_t flags, int16_t wavIndex, axis_3d_32 entityPosition);
 void AilEndSamplePlayingByIndex_8F420(int flags, __int16 wavIndex);
+bool IsSamplePlaying(int flags, int16_t wavIndex);
 void UpdatePlayingSampleStatus_8F710(int flags, __int16 wavIndex, int targetVolume, unsigned __int8 timerDurationMultiplier, char volScale);
 int32_t StopTimer_8F850(uint32_t interval);
 void InitSoundAndMusic_90FD0();

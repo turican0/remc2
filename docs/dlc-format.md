@@ -32,7 +32,7 @@ vissuluths_throne/
   creatures/               stone_frog.json, stone_frog.mcs, PNG frames
   spells/ projectiles/ effects/    the same layout as creatures/
   environments/            palettes, terrain tiles, sky
-  movies/                  picture sequences with sound
+  movies/                  movies with sounds, music and captions
   music/ sounds/           OGG or WAV
   lib/                     shared scripts
 ```
@@ -134,8 +134,10 @@ saves of the DLC and whose exit ends the game. A network game started there is t
 Other `movies` play before a level (`before:01`, ahead of the map) or after it was won
 (`after:01`). Each plays once until the game is closed, not again after a defeat, and can be skipped. `--dlc-level`
 leaves out the intro and the movie before the level. The movies of the original
-game are `mc2:intro` and `mc2:cut1` to `mc2:cut6`, the last one is its ending. Own movies (4) are not in this version of
-the game yet.
+game are `mc2:intro` and `mc2:cut1` to `mc2:cut6`, the last one is its ending. An own movie (4.3) is the name of its folder:
+`"intro": "movies/intro"`.
+
+The main menu plays the intro and the title by turns, when nobody touches the mouse and the keyboard for a minute.
 
 ## 3. Level (level.json)
 
@@ -226,7 +228,8 @@ Own scenery is a picture that stands in the level like a statue and always turns
 ```
 
 `height` is how high it is in the world, 256 is a tile (16 to 8000, 256 when it is not there), the width follows from the
-picture. The picture may have at most 256 x 256 pixels and is not shrunk. Groups and `create()` use it as
+picture. The picture may have at most 256 x 256 pixels and is not shrunk. `picture` may be a list too: the scenery begins
+with the first one and a script changes them by `.picture`, so it can move. Groups and `create()` use it as
 `"type": "stone_eye"`, in a script with the id of the DLC: `create("vissuluths_throne:stone_eye", place)`. It stands on the ground.
 
 A castle grows only when there is no wall in the whole square around its middle: 26 x 26 tiles for the levels 2 and 3,
@@ -355,10 +358,30 @@ A PNG may have any colours and transparency. A renderer with a palette converts 
 
 ### 4.3 Movies and scenes
 
-- A movie is a folder with numbered PNG pictures and `movie.json` (`fps`, `sound`, `dialogs` with times). No video
-  decoder is needed.
-- A scene is played by the engine itself: the script takes the camera with `scene.begin()`, moves it, lets creatures act
-  and talk, and gives it back with `scene.end()`.
+A movie is a folder with `movie.json` and files in the formats of the original game:
+
+```json
+{
+  "picture": "intro.dat", "sound": "sound.dat", "music": "music.ogg",
+  "events": { "en": [[0, "E", 0], [0, "V", 0], [0, "A", 10], [1, "M", 1], [36, "S", 1], [36, "U", 0], [89, "W", 0], [428, "Y", 0]] },
+  "texts": { "en": ["Now it is clear who is the strongest."] }
+}
+```
+
+- `picture` is a FLC animation as `INTRO/CUT1.DAT`: 320 x 200, 256 colours, the palette (chunk 4) has 0 to 63, the pictures are
+  the chunks 7, 13, 15 and 16. A frame has at most 65536 bytes. The game plays one frame less than the head says.
+- `sound` holds banks of samples as `SOUND/SOUND.DAT`, not packed: 8 bits mono WAV in 22050 Hz (the fourth of the six qualities) and in 11025 Hz (the fifth). Each
+  language can have its own bank with its speech.
+- `music` is an OGG or WAV file, played once, or over and over till the end of the movie with `"music_loop": true`.
+  `"music_duck": 0.4` is the part of its volume that stays while a speech (the letter `G`) plays; 1 when it is not there. `sound`, `music` and `texts` can be missing.
+- `events` is the table of events for each language, `default_language` must be there: number of the frame, letter, number. `A` how long a frame is (in 8.4 ms),
+  `E` loads a bank, `S` plays a sample (0 ends all), `G` plays a sample that is a speech, `T` ends it, `H`, `R` a sample in a loop, `F`, `O`, `P` its volume, `M` music, `X` ends it, `V` turns the
+  captions on, `U` shows a text, `W` clears it, `Y` turns the captions off.
+- The captions are shown when the movie is not in the language of the player or the sound is off, as in the original game. The
+  picture is 31 lines higher then.
+
+`--check-dlc` checks all of them. A scene is played by the engine itself: the script takes the camera with `scene.begin()`, moves it, lets creatures act
+and talk, and gives it back with `scene.end()`.
 
 ## 5. New and changed things
 
@@ -627,7 +650,7 @@ Where a function takes `what`, it is an entity, a list, or the name of a group.
 | `alive(group)` | how many of the group live |
 | `group(name)` | list of the living things of the group |
 | `all(type)` | list of the living things of the type |
-| `nearest(kind, place, range)` | nearest thing: a type, a group, `"wizards"`, `"castles"`, `"creatures"` or `"enemies"` (creatures and the other wizards); `null` when there is none |
+| `nearest(kind, place, range)` | nearest thing: a type, a group, `"wizards"`, `"castles"`, `"creatures"` or `"enemies"` (creatures and the other wizards, not the guards of the castle of the player); `null` when there is none |
 | `move_to(what, place, speed)` | one step of at most `speed` (256 is a tile) towards the place, over the ground and along the rock of a cave; false when nothing moved |
 | `bolt(from, to)` | a flash of lightning between two places or things for one tick, it hurts nobody |
 | `order(what, command, target)`, `order(what, "sleep")` or `order(what, "free")` | command for creatures, see 7.6 |
@@ -642,6 +665,7 @@ Where a function takes `what`, it is an entity, a list, or the name of a group.
 | `rand(n)` | 0 to n - 1 |
 | `min(a, b)`, `max(a, b)`, `abs(a)`, `len(list)` | arithmetic |
 | `append(list, value)` | new list with the value at the end |
+| `sound(name)` or `sound(name, place)` | the sound `sounds/<name>.ogg` or `.wav`, from a place it is weaker with the distance and is not heard over 32 tiles; at most 4 at a time |
 | `log(value)` | line in the log of the game |
 
 ### 7.2 Things (`self` and other entities)
@@ -655,7 +679,7 @@ Where a function takes `what`, it is an entity, a list, or the name of a group.
 | `.target`, `.owner`, `.parent`, `.leader` | other things |
 | `.animation`, `.animation_done` | played animation; whether it ended |
 | `.spell_level` | the level of the spell a mine was cast with, 1 to 3; the player chooses it in the menu. null for other things |
-| `.picture` | which of the `pictures` of the level it has, from 0 |
+| `.picture` | which of its pictures it has, from 0: of the `pictures` of the level, or of the list in `things` |
 | `.visible`, `.solid`, `.invulnerable` | switches; an invisible thing is not on the map either and lives as usual |
 
 These work with `self`:
@@ -666,7 +690,6 @@ These work with `self`:
 | `turn_to(place, step)` | turns by at most `step` |
 | `shoot(type, target)` | projectile of the game or of the DLC |
 | `drop_mana()` | leaves the mana as a sphere |
-| `sound(name)` | sound from the place of `self` |
 
 Ready behaviours of the original creatures, one tick each. They return what the creature wants to do next: `"idle"`,
 `"wander"`, `"attack"`, `"follow"`, `"flee"` or `"die"`.
@@ -705,7 +728,7 @@ list of all the human players.
 | `level.complete()` or `level.complete(next)` | the level is won, the player flies into the `mc2:exit` (ahead without one); optionally with another next level |
 | `level.fail()` | the level is lost |
 | `level.time` | ticks from the start |
-| `objective.set(text)` or `objective.set(text, target)` | new task, see 7.7 |
+| `objective.set(text)`, `objective.set(text, target)` or `objective.set(text, target, show)` | new task, see 7.7 |
 | `objective.done()` | no task any more |
 | `campaign.get(name)`, `campaign.set(name, value)` | numbers kept between the levels, 0 at first |
 | `terrain.height(place)`, `terrain.slope(place)`, `terrain.downhill(place)`, `terrain.is_water(place)` | questions |
@@ -750,8 +773,9 @@ go stays its own: a zombie only drains the mana of wizards, a goat never attacks
 ### 7.7 Objectives
 
 `objective.set(text, target)` tells the player what to do. `text` is the name of a text from `texts/`. The text appears on
-the screen, after the spoken lines when some wait, and the key O shows it again. A new task replaces the old one. The
-script alone decides when a task is over, the game only shows it.
+the screen, after the spoken lines when some wait, and the key O shows it again. A new task replaces the old one;
+with the text it already has only the target moves and the text is not shown again. With `false` as `show` the text does
+not appear on its own, for example when a spoken line has just said it; the key O and the target work as usual. The script alone decides when a task is over, the game only shows it.
 
 The target blinks on the map and an arrow points to it:
 

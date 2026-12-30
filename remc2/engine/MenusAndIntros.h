@@ -376,4 +376,5 @@ Type_SecretMapScreenPortals_E2970* GetSecretAndActivedPortal_824B0(__int16 actLe
 void ActivateSecretPortal_82AB0(unsigned __int8 a1);
 void DrawRoundFrame_85CC3(/*unsigned int a1, int a2, */unsigned __int16* a3);
 extern Type_CutScene_E16E0 cutScene_E16E0[];
+void LoadIntroFont();
 void PlayMovie(int cutScene); // 1 to 6, 0 intro

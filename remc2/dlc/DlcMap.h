@@ -23,8 +23,17 @@ struct DlcProgress
 	bool Load(const DlcData& dlc, const std::string& file); // false: not there or damaged, nothing changes
 };
 
-void DlcMovie(const std::string& name); // mc2:intro, mc2:cut1 to mc2:cut6
+void DlcMovie(const DlcData& dlc, const std::string& name); // mc2:intro, mc2:cut1 to mc2:cut6 or an own one
 void DlcIntro(const DlcData& dlc, const std::string& movie); // the logo, the movie (may be empty) and the title
+void DlcSetIntro(const DlcData& dlc, const std::string& movie); // for the main menu, which plays them when nobody does anything
+
+// the places of 257160 that differ for an own movie
+FILE* DlcMoviePicture(); // nullptr: another movie plays
+FILE* DlcMovieSound(); // the banks in place of SOUND.DAT
+bool DlcMovieMusic(); // false: play the one of the game
+void DlcMovieSpeech(int index); // a sample the music is quieter under
+void DlcMovieFrame(); // before each picture
+char* DlcMovieText(int index); // nullptr: another movie plays
 
 // the places of the original intro that differ
 void DlcIntroMovie();

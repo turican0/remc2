@@ -22,6 +22,7 @@
 #include "DatTabIndexes.h"
 #include "MouseOnOff.h"
 #include "../dlc/DlcGame.h"
+#include "../dlc/DlcMap.h"
 #include "PrintMessages.h"
 #include "ReadAndDecompress.h"
 #include "Type_DB080_CdTrack.h"
@@ -2472,6 +2473,8 @@ __int16 DecodeHuffmanSymbol_98AE9(__int16* a1, int a2)//279ae9
 }
 
 //----- (00084300) --------------------------------------------------------
+void ForgetSounds() { actualSoundBank_E37AD = -1; }
+
 bool LoadSounds_84300(uint8_t soundBank)//265300
 {
 	FILE* file;
@@ -2486,7 +2489,9 @@ bool LoadSounds_84300(uint8_t soundBank)//265300
 			EndSample_8D8F0();
 
 		std::string soundPath = GetSubDirectoryFile(cdFolder.c_str(), "SOUND", "SOUND.DAT");
-		file = DataFileIO::CreateOrOpenFile(soundPath.c_str(), 512);
+		file = DlcMovieSound();
+		if (!file)
+			file = DataFileIO::CreateOrOpenFile(soundPath.c_str(), 512);
 		
 		if (file != NULL)
 		{
@@ -6200,6 +6205,15 @@ void AilEndSamplePlayingByIndex_8F420(int flags, __int16 wavIndex)//270420
 			}
 		}
 	}
+}
+
+bool IsSamplePlaying(int flags, int16_t wavIndex) // the same search as 270420
+{
+	if (soundAble_E3798 && soundActive_E3799)
+		for (int i = 0; i < SoundBuffer3EndIdx_180B4C; i++)
+			if (SoundBuffer3_180750[i]->flags_14 == flags && SoundBuffer3_180750[i]->vol_scale_18[0][0] == wavIndex && AilSampleStatus_94010(SoundBuffer3_180750[i]) != 2)
+				return true;
+	return false;
 }
 
 //----- (00091F70) --------------------------------------------------------

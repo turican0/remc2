@@ -73,6 +73,7 @@ private:
 	void GiveSpell(type_entity_0x6E8E* wizard, int spell, int level, int cost); // cost -1: as in the game
 	void KeepCosts();
 	int PictureCount(const type_entity_0x6E8E* entity) const;
+	int FirstPicture(const type_entity_0x6E8E* entity) const;
 	bool LooksAt(const type_entity_0x6E8E* wizard, axis_3d place, int range, int angle) const;
 	void Show(type_entity_0x6E8E* thing, bool visible);
 	void Damage(type_entity_0x6E8E* thing, int amount);
@@ -85,6 +86,7 @@ private:
 	int Queue(const std::string& line); // ticks to its end
 	void ShowLines();
 	void Speak(const std::string& line);
+	void Sound(const std::string& name, const Mcs::Value* place);
 	void GiveOrder(const std::vector<Mcs::Value>& arguments);
 	bool Obey(const Order& order); // false: it is over
 	void SetObjective(const std::vector<Mcs::Value>& arguments);

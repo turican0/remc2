@@ -86,7 +86,9 @@ void PlayInfoFmv(__int16 allowSkip, __int16 redrawText, Type_SoundEvent_E17CC* p
 	//x_WORD_17DB58 = 0;//not used
 	ActualKeyframe_17DB60 = 0;
 	framebuffer_E12F4x = (TColor*)pdwScreenBuffer_351628;
-	tempfile = DataFileIO::CreateOrOpenFile(path, 512);
+	tempfile = DlcMoviePicture();
+	if (!tempfile)
+		tempfile = DataFileIO::CreateOrOpenFile(path, 512);
 	fmvFile_17DB38 = tempfile;
 	if (tempfile)
 	{
@@ -112,6 +114,7 @@ void PlayInfoFmv(__int16 allowSkip, __int16 redrawText, Type_SoundEvent_E17CC* p
 			if (ActualKeyframe_17DB60 >= LastKeyframe_17DB46 - 1)//34eb60 a 34eb46
 				break;
 			PlayIntoSoundEvents_1B280(pSoundEvent);
+			DlcMovieFrame();
 			ReadFrame_75DB0();//256db0 - read header
 			DrawFrame_75E70();//256e70 - draw intro frame
 			ActualKeyframe_17DB60++;
@@ -163,6 +166,9 @@ void PlayIntoSoundEvents_1B280(Type_SoundEvent_E17CC* pSoundEvent)//1fc280
 			if (soundAble_E3798)
 				UpdatePlayingSampleStatus_8F710(0, pSoundEvent[soundEventIndex_D4004].index, 0, 4u, 1);
 			break;
+		case 'G':
+			DlcMovieSpeech(pSoundEvent[soundEventIndex_D4004].index);
+			break;
 		case 'H':
 		case 'h':
 			if (soundAble_E3798)
@@ -182,6 +188,8 @@ void PlayIntoSoundEvents_1B280(Type_SoundEvent_E17CC* pSoundEvent)//1fc280
 		case 'Z':
 		case 'm':
 		case 'z':
+			if (DlcMovieMusic())
+				break;
 			StartMusic_8E160(pSoundEvent[soundEventIndex_D4004].index, 0x7Fu, true);
 			break;
 		case 'O':
@@ -225,6 +233,11 @@ void PlayIntoSoundEvents_1B280(Type_SoundEvent_E17CC* pSoundEvent)//1fc280
 			}
 			break;
 		case 'U':
+			if (char* text = DlcMovieText(pSoundEvent[soundEventIndex_D4004].index))
+			{
+				DrawSubtitleTextWithBorder_2EBB0(text);
+				break;
+			}
 			DrawSubtitleTextWithBorder_2EBB0(langStrings_E9C4C[pSoundEvent[soundEventIndex_D4004].index]);
 			break;
 		case 'V':

@@ -147,6 +147,168 @@ namespace
 		std::vector<std::string>& m_errors;
 	};
 
+	uint32_t Number(const std::vector<uint8_t>& data, size_t at, int bytes)
+	{
+		uint32_t number = 0;
+		for (int i = 0; i < bytes; i++)
+			number |= (uint32_t)data[at + i] << (8 * i);
+		return number;
+	}
+
+	constexpr int movieWidth = 320, movieHeight = 200, movieLargestFrame = 65536;
+
+	// One chunk of a frame, checked by the way the game unpacks it, which itself trusts the data.
+	bool GoodMovieChunk(const std::vector<uint8_t>& data, size_t at, size_t end, int type)
+	{
+		const auto left = [&](size_t bytes) { return bytes <= end - at; };
+		if (type == 4) // 257260
+		{
+			if (!left(2))
+				return false;
+			int packets = (int)Number(data, at, 2), colour = 0;
+			for (at += 2; packets > 0; packets--)
+			{
+				if (!left(2))
+					return false;
+				const int count = data[at + 1] ? data[at + 1] : 256;
+				colour += data[at] + count;
+				at += 2;
+				if (colour > 256 || !left(3 * (size_t)count))
+					return false;
+				at += 3 * (size_t)count;
+			}
+			return true;
+		}
+		if (type == 7) // 257300
+		{
+			if (!left(2))
+				return false;
+			int lines = (int)Number(data, at, 2), y = 0;
+			at += 2;
+			while (lines > 0)
+			{
+				if (!left(2))
+					return false;
+				const int word = (int)Number(data, at, 2);
+				at += 2;
+				if ((word & 0xc000) == 0xc000)
+				{
+					y += 0x10000 - word;
+					continue;
+				}
+				if (y >= movieHeight)
+					return false;
+				for (int packet = 0, x = 0; !(word & 0x8000) && packet < word; packet++)
+				{
+					if (!left(2))
+						return false;
+					const int count = (int8_t)data[at + 1];
+					x += data[at] + 2 * std::abs(count);
+					at += 2;
+					const size_t bytes = count < 0 ? 2 : 2 * (size_t)count;
+					if (!left(bytes) || x > movieWidth)
+						return false;
+					at += bytes;
+				}
+				y++;
+				lines--;
+			}
+			return true;
+		}
+		if (type == 15) // 257540
+		{
+			for (int y = 0; y < movieHeight; y++)
+			{
+				if (!left(1))
+					return false;
+				at++;
+				for (int x = 0; x < movieWidth;)
+				{
+					if (!left(1))
+						return false;
+					const int count = (int8_t)data[at++];
+					const size_t bytes = count < 0 ? (size_t)-count : 1;
+					x += std::abs(count);
+					if (!count || !left(bytes) || x > movieWidth)
+						return false;
+					at += bytes;
+				}
+			}
+			return true;
+		}
+		return type == 13 || (type == 16 && left((size_t)movieWidth * movieHeight));
+	}
+
+	// The number of frames, 0: not a movie the game can play.
+	int MovieFrames(const std::vector<uint8_t>& data)
+	{
+		if (data.size() < 12 || Number(data, 4, 2) != 0xaf12 || Number(data, 8, 2) != movieWidth || Number(data, 10, 2) != movieHeight)
+			return 0;
+		const int frames = (int)Number(data, 6, 2);
+		if (frames < 2 || frames > INT16_MAX)
+			return 0;
+		size_t at = 12;
+		for (int frame = 0; frame < frames - 1; frame++)
+		{
+			if (data.size() - at < 16)
+				return 0;
+			const size_t size = Number(data, at, 4);
+			if (size < 16 || size > movieLargestFrame || size > data.size() - at || Number(data, at + 4, 2) != 0xf1fa)
+				return 0;
+			size_t chunk = at + 16;
+			for (int chunks = (int)Number(data, at + 6, 2); chunks > 0; chunks--)
+			{
+				if (at + size - chunk < 6)
+					return 0;
+				const size_t chunkSize = Number(data, chunk, 4);
+				if (chunkSize < 6 || chunkSize > at + size - chunk || !GoodMovieChunk(data, chunk + 6, chunk + chunkSize, (int)Number(data, chunk + 4, 2)))
+					return 0;
+				chunk += chunkSize;
+			}
+			at += size;
+		}
+		return frames;
+	}
+
+	// The number of samples in each bank of a SOUND.DAT, empty: a wrong file.
+	std::vector<int> SoundBanks(const std::vector<uint8_t>& data)
+	{
+		constexpr size_t header = 32, qualities = 6, first = 3, last = 4; // 822 and 811, 2654F0
+		if (data.size() < 16 || data.size() > INT32_MAX)
+			return {};
+		size_t at = Number(data, data.size() - 4, 4);
+		if (at > data.size() - 16)
+			return {};
+		const int count = (int16_t)Number(data, at + 2 * first, 2);
+		for (size_t quality = 0; quality < qualities; quality++)
+			if (const int banks = (int16_t)Number(data, at + 2 * quality, 2); quality >= first && quality <= last ? banks != count : banks > 0)
+				return {};
+		at += 2 * qualities;
+		if (count < 1 || (data.size() - at) / (16 * qualities) < (size_t)count)
+			return {};
+		std::vector<int> samples;
+		for (int bank = 0; bank < count; bank++)
+			for (size_t quality = first; quality <= last; quality++)
+			{
+				const size_t entry = at + 16 * (qualities * bank + quality);
+				const size_t names = Number(data, entry, 4), sounds = Number(data, entry + 4, 4), namesSize = Number(data, entry + 8, 4), soundsSize = Number(data, entry + 12, 4);
+				if (names > data.size() || namesSize > data.size() - names || sounds > data.size() || soundsSize > data.size() - sounds || namesSize % header || namesSize < 2 * header || namesSize > 95 * header || soundsSize < 8)
+					return {};
+				for (size_t i = 1; i < namesSize / header; i++)
+				{
+					const size_t from = Number(data, names + header * i + 18, 4), size = Number(data, names + header * i + 26, 4);
+					if (from > soundsSize || size > soundsSize - from || size < 44 || std::memcmp(&data[sounds + from], "RIFF", 4) != 0 || Number(data, sounds + from + 40, 4) > size - 44)
+						return {};
+				}
+				const int here = (int)(namesSize / header) - 1;
+				if (quality == first)
+					samples.push_back(here);
+				else if (samples.back() != here)
+					return {};
+			}
+		return samples;
+	}
+
 	class Reader
 	{
 	public:
@@ -446,9 +608,93 @@ namespace
 					else if (name.compare(0, 4, "mc2:") == 0)
 						item.second.Error("there is no movie " + name);
 					else
-						m_warnings.push_back("campaign.json: movies: " + name + ": own movies are not in this version of the game yet");
+					{
+						m_data.movies[item.first] = name;
+						if (!m_data.ownMovies.count(name))
+							Movie(name, m_data.ownMovies[name]);
+					}
 				}
 			}
+		}
+
+		void Movie(const std::string& folder, DlcOwnMovie& movie)
+		{
+			const std::string file = folder + "/movie.json";
+			Json json;
+			if (!Parse(file, json))
+				return;
+			const Node root(&json, file, m_errors);
+			if (!root.Object({ "picture", "sound", "music", "music_loop", "music_duck", "events", "texts" }))
+				return;
+			std::vector<uint8_t> data;
+			int frames = 0;
+			std::vector<int> banks;
+			movie.picture = folder + "/" + root.Need("picture").Text();
+			if (Has(file + ": picture", movie.picture) && m_data.package.Read(movie.picture, data) && (frames = MovieFrames(data)) == 0)
+				m_errors.push_back(movie.picture + ": not a movie of 320 x 200 as INTRO/CUT1.DAT of the original game");
+			if (const Node sound = root.Find("sound"))
+			{
+				movie.sound = folder + "/" + sound.Text();
+				if (Has(file + ": sound", movie.sound) && m_data.package.Read(movie.sound, data) && (banks = SoundBanks(data)).empty())
+					m_errors.push_back(movie.sound + ": not a file of sounds as SOUND/SOUND.DAT of the original game");
+			}
+			if (const Node music = root.Find("music"))
+			{
+				movie.music = folder + "/" + music.Text();
+				Sound(file + ": music", movie.music);
+			}
+			if (const Node loop = root.Find("music_loop"); loop.Is(Json::value_t::boolean, "true or false"))
+				movie.musicLoop = loop.Raw().get<bool>();
+			if (const Node duck = root.Find("music_duck"))
+			{
+				const double value = duck.Raw().is_number() ? duck.Raw().get<double>() : -1;
+				if (value < 0 || value > 1)
+					duck.Error("must be a number from 0 to 1");
+				else
+					movie.musicDuck = value;
+			}
+			if (const Node texts = root.Find("texts"))
+				for (const auto& language : texts.Members())
+					for (const Node& line : language.second.Items())
+						movie.texts[language.first].push_back(line.Text());
+			if (!frames || (!movie.sound.empty() && banks.empty()))
+				return;
+			for (const auto& language : root.Need("events").Members())
+			{
+				auto& events = movie.events[language.first];
+				int bank = -1, last = 0;
+				for (const Node& item : language.second.Items())
+				{
+					const std::vector<Node> parts = item.Items();
+					if (parts.size() != 3)
+					{
+						item.Error("must be [frame, letter, number]");
+						continue;
+					}
+					const int frame = parts[0].Int(-1, frames - 1, 0);
+					const std::string key = parts[1].Text();
+					if (frame < 0) // the end of the table in the original game
+						break;
+					if (frame < last)
+						item.Error("the frames must go up");
+					last = frame;
+					int most = INT16_MAX;
+					if (key.size() != 1 || std::string("AEFGHMOPRSTUVWXY").find(key[0]) == std::string::npos)
+						item.Error("unknown letter " + key);
+					else if (key == "E")
+						most = (int)banks.size() - 1;
+					else if (key == "U")
+						most = (int)movie.texts[language.first].size() - 1;
+					else if (std::string("FGHOPRST").find(key[0]) != std::string::npos)
+						most = bank < 0 ? 0 : banks[bank];
+					const int index = parts[2].Int(0, most, 0);
+					if (key == "E" && most >= 0)
+						bank = index;
+					events.push_back({ frame, key.empty() ? ' ' : key[0], index });
+				}
+			}
+			if (!movie.events.count(m_data.defaultLanguage))
+				m_errors.push_back(file + ": events: there is no " + m_data.defaultLanguage + ", the default language");
 		}
 
 		DlcPoint PictureSize(const std::string& place, const std::string& name)
@@ -546,15 +792,23 @@ namespace
 				{
 					if (!item.second.Object({ "picture", "height" }))
 						continue;
-					DlcThing& thing = level.things.emplace_back();
-					thing.type = m_data.id + ":" + item.first;
-					thing.picture = item.second.Need("picture").Text();
-					thing.height = item.second.Find("height").Int(16, 8000, thing.height);
-					const DlcPoint size = PictureSize("levels/" + level.name + "/level.json: things", thing.picture);
-					thing.pictureWidth = size.x;
-					thing.pictureHeight = size.y;
-					if (size.x > 256 || size.y > 256)
-						m_errors.push_back(thing.picture + ": the picture of a thing may have at most 256 x 256 pixels");
+					const Node picture = item.second.Need("picture");
+					std::string type = m_data.id + ":" + item.first;
+					for (const std::string& one : Texts(picture))
+					{
+						DlcThing& thing = level.things.emplace_back();
+						thing.type = std::move(type);
+						type.clear();
+						thing.picture = one;
+						thing.height = item.second.Find("height").Int(16, 8000, thing.height);
+						const DlcPoint size = PictureSize("levels/" + level.name + "/level.json: things", thing.picture);
+						thing.pictureWidth = size.x;
+						thing.pictureHeight = size.y;
+						if (size.x > 256 || size.y > 256)
+							m_errors.push_back(thing.picture + ": the picture of a thing may have at most 256 x 256 pixels");
+					}
+					if (!type.empty())
+						picture.Error("must be a picture or a list of pictures");
 				}
 			if (const Node groups = root.Find("groups"))
 				for (const auto& item : groups.Members())
@@ -575,11 +829,7 @@ namespace
 						continue;
 					}
 					std::vector<std::string>& files = level.pictures[item.first];
-					if (item.second.Raw().is_array())
-						for (const Node& one : item.second.Items())
-							files.push_back(one.Text());
-					else
-						files.push_back(item.second.Text());
+					files = Texts(item.second);
 					for (const std::string& one : files)
 						PictureSize(file + ": pictures", one);
 					count += files.size();
@@ -869,14 +1119,25 @@ namespace
 			group.push_back(std::move(item));
 		}
 
+		static std::vector<std::string> Texts(const Node& node) // one or a list
+		{
+			std::vector<std::string> texts;
+			if (node && node.Raw().is_array())
+				for (const Node& one : node.Items())
+					texts.push_back(one.Text());
+			else if (node)
+				texts.push_back(node.Text());
+			return texts;
+		}
+
 		// Names written in the script directly: a mistake is found now and not in the middle of the game.
 		void CheckNames(const DlcLevel& level)
 		{
-			enum class What { Dialog, Text, Group, Wall, Marker, Sunk, Region };
+			enum class What { Dialog, Text, Group, Wall, Marker, Sunk, Region, Sound };
 			static const std::map<std::string, What> functions = {
 				{ "say", What::Dialog }, { "tell", What::Dialog }, { "spawn", What::Group }, { "dead", What::Group }, { "alive", What::Group }, { "group", What::Group },
 				{ "walls.open", What::Wall }, { "walls.close", What::Wall }, { "marker", What::Marker }, { "terrain.raise", What::Sunk }, { "terrain.sink", What::Sunk },
-				{ "in_region", What::Region }, { "objective.set", What::Text } };
+				{ "in_region", What::Region }, { "objective.set", What::Text }, { "sound", What::Sound } };
 			for (const Mcs::Function& function : level.script->functions)
 				for (size_t i = 0; i < function.code.size(); i++)
 				{
@@ -907,6 +1168,7 @@ namespace
 					case What::Wall: missing = level.walls.count(name) ? nullptr : "wall in level.json"; break;
 					case What::Marker: missing = level.markers.count(name) ? nullptr : "marker in level.json"; break;
 					case What::Sunk: missing = level.sunk.count(name) ? nullptr : "sunk land in level.json"; break;
+					case What::Sound: missing = m_data.package.Has("sounds/" + name + ".ogg") || m_data.package.Has("sounds/" + name + ".wav") ? nullptr : "OGG or WAV in sounds/"; break;
 					case What::Region: missing = level.regions.count(name) ? nullptr : "region in level.json"; break;
 					}
 					if (missing)
