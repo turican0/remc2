@@ -717,6 +717,7 @@ int sub_main(int argc, char** argv, char**  /*envp*/)//236F70
 		exitCode = -1;
 	}
 #endif
+	StopRecording(); // --record_folder
 	Logger->info("Exited Game");
 	return exitCode;
 }
@@ -774,7 +775,7 @@ void StopPlayback()
 
 bool IsRecordingOrPlaying()
 {
-	return (m_InputRecorder != nullptr && (m_InputRecorder->m_IsPlaying || m_InputRecorder->m_IsRecording));
+	return (m_InputRecorder != nullptr && (m_InputRecorder->m_IsPlaying || m_InputRecorder->m_IsRecording && !m_InputRecorder->m_IsQuiet));
 }
 
 bool IsRecording()

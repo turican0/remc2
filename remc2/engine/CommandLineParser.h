@@ -107,6 +107,7 @@ class CommandLineParser {
 		const std::string& GetDlcTool() const { return m_dlc_tool; }; // --check-dlc, --pack-dlc or --unpack-dlc
 		std::string GetLogLevelStr() const { return m_log_level_str; };
 		std::string GetRecordingPath() const { return m_record_file; };
+		std::string GetRecordingFolder() const { return m_record_folder; };
 		std::string GetPlaybackPath() const { return m_play_file; };
 
     private:
@@ -184,6 +185,7 @@ class CommandLineParser {
 		std::string m_dlc_tool;
 		std::string m_log_level_str;
 		std::string m_record_file;
+		std::string m_record_folder;
 		std::string m_play_file;
 };
 

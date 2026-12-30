@@ -74,6 +74,7 @@ void CommandLineParser::Init(int argc, char **argv) {
 	m_dlc_level = "";
 	m_dlc_tool = "";
     m_record_file = "";
+    m_record_folder = "";
     m_play_file = "";
     m_test_network_chng1 = false;
     m_show_debug_messages1 = false;
@@ -340,6 +341,9 @@ void CommandLineParser::InterpretParams() {
 		}
 		else if (param == "--record_file") {
 			m_record_file = *(++p);
+		}
+		else if (param == "--record_folder" && p + 1 != params.cend()) { // a file for each start or load of a level
+			m_record_folder = *(++p);
 		}
 		else if (param == "--play_file") {
 			m_play_file = *(++p);

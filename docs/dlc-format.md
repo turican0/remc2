@@ -786,6 +786,8 @@ start of that level. The format of this data is up to each port.
 - `--check-dlc <folder or .binz>` checks all the files, prints the errors and ends.
 - `--pack-dlc <folder>` checks the DLC and makes the `.binz` file.
 - `--unpack-dlc <.binz>` makes the folder from the file.
+- `--record_folder <folder>` records what the player does, for looking for errors: a new file for each start or load of a level,
+  saved every ten seconds. `--play_file <file>` with the same DLC and level plays it back; after a change of the scripts it does not.
 
 All are in the game itself; nothing else is installed.
 

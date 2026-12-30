@@ -24,6 +24,7 @@ private:
 public:
 	bool m_IsRecording = false;
 	bool m_IsPlaying = false;
+	bool m_IsQuiet = false;//--record_folder: beside a normal game, with the pause
 	std::string m_ResavePath;//playback rewritten with level saves
 
 	InputRecorder(const char* filePath);

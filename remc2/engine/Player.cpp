@@ -532,7 +532,13 @@ void PlayerEvents_51BB0()//232bb0
 				std::string msg = "Playing Turn: " + std::to_string(world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248);
 				SetCurrentNotificationMessage_19760(msg.c_str(), 3u, 50);
 			}
-			memcpy(&world_D41A0.playerInputs_0x6E3E[i], m_InputRecorder->GetCurrentPlayerActions(gameState_D41A4.levelnumber_43w, i, world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248)->Bytes, m_InputRecorder->GetCurrentPlayerActions(gameState_D41A4.levelnumber_43w, i, world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248)->SizeBytes);
+			const RecordedEventTurn* turn = m_InputRecorder->GetCurrentPlayerActions(gameState_D41A4.levelnumber_43w, i, world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248);
+			memcpy(&world_D41A0.playerInputs_0x6E3E[i], turn->Bytes, std::min<size_t>(turn->SizeBytes, sizeof(Type_PlayerInput_0x6E3E)));
+			if (turn->SizeBytes == sizeof(Type_PlayerInput_0x6E3E) + 2) // --record_folder
+			{
+				gameState_D41A4.OptionsSettingFlag_24 = gameState_D41A4.OptionsSettingFlag_24 & ~GAME_PAUSED | turn->Bytes[sizeof(Type_PlayerInput_0x6E3E)];
+				gameState_D41A4.speedIndex = turn->Bytes[sizeof(Type_PlayerInput_0x6E3E) + 1];
+			}
 			// the recorded rand_0x8 only checks the playback: the first turn of a level it differs in is logged
 			static int randDiffersLevel = -1;
 			const uint32_t recordedRand = m_InputRecorder->GetCurrentPlayerActions(gameState_D41A4.levelnumber_43w, i, world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248)->Rand;
@@ -544,9 +550,23 @@ void PlayerEvents_51BB0()//232bb0
 		}
 		else if (m_InputRecorder != nullptr && m_InputRecorder->m_IsRecording)
 		{
-			std::string msg = "Recording Turn: " + std::to_string(world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248);
-			SetCurrentNotificationMessage_19760(msg.c_str(), 3u, 50);
-			m_InputRecorder->RecordPlayerActions(gameState_D41A4.levelnumber_43w, i, world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248, world_D41A0.rand_0x8, sizeof(Type_PlayerInput_0x6E3E), (uint8_t*)&world_D41A0.playerInputs_0x6E3E[i]);
+			const uint32_t turn = world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].Turn_2BE0_11248;
+			if (m_InputRecorder->m_IsQuiet)
+			{
+				uint8_t input[sizeof(Type_PlayerInput_0x6E3E) + 2]; // and the pause and the speed
+				memcpy(input, &world_D41A0.playerInputs_0x6E3E[i], sizeof(Type_PlayerInput_0x6E3E));
+				input[sizeof(Type_PlayerInput_0x6E3E)] = gameState_D41A4.OptionsSettingFlag_24 & GAME_PAUSED;
+				input[sizeof(Type_PlayerInput_0x6E3E) + 1] = gameState_D41A4.speedIndex;
+				m_InputRecorder->RecordPlayerActions(gameState_D41A4.levelnumber_43w, i, turn, world_D41A0.rand_0x8, sizeof(input), input);
+				if (i == 0 && turn % 200 == 0)
+					m_InputRecorder->SaveRecording();
+			}
+			else
+			{
+				std::string msg = "Recording Turn: " + std::to_string(turn);
+				SetCurrentNotificationMessage_19760(msg.c_str(), 3u, 50);
+				m_InputRecorder->RecordPlayerActions(gameState_D41A4.levelnumber_43w, i, turn, world_D41A0.rand_0x8, sizeof(Type_PlayerInput_0x6E3E), (uint8_t*)&world_D41A0.playerInputs_0x6E3E[i]);
+			}
 			// recording started in a running level (a loaded game): 54A50 never ran, take the spells now
 			if (!m_InputRecorder->HasPlayerSpells(gameState_D41A4.levelnumber_43w, i))
 				m_InputRecorder->RecordPlayerSpells(gameState_D41A4.levelnumber_43w, i,

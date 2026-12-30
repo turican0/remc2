@@ -354,6 +354,8 @@ bool LoadLevel_555D0(uint8_t fileindex, int levelindex, bool loadRegressionTest)
 		world_D41A0.screenSettings_0x21B2 = temp0x21B2;
 		world_D41A0.detailSettings_0x21B6 = temp0x21B6;
 	}
+	if (readSuccess)
+		RecordingLevelLoaded();
 	return readSuccess;
 }
 
@@ -534,6 +536,50 @@ bool LoadLevelFromBuffer(const std::vector<uint8_t>& save)
 	world_D41A0.screenSettings_0x21B2 = live->screenSettings_0x21B2;
 	world_D41A0.detailSettings_0x21B6 = live->detailSettings_0x21B6;
 	return true;
+}
+
+// a level in the middle, for --record_folder: SLEV + SMAP, this and the state of the DLC
+struct RunningLevel
+{
+	uint32_t setting_30;
+	uint16_t rand2;
+	uint8_t frameTimingIndex_26;
+	uint8_t unused;
+};
+
+static size_t LevelBufferSize()
+{
+	size_t size = sizeof(type_shadow_D41A0_BYTESTR_0);
+	for (const auto& part : SmapParts())
+		size += part.second;
+	return size;
+}
+
+std::vector<uint8_t> SaveRunningLevelToBuffer()
+{
+	std::vector<uint8_t> save = SaveLevelToBuffer();
+	const RunningLevel state = { gameState_D41A4.setting_30, rand2_17B4E0, gameState_D41A4.FrameTimingIndex_26, 0 };
+	save.insert(save.end(), (const uint8_t*)&state, (const uint8_t*)(&state + 1));
+	const std::vector<uint8_t> dlc = DlcSaveState();
+	save.insert(save.end(), dlc.begin(), dlc.end());
+	return save;
+}
+
+bool IsRunningLevelBuffer(const std::vector<uint8_t>& save) { return save.size() >= LevelBufferSize() + sizeof(RunningLevel); }
+
+bool LoadRunningLevelFromBuffer(const std::vector<uint8_t>& save)
+{
+	const auto middle = save.begin() + LevelBufferSize(), end = middle + sizeof(RunningLevel);
+	if (!LoadLevelFromBuffer({ save.begin(), middle }))
+		return false;
+	RunningLevel state;
+	memcpy(&state, &*middle, sizeof(state));
+	gameState_D41A4.setting_30 = state.setting_30;
+	rand2_17B4E0 = state.rand2;
+	gameState_D41A4.FrameTimingIndex_26 = state.frameTimingIndex_26;
+	ReloadLevelTmaps_71990();
+	FlvInitSet_473B0();
+	return !DlcActive() || DlcLoadState({ end, save.end() });
 }
 
 //----- (00049270) --------------------------------------------------------

@@ -29,6 +29,9 @@ bool LoadLevelSLEV_55A10(uint8_t savefileindex, bool loadRegressionTest = false)
 bool SaveLevel_55080(uint8_t savefileindex, int32_t LevelNumber, char* filenameindex);
 std::vector<uint8_t> SaveLevelToBuffer();
 bool LoadLevelFromBuffer(const std::vector<uint8_t>& save);
+std::vector<uint8_t> SaveRunningLevelToBuffer();
+bool IsRunningLevelBuffer(const std::vector<uint8_t>& save);
+bool LoadRunningLevelFromBuffer(const std::vector<uint8_t>& save);
 void GenerateLevelFeatures_49270(Type_Level_2FECE* terrain);
 static std::string MapTypeFolder(MapType_t mt);
 static std::string DatBaseName(MapType_t mt);

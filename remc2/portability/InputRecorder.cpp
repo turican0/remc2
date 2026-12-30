@@ -1,4 +1,5 @@
 #include "InputRecorder.h"
+#include <filesystem>
 
 using namespace std;
 
@@ -45,7 +46,14 @@ void InputRecorder::ClearInputEvents()
 
 bool InputRecorder::SaveRecording()
 {
-	return SaveRecordingToFile(m_FilePath.c_str());
+	if (!m_IsQuiet)
+		return SaveRecordingToFile(m_FilePath.c_str());
+	const std::string part = m_FilePath + ".part";//a crash leaves the last whole one
+	if (!SaveRecordingToFile(part.c_str()))
+		return false;
+	std::error_code code;
+	std::filesystem::rename(part, m_FilePath, code);
+	return !code;
 }
 
 bool InputRecorder::StopRecording()

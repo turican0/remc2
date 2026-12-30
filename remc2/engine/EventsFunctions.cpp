@@ -1656,18 +1656,68 @@ void GiveAllSpells_Cheat(type_entity_0x6E8E* actEvent)
 	}
 }
 
+static bool recordingDue = false; // --record_folder: a level has begun, the next frame starts its recording or playback
+
+static bool RecordsToFolder()
+{
+	return !CommandLineParams.GetRecordingFolder().empty() && !(m_InputRecorder != nullptr && m_InputRecorder->m_IsPlaying);
+}
+
+void RecordingLevelLoaded()
+{
+	if (RecordsToFolder())
+		recordingDue = true;
+}
+
+static void RecordingFrameStart()
+{
+	if (!recordingDue)
+		return;
+	recordingDue = false;
+	const uint16_t level = gameState_D41A4.levelnumber_43w;
+	if (!RecordsToFolder())
+	{
+		if (!LoadRunningLevelFromBuffer(*m_InputRecorder->GetLevelSave(level)))
+			Logger->error("The recording is of another level or version");
+		return;
+	}
+	StopRecording();
+	const std::filesystem::path folder = CommandLineParams.GetRecordingFolder();
+	std::error_code code;
+	std::filesystem::create_directories(folder, code);
+	const time_t now = time(nullptr);
+	char name[64];
+	strftime(name, sizeof(name), "%Y%m%d-%H%M%S", localtime(&now));
+	const std::string first = std::string(name) + "-level" + std::to_string(level + 1);
+	std::string file = (folder / (first + ".rec")).string();
+	for (int i = 2; std::filesystem::exists(file); i++)
+		file = (folder / (first + "-" + std::to_string(i) + ".rec")).string();
+	StartRecording(file.c_str());
+	m_InputRecorder->m_IsQuiet = true;
+	m_InputRecorder->LevelStarted(level);
+	m_InputRecorder->RecordLevelSave(level, SaveRunningLevelToBuffer());
+	Logger->info("Recording to {}", file);
+}
+
 // level start: save of a recording - stored when recording, loaded when playing
 void RecordingLevelSave()
 {
 	if (CommandLineParams.DoAllSpells())//before the save of a recording
 		GiveAllSpells_Cheat(Entities_EA3E4[world_D41A0.players_0x2BDE[world_D41A0.LevelIndex_0xc].playerIndex_0x00a_2BE4_11240]);
+	if (RecordsToFolder())
+	{
+		recordingDue = true;
+		return;
+	}
 	if (m_InputRecorder == nullptr)
 		return;
 	uint16_t level = gameState_D41A4.levelnumber_43w;
 	m_InputRecorder->LevelStarted(level);//a restart of the level takes the save of its own start
 	const bool resave = m_InputRecorder->m_IsPlaying && !m_InputRecorder->m_ResavePath.empty();//a save of its own
 	const std::vector<uint8_t>* save = m_InputRecorder->GetLevelSave(level);
-	if (m_InputRecorder->m_IsPlaying && save != nullptr && !resave)
+	if (m_InputRecorder->m_IsPlaying && save != nullptr && !resave && IsRunningLevelBuffer(*save))
+		recordingDue = true;
+	else if (m_InputRecorder->m_IsPlaying && save != nullptr && !resave)
 		LoadLevelFromBuffer(*save);
 	else if (m_InputRecorder->m_IsRecording || resave)
 		m_InputRecorder->RecordLevelSave(level, SaveLevelToBuffer());
@@ -1686,6 +1736,7 @@ void intervalsave(int index) {
 void DrawAndEventsInGame_47560(int16_t turn)//228560
 {
 	SetFrameStart(std::chrono::system_clock::now());
+	RecordingFrameStart();
 	if ((CommandLineParams.ModeRegressionsTestType() != -1) && (count_begin == 1))
 		debugcounter_47560++;
 	PaletteChanges_47760();

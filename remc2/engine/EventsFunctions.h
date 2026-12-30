@@ -462,6 +462,7 @@ extern uint8_t netWizardTypes_E131C[8];
 extern int debug_first_run;
 void GiveAllSpells_Cheat(type_entity_0x6E8E* actEvent);
 void RecordingLevelSave();
+void RecordingLevelLoaded();
 void RestoreInterruptFlags_91F50(unsigned int a1);
 
 #endif
