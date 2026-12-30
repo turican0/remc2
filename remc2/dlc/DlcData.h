@@ -31,7 +31,7 @@ struct DlcWall
 
 struct DlcGroupItem
 {
-	std::string type; // mc2:goat, zanzanar:stone_frog
+	std::string type; // mc2:goat, vissuluths_throne:stone_frog
 	std::vector<DlcPoint> at;
 	std::string region; // or here, count times
 	int count = 1;
@@ -40,6 +40,7 @@ struct DlcGroupItem
 	bool hasTarget = false; // of a portal
 	DlcPoint target;
 	int mana = 20000; // thrown out by a volcano
+	int spell = 0; // in the vase
 	int height = 0; // of a fire or smoke above the ground, 256 is a tile
 };
 
@@ -53,6 +54,10 @@ struct DlcSunk
 
 // Land added to the generated heights before the game makes shores and surfaces of them.
 struct DlcAddedLand { std::string region; int height = 0, shore = 0; };
+
+// A room in the rock of a cave.
+struct DlcRoom { std::string region; int floor = 0, ceiling = 0, rough = 0; };
+struct DlcSpike { DlcPoint at; int radius = 0, floor = 0, ceiling = 0; }; // rock growing from the floor and from the ceiling
 
 // Parameters of the original generator; the names of the fields are from Type_Level_2FECE.
 struct DlcGenerator
@@ -73,10 +78,15 @@ struct DlcWizard
 constexpr int DlcWizardCount = 8;
 extern const char* const DlcWizardNames[DlcWizardCount]; // the first one is the player
 extern const std::vector<std::string> DlcSpells; // mc2:fireball, in the order of the game
+constexpr int DlcMostPictures = 64; // of all the things in a level
 
 constexpr int DlcMapWidth = 1280, DlcMapHeight = 960; // the picture of the campaign
 constexpr int DlcLogoWidth = 320, DlcLogoHeight = 26; // at most
 constexpr int DlcFrameWidth = 640, DlcFrameHeight = 480;
+
+struct DlcSpellLook { std::string name; std::vector<std::string> icons, levelIcons; }; // empty: as in the game; one icon or three, three level icons
+
+struct DlcThing { std::string type, picture; int height = 256, pictureWidth = 0, pictureHeight = 0; }; // a scenery, 256 is a tile
 
 struct DlcLevel
 {
@@ -92,11 +102,16 @@ struct DlcLevel
 	int spellLevel = 1; // of the player, 1 to 3
 	DlcWizard wizards[DlcWizardCount];
 	std::vector<DlcAddedLand> land;
+	std::vector<DlcRoom> rooms; // only of a cave, everything else is rock then
+	std::vector<DlcSpike> spikes; // in the rooms
 	std::map<std::string, DlcSunk> sunk; // at most one
 	std::map<std::string, DlcPoint> markers;
 	std::map<std::string, DlcRegion> regions;
 	std::map<std::string, DlcWall> walls;
 	std::map<std::string, std::vector<DlcGroupItem>> groups;
+	std::map<std::string, std::vector<std::string>> pictures; // of the things
+	std::vector<DlcThing> things; // the own ones
+	std::map<int, DlcSpellLook> spellLooks; // the number of the spell
 	std::shared_ptr<const Mcs::Program> script;
 };
 

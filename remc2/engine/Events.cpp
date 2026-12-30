@@ -1800,6 +1800,8 @@ void CallUpdateFunction_4A190(uint32_t adress, type_entity_0x6E8E* a1_6E8E)//pre
 		int xxx = 1;
 		xxx++;
 	}
+	if (DlcActive() && a1_6E8E->class_0x3F_63 == 5 && DlcSleeps(a1_6E8E))
+		return;
 	switch (adress)
 	{
 	case 0x1f3910: {

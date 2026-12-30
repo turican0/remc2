@@ -13,6 +13,7 @@ namespace
 	{
 	protected:
 		std::vector<uint8_t> type = std::vector<uint8_t>(DlcLand::Size, 0), height = type, shading = type, angle = type;
+		std::vector<uint8_t> ceiling; // of a cave
 		DlcLevel level;
 		std::unique_ptr<DlcLand> land = std::make_unique<DlcLand>();
 		std::string error;
@@ -37,7 +38,23 @@ namespace
 			level.regions["yard"] = yard;
 		}
 
-		DlcMaps Maps() { return { type.data(), height.data(), shading.data(), angle.data() }; }
+		// two rooms and a way between them with a gate
+		void DigCave()
+		{
+			const auto rect = [](DlcPoint from, DlcPoint to) { DlcRegion region; region.shape = DlcRegion::Shape::Rect; region.points = { from, to }; return region; };
+			level = DlcLevel();
+			level.mapType = "cave";
+			level.regions["west"] = rect({ 10, 10 }, { 20, 20 });
+			level.regions["way"] = rect({ 20, 14 }, { 40, 16 });
+			level.regions["east"] = rect({ 40, 10 }, { 50, 20 });
+			level.rooms = { { "west", 40, 80, 0 }, { "way", 40, 60, 0 }, { "east", 30, 90, 0 } };
+			level.walls["gate"].lines = { { { 30, 12 }, { 30, 18 } } };
+			std::fill(height.begin(), height.end(), (uint8_t)77);
+			ceiling.assign(DlcLand::Size, 0);
+			DlcDigRooms(level, height.data(), ceiling.data(), angle.data());
+		}
+
+		DlcMaps Maps() { return { type.data(), height.data(), shading.data(), angle.data(), ceiling.empty() ? nullptr : ceiling.data() }; }
 		void Run(int ticks) { for (int i = 0; i < ticks; i++) land->Tick(); }
 	};
 }
@@ -148,6 +165,77 @@ TEST_F(DlcLandTest, AddsLand)
 	EXPECT_EQ(added[At(13, 25)], 20);
 	EXPECT_EQ(added[At(25, 25)], 40);
 	EXPECT_EQ(added[At(25, 26)], 90); // higher land stays
+}
+
+TEST_F(DlcLandTest, DigsRooms)
+{
+	DigCave();
+	EXPECT_EQ(height[At(15, 12)], 40);
+	EXPECT_EQ(ceiling[At(15, 12)], 80);
+	EXPECT_EQ(angle[At(15, 12)] & DlcLand::Rock, 0);
+	EXPECT_EQ(height[At(40, 15)], 30); // the lower floor and the higher ceiling of two rooms
+	EXPECT_EQ(ceiling[At(40, 15)], 90);
+	for (const int rock : { At(9, 15), At(30, 13), At(30, 17), At(200, 200) })
+	{
+		EXPECT_EQ(ceiling[rock], height[rock] - 1);
+		EXPECT_EQ(angle[rock] & DlcLand::Rock, DlcLand::Rock);
+	}
+	EXPECT_EQ(height[At(9, 15)], 60); // between the floor and the ceiling of the room
+}
+
+TEST_F(DlcLandTest, SpikesInRooms)
+{
+	DigCave();
+	level.spikes = { { { 13, 13 }, 2, 10, 20 }, { { 45, 15 }, 3, 30, 60 }, { { 100, 100 }, 4, 10, 10 } };
+	DlcDigRooms(level, height.data(), ceiling.data(), angle.data());
+	EXPECT_EQ(height[At(13, 13)], 50);
+	EXPECT_EQ(ceiling[At(13, 13)], 60);
+	EXPECT_EQ(height[At(14, 13)], 45);
+	EXPECT_EQ(ceiling[At(14, 13)], 70);
+	EXPECT_EQ(height[At(15, 13)], 40);
+	EXPECT_EQ(angle[At(13, 13)] & DlcLand::Rock, 0);
+	EXPECT_EQ(angle[At(45, 15)] & DlcLand::Rock, DlcLand::Rock); // a column
+	EXPECT_EQ(angle[At(47, 15)] & DlcLand::Rock, 0);
+	EXPECT_EQ(angle[At(100, 100)] & DlcLand::Rock, DlcLand::Rock); // nothing grows in the rock
+}
+
+TEST_F(DlcLandTest, LavaInRooms)
+{
+	DigCave();
+	level.regions["pool"] = level.regions["west"];
+	level.regions["pool"].points = { { 12, 12 }, { 16, 16 } };
+	level.rooms.push_back({ "pool", 0, 60, 5 });
+	DlcDigRooms(level, height.data(), ceiling.data(), angle.data());
+	EXPECT_EQ(height[At(14, 14)], 0);
+	EXPECT_EQ(ceiling[At(14, 14)], 80);
+	EXPECT_EQ(angle[At(14, 14)] & DlcLand::Rock, 0);
+	EXPECT_EQ(height[At(18, 14)], 40);
+}
+
+TEST_F(DlcLandTest, CaveGate)
+{
+	DigCave();
+	land->Start(level, Maps());
+	EXPECT_EQ(angle[At(30, 15)] & DlcLand::Rock, DlcLand::Rock);
+	EXPECT_LT(ceiling[At(30, 15)], height[At(30, 15)]);
+	EXPECT_FALSE(land->Free(30, 15));
+	EXPECT_TRUE(land->Free(28, 15));
+	land->MoveWall("gate", true);
+	Run(15);
+	const std::vector<uint8_t> saved = land->Save(), half = height;
+	Run(25);
+	EXPECT_EQ(height[At(30, 15)], 40);
+	EXPECT_EQ(ceiling[At(30, 15)], 60);
+	EXPECT_TRUE(land->Free(30, 15));
+	EXPECT_EQ(angle[At(30, 13)] & DlcLand::Rock, DlcLand::Rock); // the rock beside the way stays
+	ceiling[At(15, 15)] = 100; // the castle of the game moves it too
+	land->MoveWall("gate", false);
+	Run(40);
+	EXPECT_FALSE(land->Free(30, 15));
+	EXPECT_EQ(ceiling[At(15, 15)], 100);
+	ASSERT_TRUE(land->Load(saved));
+	Run(40);
+	EXPECT_TRUE(land->Free(30, 15));
 }
 
 TEST_F(DlcLandTest, SaveAndLoad)

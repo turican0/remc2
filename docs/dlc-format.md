@@ -12,7 +12,7 @@ without reading the remc2 sources. Notes that concern only remc2 are in the last
 - No own binary formats and no compiled files. The player and the author need only the game and a text editor.
 - The compiler of the script language is a part of the game. The game reads the `.mcs` text when the DLC is loaded,
   compiles it in memory and runs it in its own virtual machine. Nothing compiled is written to the disk.
-- Things have names, not numbers: `mc2:goat`, `mc1:crab`, `zanzanar:stone_frog`. The numbers inside the engine are the
+- Things have names, not numbers: `mc2:goat`, `mc1:crab`, `vissuluths_throne:stone_frog`. The numbers inside the engine are the
   business of each port.
 - A DLC can use what the game has, change it, or bring something entirely new.
 - The original campaigns do not see a DLC. All changes a DLC makes are valid only while that DLC is played.
@@ -21,7 +21,7 @@ without reading the remc2 sources. Notes that concern only remc2 are in the last
 ## 2. Package
 
 ```
-zanzanar/
+vissuluths_throne/
   dlc.json                 manifest
   campaign.json            order of the levels, map screen
   dialogs.json             who says what and for how long
@@ -42,7 +42,7 @@ path never leaves the package. JSON and MCS are UTF-8. Unknown JSON keys are an 
 
 ### 2.1 One file: .binz
 
-`zanzanar.binz` holds the files of the folder in one file, in the format the game already uses for its packed data
+`vissuluths_throne.binz` holds the files of the folder in one file, in the format the game already uses for its packed data
 (`data.binz`). The names are relative to the folder, so `dlc.json` is one of them. Both forms behave the same. The game
 reads the file directly, without unpacking to the disk, and it can pack and unpack it (chapter 9), so no other program
 is needed. Appendix A describes the format for other ports.
@@ -54,13 +54,13 @@ If a folder and a `.binz` of the same DLC are both present, the folder is used.
 ```json
 {
   "format": 1,
-  "id": "zanzanar",
+  "id": "vissuluths_throne",
   "version": "0.1.0",
   "title": "text:dlc_title",
   "authors": ["..."],
   "game": "mc2",
   "default_language": "en",
-  "save_folder": "zanzanar",
+  "save_folder": "vissuluths_throne",
   "logo": "map/logo.png",
   "menu_music": "music/menu.ogg",
   "requires": ["core"]
@@ -175,6 +175,8 @@ Coordinates in JSON are tiles, 0 to 255, x first. The map wraps around at the ed
 | `terrain.cave_height` | height of the ceiling, only for caves |
 | `terrain.heightmap` | instead of the generator: 256 x 256 grey PNG, value = height |
 | `terrain.land` | land added to the generated one, a list of `{ "in": region, "height": 1 to 196, "shore": 1 to 64 }`; below |
+| `terrain.rooms` | rooms of a cave, a list of `{ "in": region, "floor": 0 to 240, "ceiling": 1 to 250, "rough": 0 to 8 }`; below |
+| `terrain.spikes` | stalagmites, stalactites and columns in the rooms of a cave, a list of `{ "at": place or places, "radius": 1 to 16, "floor": 0 to 250, "ceiling": 0 to 250 }`; below |
 | `terrain.sunk` | one named land that starts under the sea with the walls on it; `terrain.raise()` lifts both. The regions of `except` stay above the sea all the time. Or, when nothing stays above, `around` [x, y] is the point of the land that comes to the place given to `terrain.raise()` |
 | `regions` | named areas: `circle` [x, y, radius], `rect` [x1, y1, x2, y2], `polygon` [[x, y], ...] |
 | `markers` | named places [x, y] for the function `marker` |
@@ -182,11 +184,50 @@ Coordinates in JSON are tiles, 0 to 255, x first. The map wraps around at the ed
 | `groups` | things created together; the group `start` is created at the beginning, others by `spawn()` |
 | `player` | `start` [x, y], `spells`, `"all"` or `"none"`, and `spell_level`, the highest level of all the spells the player can choose, 1 (default) to 3 |
 | `wizards` | spells and character of the wizards led by the computer, below |
+| `pictures` | other pictures of things in this level, `{ "mc2:mine": ["shut.png", "open.png"] }` or only one; a new thing has the first one, a script changes it with `.picture`; at most 64 in a level with those of `things`, so far only of `mc2:mine` |
+| `things` | own scenery of this level, below |
+| `spell_looks` | other icons and names of spells in this level, below |
 
 `terrain.land` is for more room than the generator gives. Every point inside the region `in` is at least
 `height * min(1, distance / shore)` high, where `distance` is the way to the nearest point outside in tiles and `shore` is
 12 when it is not there; higher land stays. It is done with the heights of the generator before the surfaces, shores and
 rivers are made, so the added land gets them as any other.
+
+`terrain.rooms` digs a cave: only the regions `in` are empty, everything else is rock. `floor` and `ceiling` are heights,
+8 of them are one tile, `rough` (2 when it is not there) is how much both of them are uneven. The ceiling is at least 8
+above the floor. Where rooms overlap, the lower floor and the higher ceiling are used. A passage should be at least 5 tiles
+wide. `"floor": 0` is lava, it is always flat, bubbles by itself and does not hurt; what walks goes around it when it can.
+`terrain.spikes` are cones of rock in the rooms: `floor` is how high they grow from the floor, `ceiling` how far they
+hang from the ceiling, `radius` their size in tiles. Where both parts meet there is a column nobody goes through.
+Without `rooms` the cave is the one of the generator with `cave_height`. The rivers of the generator need
+`"rivers": 0`. The walls work in a cave too: the floor and the ceiling of the closed ones meet, `height` is not used.
+
+A spell can look like another one in a level, what it does is up to the script:
+
+```json
+"spell_looks": {
+  "mc2:magic_mine": {
+    "icon": ["levels/02/pictures/eye_icon1.png", "levels/02/pictures/eye_icon2.png", "levels/02/pictures/eye_icon3.png"],
+    "level_icons": ["levels/02/pictures/eye_level1.png", "levels/02/pictures/eye_level2.png", "levels/02/pictures/eye_level3.png"],
+    "name": "text:spell_eye_mine"
+  }
+}
+```
+
+What is not there stays as in the game. `icon` is the chosen spell and the row of spells, one picture or three, for the
+levels of the spell. `level_icons` are the three levels of the spell in the menu. These pictures and
+those of `pictures` may have any size, the game shrinks them to the original one: 58 x 51 pixels for the mine, 62 x 34 and
+41 x 23 for `icon`, 40 x 22 for `level_icons`. A pixel is either solid or transparent. The other levels are not changed.
+
+Own scenery is a picture that stands in the level like a statue and always turns to the player:
+
+```json
+"things": { "stone_eye": { "picture": "levels/02/pictures/stone_eye.png", "height": 1200 } }
+```
+
+`height` is how high it is in the world, 256 is a tile (16 to 8000, 256 when it is not there), the width follows from the
+picture. The picture may have at most 256 x 256 pixels and is not shrunk. Groups and `create()` use it as
+`"type": "stone_eye"`, in a script with the id of the DLC: `create("vissuluths_throne:stone_eye", place)`. It stands on the ground.
 
 A castle grows only when there is no wall in the whole square around its middle: 26 x 26 tiles for the levels 2 and 3,
 40 x 40 for 4 and 5, 52 x 52 for 6 and 7.
@@ -226,6 +267,11 @@ Scenery and buildings of the original game, for groups and for `create()`:
 |---|---|
 | `mc2:tree` | burns when it is hit; its fire hurts what stands within about a tile and lights the trees up to 2 tiles away, so a row of trees works as a fuse. A black trunk stays |
 | `mc2:standing_stone`, `mc2:dolmen`, `mc2:statue`, `mc2:barrel`, `mc2:vase` | scenery, barrels and vases can be broken |
+| `mc2:cave_beast` | creature living only in the original caves: black, red eyes, claws, life 16000 |
+| `mc2:mushroom` | a large mushroom of the original caves |
+| `mc2:sphere` | a sphere of mana, the size by its `.mana` |
+| `mc2:spell` | a vase with a spell, `"spell": "mc2:castle"` in the item of the group says which one. Who touches it has the spell at the first level, in the right hand, and the vase is gone; `player.has_spell("mc2:castle")` waits for it. Only for groups |
+| `mc2:mine` | a mine laid by the spell `mc2:magic_mine`, `all("mc2:mine")` finds them |
 | `mc2:fire` | burns 12 seconds and hurts what stands in it |
 | `mc2:bonfire` | the same fire, but it burns all the time, on water too, and hurts nobody |
 | `mc2:explosion` | one explosion |
@@ -581,11 +627,13 @@ Where a function takes `what`, it is an entity, a list, or the name of a group.
 | `alive(group)` | how many of the group live |
 | `group(name)` | list of the living things of the group |
 | `all(type)` | list of the living things of the type |
-| `nearest(kind, place, range)` | nearest thing: a type, a group, `"wizards"`, `"castles"`, `"creatures"` or `"enemies"` |
-| `order(what, command, target)` or `order(what, "free")` | command for creatures, see 7.6 |
+| `nearest(kind, place, range)` | nearest thing: a type, a group, `"wizards"`, `"castles"`, `"creatures"` or `"enemies"` (creatures and the other wizards); `null` when there is none |
+| `move_to(what, place, speed)` | one step of at most `speed` (256 is a tile) towards the place, over the ground and along the rock of a cave; false when nothing moved |
+| `bolt(from, to)` | a flash of lightning between two places or things for one tick, it hurts nobody |
+| `order(what, command, target)`, `order(what, "sleep")` or `order(what, "free")` | command for creatures, see 7.6 |
 | `send(what, name, value)` | message to other scripts; `"level"` is the level script |
-| `damage(what, amount)` | damage from `self` |
-| `effect(type, place)` | effect of the game or of the DLC |
+| `damage(what, amount)` | damage from `self`, in the level script from the player |
+| `effect(type, place)` | only the look of `mc2:explosion` or `mc2:fire`: it hurts nobody and does not change the ground |
 | `pos(x, y)` | place in tiles, on the ground |
 | `marker(name)` | place named in level.json |
 | `distance(a, b)` | distance of two places |
@@ -606,7 +654,9 @@ Where a function takes `what`, it is an entity, a list, or the name of a group.
 | `.life`, `.max_life`, `.mana`, `.max_mana`, `.mana_regen` | life and mana |
 | `.target`, `.owner`, `.parent`, `.leader` | other things |
 | `.animation`, `.animation_done` | played animation; whether it ended |
-| `.visible`, `.solid`, `.invulnerable` | switches |
+| `.spell_level` | the level of the spell a mine was cast with, 1 to 3; the player chooses it in the menu. null for other things |
+| `.picture` | which of the `pictures` of the level it has, from 0 |
+| `.visible`, `.solid`, `.invulnerable` | switches; an invisible thing is not on the map either and lives as usual |
 
 These work with `self`:
 
@@ -631,14 +681,17 @@ Ready behaviours of the original creatures, one tick each. They return what the 
 
 ### 7.3 Player and wizards
 
-`player` is the wizard of the player. All other wizards have the same properties; in a network game `players` is the
+`player` is the wizard of the player. Between his death and his return it can be `null`, so a condition asks `player != null and player.in_region("cave")`.
+All other wizards have the same properties; in a network game `players` is the
 list of all the human players.
 
 | Property or function | Meaning |
 |---|---|
 | `player.castle`, `player.castle_level` | the castle or `null`; its level 0 to 7 |
 | `player.destroy_castle()` | the castle falls down |
-| `player.give_spell(spell, level)`, `player.take_spell(spell)` | one spell |
+| `player.give_spell(spell, level)` or `player.give_spell(spell, level, cost)` | one spell; the first two go to the buttons of the mouse. `cost` is another price in mana, 0 is free, such a spell needs no castle |
+| `player.take_spell(spell)` | takes one spell |
+| `player.looks_at(place, range, angle)` | the place or thing is at most `range` far and `angle` from the middle of the view, and no rock or hill is between; other things than the player can look too, 1024 is all around |
 | `player.give_all_spells()`, `player.take_all_spells()` | all the spells |
 | `player.has_spell(spell)` | true or false |
 | `player.in_region(region)` | the player is in the region |
@@ -688,6 +741,7 @@ An order lasts until it is done, the creature dies, or it gets another one. Othe
 | `"guard"` | place or thing | lives as usual, but comes back when it is more than 6 tiles away |
 | `"follow"` | thing | stays within 3 tiles of it |
 | `"flee"` | thing | runs from it until it is 24 tiles away, and again when it comes nearer |
+| `"sleep"` | | stands still and does nothing until something hits it or it gets another order; a skeleton needs a second to rise first |
 | `"free"` | | lives as usual again |
 
 An order changes only where the creature goes and whom it attacks. How it attacks, how fast and through what it can not

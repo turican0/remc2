@@ -69,6 +69,7 @@ GameRenderHW::~GameRenderHW()
 	// Sprite textures are uploaded by the level loader (TextureMaps.cpp) under their sprite index
 	for (uint32_t spriteId = 0; spriteId < m_spriteFrameCount.size(); spriteId++)
 		EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE, ResourceType::TEXTURE_DISPOSED, spriteId, NULL, 0, 0);
+	std::fill(m_spriteFrameCount.begin() + DlcFirstTmap, m_spriteFrameCount.end(), (uint16_t)0); // uploaded again by DlcTmap
 
 	delete[] m_ptrStr_E9C38_smalltit;
 	delete[] pdwScreenAlphaBuffer;

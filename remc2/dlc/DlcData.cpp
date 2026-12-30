@@ -490,13 +490,13 @@ namespace
 
 		void LevelJson(DlcLevel& level, const Node& root)
 		{
-			if (!root.Object({ "map_type", "terrain", "player", "wizards", "markers", "regions", "walls", "groups" }))
+			if (!root.Object({ "map_type", "terrain", "player", "wizards", "markers", "regions", "walls", "groups", "pictures", "things", "spell_looks" }))
 				return;
 			level.mapType = root.Need("map_type").Text("day");
 			if (level.mapType != "day" && level.mapType != "night" && level.mapType != "cave")
 				root.Error("map_type: " + level.mapType + " is not day, night or cave; own environments are not in this version of the game yet");
 			const Node terrain = root.Need("terrain");
-			if (terrain && terrain.Object({ "generator", "cave_height", "land", "sunk" }))
+			if (terrain && terrain.Object({ "generator", "cave_height", "land", "rooms", "spikes", "sunk" }))
 			{
 				if (const Node height = terrain.Find("cave_height"))
 				{
@@ -541,12 +541,86 @@ namespace
 			if (const Node walls = root.Find("walls"))
 				for (const auto& item : walls.Members())
 					Wall(level.walls[item.first], item.second);
+			if (const Node things = root.Find("things"))
+				for (const auto& item : things.Members())
+				{
+					if (!item.second.Object({ "picture", "height" }))
+						continue;
+					DlcThing& thing = level.things.emplace_back();
+					thing.type = m_data.id + ":" + item.first;
+					thing.picture = item.second.Need("picture").Text();
+					thing.height = item.second.Find("height").Int(16, 8000, thing.height);
+					const DlcPoint size = PictureSize("levels/" + level.name + "/level.json: things", thing.picture);
+					thing.pictureWidth = size.x;
+					thing.pictureHeight = size.y;
+					if (size.x > 256 || size.y > 256)
+						m_errors.push_back(thing.picture + ": the picture of a thing may have at most 256 x 256 pixels");
+				}
 			if (const Node groups = root.Find("groups"))
 				for (const auto& item : groups.Members())
 				{
 					std::vector<DlcGroupItem>& group = level.groups[item.first];
 					for (const Node& node : item.second.Items())
 						Item(group, level, node);
+				}
+			const std::string file = "levels/" + level.name + "/level.json";
+			size_t count = 0;
+			if (const Node pictures = root.Find("pictures"))
+			{
+				for (const auto& item : pictures.Members(false))
+				{
+					if (item.first != "mc2:mine")
+					{
+						pictures.Error("this version of the game can not change the picture of " + item.first);
+						continue;
+					}
+					std::vector<std::string>& files = level.pictures[item.first];
+					if (item.second.Raw().is_array())
+						for (const Node& one : item.second.Items())
+							files.push_back(one.Text());
+					else
+						files.push_back(item.second.Text());
+					for (const std::string& one : files)
+						PictureSize(file + ": pictures", one);
+					count += files.size();
+				}
+			}
+			if (count + level.things.size() > DlcMostPictures)
+				root.Error("a level may have at most " + std::to_string(DlcMostPictures) + " pictures of things");
+			if (const Node looks = root.Find("spell_looks"))
+				for (const auto& item : looks.Members(false))
+				{
+					const auto known = std::find(DlcSpells.begin(), DlcSpells.end(), item.first);
+					if (known == DlcSpells.end())
+					{
+						looks.Error("there is no spell " + item.first);
+						continue;
+					}
+					if (!item.second.Object({ "icon", "level_icons", "name" }))
+						continue;
+					DlcSpellLook look;
+					const auto pictures = [&](const Node& node, std::vector<std::string>& to)
+					{
+						for (const Node& one : node.Items())
+						{
+							to.push_back(one.Text());
+							PictureSize(file + ": spell_looks", to.back());
+						}
+						if (to.size() != 3)
+							node.Error("must be three pictures, of the levels of the spell");
+					};
+					if (const Node icon = item.second.Find("icon"))
+					{
+						if (icon.Raw().is_array())
+							pictures(icon, look.icons);
+						else
+							PictureSize(file + ": spell_looks", look.icons.emplace_back(icon.Text()));
+					}
+					if (const Node icons = item.second.Find("level_icons"))
+						pictures(icons, look.levelIcons);
+					if (const Node name = item.second.Find("name"))
+						CheckText(file + ": spell_looks", name.Text(), look.name);
+					level.spellLooks[(int)(known - DlcSpells.begin())] = look;
 				}
 			if (const Node land = terrain.Find("land"))
 				for (const Node& item : land.Items())
@@ -562,6 +636,50 @@ namespace
 					else
 						level.land.push_back(added);
 				}
+			if (const Node rooms = terrain.Find("rooms"))
+			{
+				if (level.mapType != "cave")
+					rooms.Error("is only for caves");
+				for (const Node& item : rooms.Items())
+				{
+					if (!item.Object({ "in", "floor", "ceiling", "rough" }))
+						continue;
+					DlcRoom room;
+					room.region = item.Need("in").Text();
+					room.floor = item.Need("floor").Int(0, 240, 1);
+					room.ceiling = item.Need("ceiling").Int(1, 250, 250);
+					room.rough = item.Find("rough").Int(0, 8, 2);
+					if (room.ceiling - room.floor < 8)
+						item.Error("the ceiling must be at least 8 above the floor");
+					if (!level.regions.count(room.region))
+						item.Error("in: there is no region " + room.region);
+					else
+						level.rooms.push_back(room);
+				}
+			}
+			if (const Node spikes = terrain.Find("spikes"))
+			{
+				if (level.rooms.empty())
+					spikes.Error("need rooms");
+				for (const Node& item : spikes.Items())
+				{
+					if (!item.Object({ "at", "radius", "floor", "ceiling" }))
+						continue;
+					DlcSpike spike;
+					spike.radius = item.Need("radius").Int(1, 16, 1);
+					spike.floor = item.Find("floor").Int(0, 250, 0);
+					spike.ceiling = item.Find("ceiling").Int(0, 250, 0);
+					const Node at = item.Need("at");
+					if (!at)
+						continue;
+					const bool more = at.Raw().is_array() && !at.Raw().empty() && at.Raw()[0].is_array();
+					for (const DlcPoint& point : more ? at.Points(1) : std::vector<DlcPoint>{ at.Point() })
+					{
+						spike.at = point;
+						level.spikes.push_back(spike);
+					}
+				}
+			}
 			if (const Node sunk = terrain.Find("sunk"))
 				for (const auto& item : sunk.Members())
 				{
@@ -686,7 +804,7 @@ namespace
 
 		void Item(std::vector<DlcGroupItem>& group, const DlcLevel& level, const Node& node)
 		{
-			if (!node.Object({ "type", "at", "in", "count", "name", "yaw", "to", "mana", "height" }))
+			if (!node.Object({ "type", "at", "in", "count", "name", "yaw", "to", "mana", "height", "spell" }))
 				return;
 			DlcGroupItem item;
 			item.type = node.Need("type").Text("mc2:");
@@ -696,6 +814,9 @@ namespace
 				node.Error("type: " + item.type + ": there is no " + source);
 			if (colon == std::string::npos)
 				item.type = m_data.id + ":" + item.type;
+			const bool own = std::any_of(level.things.begin(), level.things.end(), [&](const DlcThing& thing) { return thing.type == item.type; });
+			if (source == m_data.id && !own)
+				m_warnings.push_back("levels/" + level.name + "/level.json: there is no " + item.type + " in things, new creatures are not in this version of the game yet");
 			if (node.Find("at") && !node.Find("in"))
 			{
 				const Node at = node.Find("at");
@@ -728,6 +849,17 @@ namespace
 				if (item.type != "mc2:volcano")
 					mana.Error("is only for mc2:volcano");
 			}
+			if (item.type == "mc2:spell")
+			{
+				const Node spell = node.Need("spell");
+				const auto known = std::find(DlcSpells.begin(), DlcSpells.end(), spell.Text());
+				if (known == DlcSpells.end())
+					spell.Error("there is no spell " + spell.Text());
+				else
+					item.spell = (int)(known - DlcSpells.begin());
+			}
+			else if (const Node spell = node.Find("spell"))
+				spell.Error("is only for mc2:spell");
 			if (const Node height = node.Find("height"))
 			{
 				item.height = height.Int(0, 8000, 0);

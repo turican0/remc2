@@ -74,7 +74,11 @@ void GenerateLevelMap_43830(Type_Level_2FECE* a2x)//224830
 
 	SetTerrainAngles_44580();//225580 //set angle of terrain
 	if (isCaveLevel_D41B6)
+	{
 		GenerateCaveCeiling_43B40();//224b40 //change angle of terrain
+		if (DlcActive())
+			DlcShapeCave(mapHeightmap_11B4E0, secondHeightmap_14B4E0, mapAngle_13B4E0);
+	}
 	else
 		MarkWaterEdges_43D50();//224d50 //change angle of terrain
 	ComputeTerrainShading_44D00();//225d00

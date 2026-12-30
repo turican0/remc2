@@ -563,3 +563,47 @@ int DlcShowMap(const DlcData& dlc, DlcProgress& progress, int last, bool won)
 	SetMenuVideoMode_7ADE0(1);
 	return chosen;
 }
+
+bool DlcScaledPicture(const DlcData& dlc, const std::string& name, const TColor* palette, int width, int height, uint8_t* to)
+{
+	std::vector<uint8_t> file;
+	int fileWidth = 0, fileHeight = 0, channels = 0;
+	uint8_t* data = dlc.package.Read(name, file) ? stbi_load_from_memory(file.data(), (int)file.size(), &fileWidth, &fileHeight, &channels, 4) : nullptr;
+	if (!data)
+	{
+		Logger->error("DLC: {} could not be read", name);
+		return false;
+	}
+	for (int y = 0; y < height; y++)
+		for (int x = 0; x < width; x++)
+		{
+			const int left = x * fileWidth / width, right = (std::max)(left + 1, (x + 1) * fileWidth / width);
+			const int top = y * fileHeight / height, bottom = (std::max)(top + 1, (y + 1) * fileHeight / height);
+			int sum[3] = {}, solid = 0;
+			for (int v = top; v < bottom; v++)
+				for (int u = left; u < right; u++)
+				{
+					const uint8_t* from = data + 4 * ((size_t)v * fileWidth + u);
+					for (int c = 0; c < 3; c++)
+						sum[c] += from[c] * from[3];
+					solid += from[3];
+				}
+			uint8_t& pixel = to[y * width + x];
+			pixel = 0;
+			if (2 * solid < 255 * (right - left) * (bottom - top))
+				continue;
+			int best = INT_MAX;
+			for (int i = 1; i < 256; i++)
+			{
+				const int r = 4 * palette[i].red - sum[0] / solid, g = 4 * palette[i].green - sum[1] / solid, b = 4 * palette[i].blue - sum[2] / solid;
+				const int distance = 3 * r * r + 4 * g * g + 2 * b * b;
+				if (distance < best)
+				{
+					best = distance;
+					pixel = (uint8_t)i;
+				}
+			}
+		}
+	stbi_image_free(data);
+	return true;
+}

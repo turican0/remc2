@@ -33,7 +33,7 @@ void GenerateLevelFeatures_49270(Type_Level_2FECE* terrain);
 static std::string MapTypeFolder(MapType_t mt);
 static std::string DatBaseName(MapType_t mt);
 static uint8_t NearestPaletteIndex(uint8_t r, uint8_t g, uint8_t b, const TColor* palette, int paletteSize);
-static void EncodeRLE(const uint8_t* raw, const uint8_t* hasAlpha, int w, int h, std::vector<uint8_t>& out);
+void EncodeRLE(const uint8_t* raw, const uint8_t* hasAlpha, int w, int h, std::vector<uint8_t>& out);
 static bool PatchSprite(bitmap_pos_struct2_t* tabBase, uint8_t* datBase, size_t& datUsed, size_t datCapacity, int spriteIndex, const char* pngPath, 
 	const TColor* palette, int paletteSize);
 bool EncodeFixedMenuSprite(const char* pngPath, const TColor* palette, int paletteSize,

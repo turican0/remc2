@@ -741,9 +741,9 @@ bool VulkanPolygonRenderer::CreateDescriptorResources()
 
 	// Each texture set uses kBindingCount combined image samplers. The HUD, colour target (offscreen,
 	// reflection, blur) and no-reflection sets allocated later from this pool use a few more: leave headroom.
-	// Live textures: up to 504 sprite IDs (m_spriteFrameCount) + terrain atlas + sky.
+	// Live textures: up to 504 sprite IDs (m_spriteFrameCount) + 64 of a DLC + terrain atlas + sky.
 	// Plus the offscreen and blur targets of every view.
-	const uint32_t kMaxTextures = 512;
+	const uint32_t kMaxTextures = 576;
 	const uint32_t kViewTargetSets = 2 * (uint32_t)(std::max)(MaxViews(), 1);
 	VkDescriptorPoolSize poolSize{};
 	poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;

@@ -654,7 +654,8 @@ TEST(McsScript, FunctionsOfTheDocumentation)
 		for (int i = function.minArguments; i <= function.maxArguments; i++)
 			known.insert(function.name + "/" + std::to_string(i));
 	for (const ApiMethod& method : DlcApi().methods)
-		known.insert("." + method.name + "/" + std::to_string(method.minArguments));
+		for (int i = method.minArguments; i <= method.maxArguments; i++)
+			known.insert("." + method.name + "/" + std::to_string(i));
 	for (const ApiProperty& property : DlcApi().properties)
 		known.insert("." + property.name);
 	for (const std::string& name : described)

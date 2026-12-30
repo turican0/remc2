@@ -168,6 +168,8 @@ void UpdateDeathExplosion_30F60(type_entity_0x6E8E* event)//211f60
 					event2->id_0x1A_26 = event->id_0x1A_26;//here
 					event2->yaw_0x1C_28 = event->yaw_0x1C_28;
 					event2->flags_0xc_12_15.byte[0] |= 0x80;//here
+					if (DlcActive())
+						event2->flags_0xc_12_15.byte[2] |= event->flags_0xc_12_15.byte[2] & 1; // hurts nobody
 				}
 			}
 		}

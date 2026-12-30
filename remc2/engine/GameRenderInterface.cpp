@@ -5,6 +5,7 @@
 #include "Basic.h"
 #include "Effects.h"
 #include "TextureMaps.h"
+#include "../dlc/DlcGame.h"
 
 // MC1 helpers shared by all renderers
 
@@ -103,11 +104,15 @@ int RenderEntityCount()
 
 Type_Sprite** RenderLoadedTmap(uint16_t tmap)
 {
+	if (!renderSprites && tmap >= DlcFirstTmap)
+		return DlcTmap(tmap);
 	return renderSprites ? renderSprites->loadedTmap(tmap) : m_ptrLoadedSprites_F66F0x[tmap];
 }
 
 bool RenderLoadTmap(uint16_t tmap)
 {
+	if (!renderSprites && tmap >= DlcFirstTmap)
+		return DlcTmap(tmap) != nullptr;
 	return renderSprites ? renderSprites->loadTmap(tmap) : MainInitTmaps_71520(tmap);
 }
 
@@ -115,7 +120,7 @@ void RenderTmapUsed(uint16_t tmap)
 {
 	if (renderSprites)
 		renderSprites->tmapUsed(tmap);
-	else
+	else if (tmap < DlcFirstTmap)
 		tmapGroupLastUse_F5730[str_TMAPS00TAB_BEGIN_BUFFER[tmap].group_8] = gameState_D41A4.FrameTimingIndex_26;
 }
 
@@ -126,11 +131,15 @@ type_animations1* RenderTmapAnimation(uint16_t tmap)
 
 Type_SpriteDef_D951C* RenderSpriteDef(int16_t index)
 {
+	if (!renderSprites && index >= DlcFirstSprite)
+		return DlcSpriteDef(index);
 	return renderSprites ? renderSprites->spriteDef(index) : &spriteDefsTable_D951C[index];
 }
 
 int16_t RenderSpriteIndex(const type_entity_0x6E8E* entity)
 {
+	if (const int16_t own = renderSprites ? 0 : DlcSprite(entity))
+		return own;
 	// port: a mana sphere at rest away from the players skips SetManaSphereColorAndRot 36920 in 35940 (as 27030 in MC1),
 	// so it kept the colour of its old owner until a player came near it; drawn in the colour of its owner now, the
 	// sprite of the game (its size and box) unchanged. MC1 does the same in its own source (Mc1Render.cpp)

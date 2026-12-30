@@ -81,10 +81,71 @@ void DlcAddLand(const DlcLevel& level, uint8_t* height)
 	}
 }
 
+void DlcDigRooms(const DlcLevel& level, uint8_t* height, uint8_t* ceiling, uint8_t* angle)
+{
+	constexpr int far = 4, deep = 70; // the walls rise to the middle of the nearest room, height of the rock behind them
+	if (level.rooms.empty())
+		return;
+	std::vector<int> floors(DlcLand::Size, -1), tops(DlcLand::Size); // -1: rock, 0: lava
+	for (const DlcRoom& room : level.rooms)
+	{
+		const DlcRegion& region = level.regions.at(room.region);
+		for (int i = 0; i < DlcLand::Size; i++)
+		{
+			if (!InRegion(region, (i & 255) * 256, (i >> 8) * 256))
+				continue;
+			const uint32_t noise = Noise(i);
+			const int range = 2 * room.rough + 1;
+			const int floor = room.floor ? std::clamp(room.floor + (int)(noise % range) - room.rough, 1, 240) : 0;
+			const int top = std::clamp(room.ceiling + (int)(noise / 64 % range) - room.rough, floor + 4, 254);
+			floors[i] = floors[i] >= 0 ? std::min(floors[i], floor) : floor;
+			tops[i] = std::max(tops[i], top);
+		}
+	}
+	for (const DlcSpike& spike : level.spikes)
+		for (int dy = -spike.radius; dy <= spike.radius; dy++)
+			for (int dx = -spike.radius; dx <= spike.radius; dx++)
+			{
+				const uint16_t at = At(spike.at.x + dx, spike.at.y + dy);
+				const double part = 1 - std::sqrt((double)dx * dx + dy * dy) / spike.radius;
+				if (floors[at] < 0 || part <= 0)
+					continue;
+				const int floor = floors[at] + (int)(spike.floor * part), top = tops[at] - (int)(spike.ceiling * part);
+				floors[at] = top - floor < 4 ? -1 : floor; // where they meet there is a column of rock
+				tops[at] = top;
+			}
+	for (int i = 0; i < DlcLand::Size; i++)
+	{
+		int middle = floors[i], nearest = far * far + 1;
+		if (floors[i] < 0)
+		{
+			middle = deep;
+			for (int dy = -far; dy <= far; dy++)
+				for (int dx = -far; dx <= far; dx++)
+				{
+					const uint16_t at = At((i & 255) + dx, (i >> 8) + dy);
+					if (floors[at] >= 0 && dx * dx + dy * dy < nearest)
+					{
+						nearest = dx * dx + dy * dy;
+						middle = (floors[at] + tops[at]) / 2;
+					}
+				}
+		}
+		height[i] = (uint8_t)middle;
+		if (!ceiling)
+			continue;
+		ceiling[i] = (uint8_t)(floors[i] >= 0 ? tops[i] : middle - 1); // as 224B40
+		angle[i] = (uint8_t)(floors[i] >= 0 ? angle[i] & ~DlcLand::Rock : angle[i] | DlcLand::Rock);
+	}
+}
+
 void DlcLand::Start(const DlcLevel& level, const DlcMaps& maps)
 {
 	m_level = &level;
 	m_maps = maps;
+	m_cave = level.mapType == "cave" && maps.ceiling;
+	if (m_cave)
+		memcpy(m_ceiling.data(), maps.ceiling, Size);
 	memcpy(m_height.data(), maps.height, Size);
 	memcpy(m_type.data(), maps.type, Size);
 	memcpy(m_angle.data(), maps.angle, Size);
@@ -161,6 +222,8 @@ bool DlcLand::Inside(const DlcRegion& region, int x, int y) const
 bool DlcLand::Free(int x, int y) const
 {
 	const uint16_t at = At(x, y);
+	if (m_cave)
+		return !(m_maps.angle[at] & Rock);
 	if (m_maps.type[at] == WallType || m_lastType[at] == WallType)
 		return false;
 	for (const uint16_t corner : Corners(at))
@@ -273,8 +336,36 @@ bool DlcLand::Tick()
 	return moves;
 }
 
+// A wall in a cave: the floor and the ceiling meet.
+void DlcLand::ApplyCave()
+{
+	const std::vector<uint8_t> old(m_maps.height, m_maps.height + Size);
+	std::map<uint16_t, int> closed;
+	for (const auto& item : m_walls)
+		for (const uint16_t point : item.second.points)
+			closed[point] = std::max(closed[point], item.second.closed);
+	for (const auto& point : closed)
+	{
+		const uint16_t i = point.first;
+		if (m_angle[i] & Rock)
+			continue;
+		const int floor = m_height[i], ceiling = m_ceiling[i], middle = (floor + ceiling) / 2;
+		m_maps.height[i] = (uint8_t)(floor + (int64_t)(middle - floor) * point.second / Full);
+		const int above = ceiling - (int)((int64_t)(ceiling - middle) * point.second / Full);
+		const bool rock = above <= m_maps.height[i];
+		m_maps.ceiling[i] = (uint8_t)(rock ? m_maps.height[i] - 1 : above);
+		m_maps.angle[i] = (uint8_t)(rock ? m_maps.angle[i] | Rock : m_maps.angle[i] & ~Rock);
+	}
+	Shade(old);
+}
+
 void DlcLand::Apply()
 {
+	if (m_cave)
+	{
+		ApplyCave();
+		return;
+	}
 	std::vector<uint8_t> walls(Size), old(m_maps.height, m_maps.height + Size);
 	for (const auto& item : m_walls)
 	{
@@ -313,6 +404,15 @@ void DlcLand::Apply()
 				open = !m_maps.height[At(x + near % 3 - 1, y + near / 3 - 1)];
 			m_maps.angle[i] = m_lastAngle[i] = open ? Sea : 0;
 		}
+	}
+	Shade(old);
+}
+
+void DlcLand::Shade(const std::vector<uint8_t>& old)
+{
+	for (int i = 0; i < Size; i++)
+	{
+		const int x = i & 255, y = i >> 8;
 		const uint16_t before = At(x - 1, y - 1), after = At(x + 1, y + 1);
 		if (old[before] == m_maps.height[before] && old[after] == m_maps.height[after])
 			continue;
@@ -343,13 +443,15 @@ std::vector<uint8_t> DlcLand::Save() const
 	}
 	for (const Map* map : { &m_height, &m_type, &m_angle, &m_shading, &m_land, &m_lastType, &m_lastAngle })
 		data.insert(data.end(), map->begin(), map->end());
+	if (m_cave)
+		data.insert(data.end(), m_ceiling.begin(), m_ceiling.end());
 	return data;
 }
 
 bool DlcLand::Load(const std::vector<uint8_t>& data)
 {
 	const size_t numbers = 6 + 2 * m_walls.size();
-	if (data.size() != numbers * 4 + 7 * Size)
+	if (data.size() != numbers * 4 + (m_cave ? 8 : 7) * Size)
 		return false;
 	std::vector<int> values(numbers);
 	for (size_t i = 0; i < numbers * 4; i++)
@@ -376,6 +478,8 @@ bool DlcLand::Load(const std::vector<uint8_t>& data)
 		memcpy(map->data(), &data[at], Size);
 		at += Size;
 	}
+	if (m_cave)
+		memcpy(m_ceiling.data(), &data[at], Size);
 	MakeWalls();
 	MakeStaying();
 	MakeDepth();

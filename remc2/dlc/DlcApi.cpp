@@ -80,6 +80,8 @@ const Api& DlcApi()
 			{ "camera.move", 3, 3, AllKinds, false },
 			{ "camera.shake", 1, 1, AllKinds, false },
 			{ "screen.fade", 2, 2, AllKinds, false },
+			{ "move_to", 3, 3, AllKinds, false },
+			{ "bolt", 2, 2, AllKinds, false },
 		},
 		// values
 		{
@@ -117,16 +119,19 @@ const Api& DlcApi()
 			{ "castle", false },
 			{ "castle_level", false },
 			{ "controls", true },
+			{ "picture", true },
+			{ "spell_level", true },
 		},
 		// functions of the wizards: name, least and most arguments
 		{
 			{ "destroy_castle", 0, 0 },
-			{ "give_spell", 2, 2 },
+			{ "give_spell", 2, 3 },
 			{ "take_spell", 1, 1 },
 			{ "give_all_spells", 0, 0 },
 			{ "take_all_spells", 0, 0 },
 			{ "has_spell", 1, 1 },
 			{ "in_region", 1, 1 },
+			{ "looks_at", 3, 3 },
 			{ "teleport", 1, 1 },
 		},
 	};

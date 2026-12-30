@@ -65,7 +65,7 @@ namespace
 				"markers": { "middle": [1, 2] },
 				"regions": { "yard": { "circle": [186, 141, 12] }, "room": { "rect": [20, 21, 40, 41] }, "field": { "polygon": [[1, 1], [5, 1], [5, 5]] } },
 				"walls": { "gate": { "lines": [[[1, 2], [3, 4]], [[5, 6], [7, 8], [9, 10]]] } },
-				"groups": { "goats": [ { "type": "mc2:goat", "in": "yard", "count": 10 }, { "type": "frog", "at": [3, 4], "to": [5, 6] }, { "type": "mc2:bee", "at": [[1, 1], [2, 2]] } ], "end": [ { "type": "mc2:wizard", "name": "belix", "at": [9, 9] }, { "type": "mc2:volcano", "at": [7, 7], "mana": 30000 } ] }
+				"groups": { "goats": [ { "type": "mc2:goat", "in": "yard", "count": 10 }, { "type": "frog", "at": [3, 4], "to": [5, 6] }, { "type": "mc2:bee", "at": [[1, 1], [2, 2]] } ], "end": [ { "type": "mc2:wizard", "name": "belix", "at": [9, 9] }, { "type": "mc2:volcano", "at": [7, 7], "mana": 30000 }, { "type": "mc2:spell", "spell": "mc2:heal", "at": [6, 6] } ] }
 			})" },
 			{ "levels/01/level.mcs", "on start:\n    spawn(\"goats\")\n    say(\"hello\")\n    walls.open(\"gate\")\n    terrain.raise(\"land\", 5s)\n" },
 			{ "levels/02/level.json", R"({ "map_type": "day", "terrain": { "generator": { "seed": 1, "raise": 1, "gnarl": 1 }, "sunk": { "all": {} } }, "player": { "start": [1, 1], "spells": "none" } })" },
@@ -289,6 +289,9 @@ TEST_F(DlcFiles, MistakesAreFound)
 		{ "levels/01/level.json", "\"mana\": 30000", "\"mana\": 0", "mana" },
 		{ "levels/01/level.json", "\"count\": 10", "\"mana\": 10", "only for mc2:volcano" },
 		{ "levels/01/level.json", "\"count\": 10", "\"height\": 10", "only for fire and smoke" },
+		{ "levels/01/level.json", "mc2:heal", "mc2:snow", "there is no spell mc2:snow" },
+		{ "levels/01/level.json", "\"count\": 10", "\"spell\": \"mc2:heal\"", "only for mc2:spell" },
+		{ "levels/01/level.json", "\"spell\": \"mc2:heal\", ", "", "there is no spell" },
 		{ "levels/01/level.json", "[5, 1], ", "", "at least 3 places" },
 		{ "levels/01/level.mcs", "\"goats\"", "\"sheep\"", "level.mcs:2: there is no group" },
 		{ "levels/01/level.mcs", "\"hello\"", "\"bye\"", "level.mcs:3: there is no line" },
@@ -385,6 +388,69 @@ TEST_F(DlcFiles, FrameAndLogo)
 	EXPECT_FALSE(dlc.Load(Folder("wrong", files), errors, warnings));
 	EXPECT_NE(Joined(errors).find("640 x 480"), std::string::npos) << Joined(errors);
 	EXPECT_NE(Joined(errors).find("320 x 26"), std::string::npos) << Joined(errors);
+}
+
+TEST_F(DlcFiles, PicturesOfTheLevel)
+{
+	std::string png("\x89PNG\r\n\x1A\n\0\0\0\x0DIHDR\0\0\0\x10\0\0\0\x10\x08\x06\0\0\0", 29);
+	png += "crc.";
+	Files files = SmallDlc();
+	files["eye.png"] = files["open.png"] = png;
+	const std::string looks = R"("pictures": { "mc2:mine": ["eye.png", "open.png"] }, "spell_looks": { "mc2:magic_mine": { "icon": ["eye.png", "open.png", "eye.png"], "level_icons": ["eye.png", "eye.png", "eye.png"], "name": "text:hello" } }, )";
+	Replace(files["levels/01/level.json"], "\"map_type\"", looks + "\"map_type\"");
+	DlcData dlc;
+	std::vector<std::string> errors, warnings;
+	ASSERT_TRUE(dlc.Load(Folder("good", files), errors, warnings)) << Joined(errors);
+	EXPECT_EQ(dlc.levels[0].pictures.at("mc2:mine"), (std::vector<std::string>{ "eye.png", "open.png" }));
+	const DlcSpellLook& look = dlc.levels[0].spellLooks.at(23);
+	EXPECT_EQ(look.icons, (std::vector<std::string>{ "eye.png", "open.png", "eye.png" }));
+	EXPECT_EQ(look.levelIcons.size(), 3u);
+	EXPECT_EQ(look.name, "hello");
+	EXPECT_TRUE(dlc.levels[1].pictures.empty() && dlc.levels[1].spellLooks.empty());
+
+	const std::pair<const char*, const char*> mistakes[] = {
+		{ "\"mc2:mine\"", "\"mc2:goat\"" }, { "\"mc2:magic_mine\"", "\"mc2:mine\"" }, { "[\"eye.png\", \"eye.png\", ", "[" }, { "[\"eye.png\", \"open.png\", ", "[" }, { "text:hello", "text:nothing" }, { "eye.png", "no.png" },
+	};
+	int number = 0;
+	for (const auto& mistake : mistakes)
+	{
+		Files wrong = files;
+		Replace(wrong["levels/01/level.json"], mistake.first, mistake.second);
+		errors.clear();
+		EXPECT_FALSE(DlcData().Load(Folder("wrong" + std::to_string(number++), wrong), errors, warnings)) << mistake.first;
+		EXPECT_EQ(errors.size(), 1u) << Joined(errors);
+	}
+}
+
+TEST_F(DlcFiles, OwnThings)
+{
+	const auto png = [](char width) { return std::string("\x89PNG\r\n\x1A\n\0\0\0\x0DIHDR\0\0\0", 19) + width + std::string("\0\0\0\x20\x08\x06\0\0\0crc.", 13); };
+	Files files = SmallDlc();
+	files["eye.png"] = png('\x10');
+	Replace(files["levels/01/level.json"], "\"map_type\"", R"("things": { "stone_eye": { "picture": "eye.png", "height": 1200 } }, "map_type")");
+	Replace(files["levels/01/level.json"], "\"groups\": {", R"("groups": { "eyes": [{ "type": "stone_eye", "at": [10, 10] }], )");
+	DlcData dlc;
+	std::vector<std::string> errors, warnings;
+	ASSERT_TRUE(dlc.Load(Folder("good", files), errors, warnings)) << Joined(errors);
+	ASSERT_EQ(dlc.levels[0].things.size(), 1u);
+	const DlcThing& thing = dlc.levels[0].things[0];
+	EXPECT_EQ(thing.type, dlc.id + ":stone_eye");
+	EXPECT_EQ(dlc.levels[0].groups.at("eyes")[0].type, thing.type);
+	EXPECT_EQ(thing.height, 1200);
+	EXPECT_EQ(thing.pictureWidth, 16);
+	EXPECT_EQ(thing.pictureHeight, 32);
+	EXPECT_EQ(warnings.size(), 1u); // the frog is not in things
+
+	const std::pair<const char*, const char*> mistakes[] = { { "1200", "12" }, { "eye.png", "no.png" } };
+	int number = 0;
+	for (const auto& mistake : mistakes)
+	{
+		Files wrong = files;
+		Replace(wrong["levels/01/level.json"], mistake.first, mistake.second);
+		errors.clear();
+		EXPECT_FALSE(DlcData().Load(Folder("wrong" + std::to_string(number++), wrong), errors, warnings)) << mistake.first;
+		EXPECT_EQ(errors.size(), 1u) << Joined(errors);
+	}
 }
 
 TEST_F(DlcFiles, MenuMusic)

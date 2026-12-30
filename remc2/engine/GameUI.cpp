@@ -687,7 +687,7 @@ void DrawSpellIcon_2E260(int16_t posX, int16_t posY, type_entity_0x6E8E* playerE
 						bitmap = (*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[SPELL_TOPTILE_BAR];
 					ptrDrawBitmap_F01E8(posX, posY, bitmap, scale);
 				}
-				DrawBitmap_2BB40(posX, posY, (*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[playerEvent->model_0x40_64 + SPELL_FIREBALL_BIG], scale);
+				DrawBitmap_2BB40(posX, posY, DlcSpellIcon((*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[playerEvent->model_0x40_64 + SPELL_FIREBALL_BIG], playerEvent->model_0x40_64, playerEvent->levelPar3_0x46_70, true), scale);
 				DrawText_2BC10((char*)SpellLevelText_DB06C[playerEvent->levelPar3_0x46_70],
 					(*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[SPELL_TOPTILE_BAR].width_4 * scale + posX - (8 * scale) * strlen((const char*)*(&SpellLevelText_DB06C[playerEvent->levelPar3_0x46_70])) - (2 * scale),//test and fix
 					posY,
@@ -6231,6 +6231,8 @@ void ColorizeScreen_2E790(int posX, int posY, int width, int height, uint8_t col
 	}
 }
 
+static int SpellCastleMana(int spell, int level) { return DlcSpellCost(spell) >= 0 ? 0 : SPELLS_BEGIN_BUFFER_str[spell].subspell[level].maxManaLimit_A; }
+
 //----- (0002ECC0) --------------------------------------------------------
 void DrawBottomSpellsMenu_2ECC0()//20fcc0
 {
@@ -6325,15 +6327,15 @@ void DrawBottomSpellsMenu_2ECC0()//20fcc0
 					if (!skipToLabel43)
 					{
 						canSummon = false;
-						if (!SPELLS_BEGIN_BUFFER_str[spellIndex2].subspell[subSpellIndex].maxManaLimit_A
+						if (!SpellCastleMana(spellIndex2, subSpellIndex)
 							|| ((entityIndex = playerEntity->playerData_0xA4_164x->CastleEntityIndex_0x3A_58) != 0
-								&& SPELLS_BEGIN_BUFFER_str[spellIndex2].subspell[subSpellIndex].maxManaLimit_A <= Entities_EA3E4[entityIndex]->mana_0x90_144))
+								&& SpellCastleMana(spellIndex2, subSpellIndex) <= Entities_EA3E4[entityIndex]->mana_0x90_144))
 						{
 							canSummon = true;
 						}
 						if (canSummon && gameState_D41A4.spellOnCursor_50 == spellIconIndex)
 						{
-							manaCost = GetSpellManaCost_6D710(playerEntity, spellIndex2, subSpellIndex);
+							manaCost = DlcSpellCost(spellIndex2) >= 0 ? DlcSpellCost(spellIndex2) : GetSpellManaCost_6D710(playerEntity, spellIndex2, subSpellIndex);
 							if (manaCost > 0)
 							{
 								//Draw mana needed for extra shot for spell
@@ -6353,6 +6355,11 @@ void DrawBottomSpellsMenu_2ECC0()//20fcc0
 									}
 								}
 							}
+							else if (!DlcSpellCost(spellIndex2)) // free in the DLC, always enough mana
+							{
+								DrawBitmap_2BB40(posX + posIconsX, posIconsY, (*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[SPELL_TILE_BAR], scale);
+								DrawLine_2BC80(posX + posIconsX + (6 * scale), posIconsY + (28 * scale), (36 * scale), (4 * scale), color1);
+							}
 						}
 						else
 						{
@@ -6364,9 +6371,9 @@ void DrawBottomSpellsMenu_2ECC0()//20fcc0
 							ptrDrawBitmap_F01E8(posX + posIconsX, posIconsY, bitmap, scale);
 						}
 						if (canSummon)
-							DrawBitmap_2BB40(posX + posIconsX, posIconsY, (*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[spellIndex2 + SPELL_FIREBALL_SMALL], scale);
+							DrawBitmap_2BB40(posX + posIconsX, posIconsY, DlcSpellIcon((*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[spellIndex2 + SPELL_FIREBALL_SMALL], spellIndex2, subSpellIndex, false), scale);
 						else
-							GameBitmap::DrawTransparentBitmap_2DE80(posX + posIconsX, posIconsY, (*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[spellIndex2 + SPELL_FIREBALL_SMALL], scale);
+							GameBitmap::DrawTransparentBitmap_2DE80(posX + posIconsX, posIconsY, DlcSpellIcon((*filearray_2aa18c[filearrayindex_MSPRD00DATTAB].posistruct)[spellIndex2 + SPELL_FIREBALL_SMALL], spellIndex2, subSpellIndex, false), scale);
 					}
 					//Draw the mouse button marker of a spell favourited with shift + mouse button
 					uint8_t bitmapType = playerEntity->playerData_0xA4_164x->str_611.spellSlotTypes_0x3B5_949x.SpellIndex[spellIndex2];
@@ -6424,12 +6431,13 @@ void DrawBottomSpellsMenu_2ECC0()//20fcc0
 				break;
 			int manaPart = 0;
 			bool canSubSummon = false;
-			if (!SPELLS_BEGIN_BUFFER_str[spellIndex].subspell[subSpellIndex2].maxManaLimit_A
+			if (!SpellCastleMana(spellIndex, subSpellIndex2)
 				|| (entityIndex = playerEntity->playerData_0xA4_164x->CastleEntityIndex_0x3A_58) != 0
-				&& SPELLS_BEGIN_BUFFER_str[spellIndex].subspell[subSpellIndex2].maxManaLimit_A <= Entities_EA3E4[entityIndex]->mana_0x90_144)
+				&& SpellCastleMana(spellIndex, subSpellIndex2) <= Entities_EA3E4[entityIndex]->mana_0x90_144)
 			{
 				canSubSummon = true;
-				manaPart = playerEntity->mana_0x90_144 / GetSpellManaCost_6D710(playerEntity, spellIndex, subSpellIndex2);
+				const int ownCost = DlcSpellCost(spellIndex);
+				manaPart = !ownCost ? 1 : playerEntity->mana_0x90_144 / (ownCost > 0 ? ownCost : GetSpellManaCost_6D710(playerEntity, spellIndex, subSpellIndex2));
 			}
 			if (subSpellIndex2 > spellIndex3)
 			{
@@ -8187,7 +8195,7 @@ void SetSpellHelpPopupCoordinates_88D40(uint8_t scale)
 				{
 					for (int j = 0; j < 3 && !endLoop; j++)
 					{
-						if (SPELLS_BEGIN_BUFFER_str[spellIndex].subspell[j].maxManaLimit_A && (!locEvent2 || locEvent2->mana_0x90_144 < SPELLS_BEGIN_BUFFER_str[spellIndex].subspell[j].maxManaLimit_A))
+						if (SpellCastleMana(spellIndex, j) && (!locEvent2 || locEvent2->mana_0x90_144 < SpellCastleMana(spellIndex, j)))
 						{
 							hintIndex = NOT_ENOUGH_CASTLED_MANA_TO_USE;
 							hintText[0] = str_E2A74[NOT_ENOUGH_CASTLED_MANA_TO_USE].axis_2[1];
@@ -8211,7 +8219,7 @@ void SetSpellHelpPopupCoordinates_88D40(uint8_t scale)
 			case 4:
 				if (isStandardSpell)
 				{
-					if (!SPELLS_BEGIN_BUFFER_str[spellIndex].subspell[locEvent1->playerData_0xA4_164x->str_611.subSpellIndex_0x459_1113].maxManaLimit_A || locEvent2 && locEvent2->mana_0x90_144 >= SPELLS_BEGIN_BUFFER_str[spellIndex].subspell[locEvent1->playerData_0xA4_164x->str_611.subSpellIndex_0x459_1113].maxManaLimit_A)
+					if (!SpellCastleMana(spellIndex, locEvent1->playerData_0xA4_164x->str_611.subSpellIndex_0x459_1113) || locEvent2 && locEvent2->mana_0x90_144 >= SpellCastleMana(spellIndex, locEvent1->playerData_0xA4_164x->str_611.subSpellIndex_0x459_1113))
 					{
 						hintIndex = SPELL_RECHARGE_AND_SHOTS;
 						hintText[0] = str_E2A74[SPELL_RECHARGE_AND_SHOTS].axis_2[1];

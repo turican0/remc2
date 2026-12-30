@@ -596,7 +596,7 @@ static uint8_t NearestPaletteIndex(uint8_t r, uint8_t g, uint8_t b,
 	return (uint8_t)bestIdx;
 }
 
-static void EncodeRLE(const uint8_t* raw, const uint8_t* hasAlpha,
+void EncodeRLE(const uint8_t* raw, const uint8_t* hasAlpha,
 	int w, int h,
 	std::vector<uint8_t>& out)
 {
@@ -1208,6 +1208,7 @@ void LoadSpr_47160()//228160
 			LoadFixedFonts(2, (char*)"HFONT3");
 	}
 	CreateIndexes_6EB90(&filearray_2aa18c[filearrayindex_MSPRD00DATTAB]);//2aa1bc
+	DlcLevelPictures(posistruct5);
 	LoadTextureData(videoMode_180660, world_D41A0.terrain_2FECE.MapType, pdwScreenBuffer_351628);//ok
 }
 

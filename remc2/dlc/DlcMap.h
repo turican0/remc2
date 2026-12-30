@@ -48,4 +48,7 @@ std::string DlcMapDescription(int portal);
 void DlcMapSpeak(int portal);
 void DlcMapSpoken(bool stop); // the music comes back after the description
 
+// a PNG in the size of the original picture and in the colours of the level, 0 is transparent; false: it could not be read
+bool DlcScaledPicture(const DlcData& dlc, const std::string& name, const TColor* palette, int width, int height, uint8_t* to);
+
 #endif //DLC_MAP_H

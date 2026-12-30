@@ -17,9 +17,15 @@
 #include "DlcMap.h"
 #include "DlcPlay.h"
 #include "../engine/CommandLineParser.h"
+#include "../engine/GameBitmapIndexes.h"
+#include "../engine/Level.h"
+#include "../portability/port_sdl_vga_mouse.h"
+#include "../shared/EventDispatcher.h"
+#include "../shared/ResourceType.h"
 #include "../engine/MenusAndIntros.h"
 #include "../engine/engine_support.h"
 #include "../engine/read_config.h"
+#include "../utilities/DataFileIO.h"
 
 static std::unique_ptr<DlcData> playedDlc;
 static int playedLevel = 0;
@@ -216,6 +222,152 @@ std::vector<uint8_t> DlcMenuMusic()
 	return file;
 }
 
+static const TColor* LevelPalette(const DlcLevel& level)
+{
+	static uint8_t colors[4096];
+	const std::string path = cdDataPath + "/DATA/" + (level.mapType == "cave" ? "PALC-0.DAT" : level.mapType == "night" ? "PALN-0.DAT" : "PALD-0.DAT");
+	uint8_t* data = colors;
+	DataFileIO::ReadFileAndDecompress(path.c_str(), &data);
+	return (const TColor*)colors;
+}
+
+// The pictures of the things, tmaps from DlcFirstTmap on.
+struct OwnSprite { std::vector<uint8_t> data; Type_Sprite* sprite = nullptr; Type_SpriteDef_D951C def{}; };
+static std::vector<OwnSprite> ownSprites;
+static size_t mineSprites = 0; // then those of the own things
+constexpr int mineSprite = 66;
+
+static void LoadThings(const DlcLevel& level, const TColor* palette)
+{
+	const auto mine = level.pictures.find("mc2:mine");
+	const std::vector<std::string> mines = mine == level.pictures.end() ? std::vector<std::string>() : mine->second;
+	const int scale = bigSprites ? 4 : 1;
+	mineSprites = mines.size();
+	ownSprites.resize(mineSprites + level.things.size());
+	for (size_t i = 0; i < ownSprites.size(); i++)
+	{
+		OwnSprite& own = ownSprites[i];
+		const DlcThing* thing = i < mineSprites ? nullptr : &level.things[i - mineSprites];
+		const int width = thing ? thing->pictureWidth : 58 * scale, height = thing ? thing->pictureHeight : 51 * scale;
+		own.data.assign(sizeof(Type_Sprite) + (size_t)width * height + 2, 0);
+		own.sprite = (Type_Sprite*)own.data.data();
+		own.sprite->flags_0 = 2; // as the original one
+		own.sprite->width = (uint16_t)width;
+		own.sprite->height = (uint16_t)height;
+		DlcScaledPicture(*playedDlc, thing ? thing->picture : mines[i], palette, width, height, (uint8_t*)own.sprite->textureBuffer);
+		own.def = spriteDefsTable_D951C[mineSprite];
+		if (thing)
+			own.def.worldSize_8 = (uint16_t)thing->height;
+		own.def.textureIdx_0 = (uint16_t)(DlcFirstTmap + i);
+	}
+}
+
+int16_t DlcSprite(const type_entity_0x6E8E* entity)
+{
+	if (ownSprites.empty() || !DlcActive())
+		return 0;
+	if (entity->class_0x3F_63 == 2 && entity->model_0x40_64 == 3)
+	{
+		const int thing = play ? play->OwnThing(entity) : -1;
+		return thing < 0 || mineSprites + thing >= ownSprites.size() ? 0 : (int16_t)(DlcFirstSprite + mineSprites + thing);
+	}
+	if (!mineSprites || entity->spriteIndex_0x5A_90 != mineSprite)
+		return 0;
+	if (entity->class_0x3F_63 == 9 && entity->model_0x40_64 == 29) // thrown
+		return DlcFirstSprite;
+	if (entity->class_0x3F_63 != 10 || entity->model_0x40_64 != 78)
+		return 0;
+	return (int16_t)(DlcFirstSprite + (play ? std::min<int>(play->Picture(entity), (int)mineSprites - 1) : 0));
+}
+
+Type_SpriteDef_D951C* DlcSpriteDef(int16_t sprite) { return &ownSprites.at(sprite - DlcFirstSprite).def; }
+
+Type_Sprite** DlcTmap(int tmap)
+{
+	const size_t index = (size_t)(tmap - DlcFirstTmap);
+	if (index >= ownSprites.size())
+		return nullptr;
+	Type_Sprite*& sprite = ownSprites[index].sprite;
+	if (!m_spriteFrameCount[tmap]) // new or the renderer is
+	{
+		m_spriteFrameCount[tmap] = 1;
+		EventDispatcher::I->DispatchEvent<ResourceType, uint32_t, uint8_t*, uint32_t, uint32_t>(EventType::E_RESOURCE_CHANGE, ResourceType::TEXTURE_LOADED,
+			(uint32_t)tmap, (uint8_t*)sprite->textureBuffer, sprite->width, sprite->height);
+	}
+	return &sprite;
+}
+
+// The name of the spell, the original ones come back in a level without it.
+static void SpellNames(const DlcLevel* level)
+{
+	static std::map<int, char*> originals;
+	static std::vector<std::string> names;
+	for (const auto& one : originals)
+		langStrings_E9C4C[one.first] = one.second;
+	originals.clear();
+	names.clear();
+	if (!level)
+		return;
+	names.reserve(level->spellLooks.size());
+	for (const auto& look : level->spellLooks)
+	{
+		if (look.second.name.empty())
+			continue;
+		names.push_back(DlcGameLetters(playedDlc->Text(look.second.name, gameLanguage)));
+		for (const auto& one : SPELLS_BEGIN_BUFFER_str[look.first].subspell)
+			if (originals.emplace(one.hintText_0x16x, langStrings_E9C4C[one.hintText_0x16x]).second)
+				langStrings_E9C4C[one.hintText_0x16x] = &names.back()[0];
+	}
+}
+
+int DlcSpellCost(int spell) { return DlcActive() && play ? play->SpellCost(spell) : -1; }
+
+static std::map<int, bitmap_pos_struct_t> levelIcons; // 6 * spell + 2 * level + big
+
+const bitmap_pos_struct_t& DlcSpellIcon(const bitmap_pos_struct_t& icon, int spell, int level, bool big)
+{
+	const auto own = levelIcons.empty() || !DlcActive() || level < 0 || level > 2 ? levelIcons.end() : levelIcons.find(6 * spell + 2 * level + big);
+	return own == levelIcons.end() ? icon : own->second;
+}
+
+void DlcLevelPictures(bitmap_pos_struct_t* icons)
+{
+	static std::vector<std::vector<uint8_t>> pictures;
+	const DlcLevel* level = DlcActive() && playedLevel >= 0 ? &playedDlc->levels[playedLevel] : nullptr;
+	SpellNames(level);
+	pictures.clear();
+	levelIcons.clear();
+	ownSprites.clear();
+	std::fill(m_spriteFrameCount.begin() + DlcFirstTmap, m_spriteFrameCount.end(), (uint16_t)0);
+	if (!level)
+		return;
+	const TColor* palette = LevelPalette(*level);
+	LoadThings(*level, palette);
+	const auto draw = [&](int index, const std::string& name)
+	{
+		const int width = icons[index].width_4, height = icons[index].height_5;
+		std::vector<uint8_t> pixels((size_t)width * height), packed;
+		if (!DlcScaledPicture(*playedDlc, name, palette, width, height, pixels.data()))
+			return false;
+		EncodeRLE(pixels.data(), pixels.data(), width, height, packed);
+		pictures.push_back(std::move(packed));
+		icons[index].data = pictures.back().data();
+		return true;
+	};
+	for (const auto& look : level->spellLooks)
+	{
+		for (int level = (int)look.second.icons.size() - 1; level >= 0; level--) // the first one stays in the place of the original
+			for (int big = 0; big < 2; big++)
+			{
+				const int index = (big ? SPELL_FIREBALL_BIG : SPELL_FIREBALL_SMALL) + look.first;
+				if (draw(index, look.second.icons[level]) && look.second.icons.size() == 3)
+					levelIcons[6 * look.first + 2 * level + big] = icons[index];
+			}
+		for (int i = 0; i < 3 && i < (int)look.second.levelIcons.size(); i++)
+			draw(SPELL_SUB_FIREBALL1_SMALL + 3 * look.first + i, look.second.levelIcons[i]);
+	}
+}
+
 void DlcMenuPicture(uint8_t* picture)
 {
 	if (DlcActive())
@@ -255,7 +407,13 @@ void DlcLoadProgress(int slot)
 
 void DlcNetworkGame(bool played) { networkGame = played; }
 
-void DlcShapeLand(uint8_t* height) { DlcAddLand(playedDlc->levels[playedLevel], height); }
+void DlcShapeLand(uint8_t* height)
+{
+	DlcAddLand(playedDlc->levels[playedLevel], height);
+	DlcDigRooms(playedDlc->levels[playedLevel], height, nullptr, nullptr);
+}
+
+void DlcShapeCave(uint8_t* height, uint8_t* ceiling, uint8_t* angle) { DlcDigRooms(playedDlc->levels[playedLevel], height, ceiling, angle); }
 
 void DlcLevelStart()
 {
@@ -276,6 +434,7 @@ void DlcNewEntity(size_t index)
 }
 
 bool DlcStaysOut(type_entity_0x6E8E* entity) { return play && play->Spawned(entity); }
+bool DlcSleeps(type_entity_0x6E8E* creature) { return play && play->Sleeps(creature); }
 bool DlcHeldWizard(type_entity_0x6E8E* wizard) { return play && play->Held(wizard); }
 
 std::string DlcScreenText(bool objective) { return !play ? std::string() : objective ? play->ObjectiveText() : play->Text(); }
@@ -302,11 +461,20 @@ void DlcSaveLevel(int file)
 		Logger->error("DLC: the script could not be saved to {}", SaveFile(file));
 }
 
-bool DlcLoadLevel(int file)
+std::vector<uint8_t> DlcSaveState() { return play ? play->Save() : std::vector<uint8_t>(); }
+bool DlcLoadState(const std::vector<uint8_t>& data) { return play && play->Load(data); }
+
+static std::vector<uint8_t> ReadSave(int file)
 {
 	std::ifstream in(std::filesystem::path(SaveFile(file)), std::ios::binary);
-	const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	if (play && play->Load(data))
+	return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+bool DlcCanLoadLevel(int file) { return play && play->Load(ReadSave(file), true); }
+
+bool DlcLoadLevel(int file)
+{
+	if (play && play->Load(ReadSave(file)))
 		return true;
 	Logger->error("DLC: {} is missing or of another version of the DLC", SaveFile(file));
 	return false;

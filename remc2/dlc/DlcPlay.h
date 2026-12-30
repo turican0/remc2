@@ -25,15 +25,19 @@ public:
 
 	void Start(); // the land is generated, no entity exists yet
 	void Tick();
-	void NewEntity(size_t index) { m_serials[index]++; }
+	void NewEntity(size_t index) { m_serials[index]++; m_pictures.erase((int)index); }
+	int SpellCost(int spell) const { const auto cost = m_costs.find(spell); return cost == m_costs.end() ? -1 : cost->second; } // -1: as in the game
+	int Picture(const type_entity_0x6E8E* entity) const; // which of those of the level it has
+	int OwnThing(const type_entity_0x6E8E* entity) const; // the index in the level, -1: a statue of the game
 	bool Spawned(const type_entity_0x6E8E* entity) const; // belongs to a group
 	const std::string& Next() const { return m_next; } // level.complete(next), may be empty
+	bool Sleeps(type_entity_0x6E8E* creature); // stands still until something hits it
 	bool Held(type_entity_0x6E8E* wizard); // stands still and nothing hurts him
 	std::string Text() const; // on the screen now, in the letters of the game, may be empty
 	std::string ObjectiveText() const;
 	void Targets(std::vector<axis_3d>& places, bool& ground); // of the objective, for the map
 	std::vector<uint8_t> Save() const;
-	bool Load(const std::vector<uint8_t>& data);
+	bool Load(const std::vector<uint8_t>& data, bool onlyTest = false); // the test changes nothing
 
 	bool Alive(Mcs::EntityRef entity) override;
 	Mcs::Value GetValue(Mcs::Instance& script, int value) override;
@@ -45,7 +49,7 @@ public:
 
 private:
 	struct Line { std::string name; int ticks; };
-	enum class Command { Attack, Go, Guard, Follow, Flee, Free };
+	enum class Command { Attack, Go, Guard, Follow, Flee, Free, Sleep };
 	struct Order { Mcs::EntityRef thing; Command command; Mcs::EntityRef target; axis_3d place; }; // the target or the place
 	enum class Goal { None, Place, Thing, Group };
 	struct Objective { std::string text; Goal goal = Goal::None; axis_3d place{}; Mcs::EntityRef thing; std::string group; };
@@ -57,12 +61,21 @@ private:
 	type_entity_0x6E8E* Castle(const type_entity_0x6E8E* wizard) const;
 	axis_3d Place(const Mcs::Value& value) const;
 	axis_3d Ground(int x, int y) const;
+	Mcs::EntityRef Nearest(const std::string& kind, axis_3d place, int range);
+	bool MoveTo(type_entity_0x6E8E* thing, axis_3d place, int step);
+	void Bolt(axis_3d from, axis_3d to);
 	DlcPoint RandomTile(const DlcRegion& region);
 	type_entity_0x6E8E* Create(const std::string& type, axis_3d place, const DlcGroupItem* item = nullptr, bool quiet = false);
 	type_entity_0x6E8E* AddWizard(const std::string& name, axis_3d place);
 	bool WakeWizard(int slot, axis_3d place);
 	void RemoveWizard(int slot);
 	void TakeSpell(type_entity_0x6E8E* wizard, int spell);
+	void GiveSpell(type_entity_0x6E8E* wizard, int spell, int level, int cost); // cost -1: as in the game
+	void KeepCosts();
+	int PictureCount(const type_entity_0x6E8E* entity) const;
+	bool LooksAt(const type_entity_0x6E8E* wizard, axis_3d place, int range, int angle) const;
+	void Show(type_entity_0x6E8E* thing, bool visible);
+	void Damage(type_entity_0x6E8E* thing, int amount);
 	void DropCastle(const type_entity_0x6E8E* wizard);
 	void MoveVolcanoes();
 	bool JoinSpheres();
@@ -99,6 +112,8 @@ private:
 	std::vector<Mcs::EntityRef> m_falling; // castles
 	std::vector<Volcano> m_volcanoes;
 	std::vector<Mcs::EntityRef> m_held; // wizards
+	std::map<int, int> m_costs; // of the spells of the player, other than in the game
+	std::map<int, int> m_pictures; // the index of the entity, 0 is not there
 	std::map<std::string, bool> m_reported;
 };
 
