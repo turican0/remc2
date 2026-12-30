@@ -2945,7 +2945,7 @@ void DrawMapRowsLowRes(uint8_t* ptrScreenBuffer, uint8_t* ptrMemoryBuffer, int h
 
 			if (Masked && (mapAngle_13B4E0[idx] & 8))
 			{
-				if (!Blend) { *dst = 0; SetAlphaAt(dst, ALPHA_HIDDEN); }
+				if (!Blend) { *dst = 0; SetAlphaAt(dst, ALPHA_VISIBLE); }
 				continue;
 			}
 
@@ -3030,7 +3030,7 @@ void DrawMapRows(uint8_t* ptrScreenBuffer, int height, int rowU, int rowV,
 				if (!Blend)
 				{
 					*dst = 0;
-					SetAlphaAt(dst, ALPHA_HIDDEN);   // masked cave pixel
+					SetAlphaAt(dst, ALPHA_VISIBLE);  // masked cave pixel: opaque black
 				}
 				continue;                            // Blend: screen untouched, alpha untouched
 			}
