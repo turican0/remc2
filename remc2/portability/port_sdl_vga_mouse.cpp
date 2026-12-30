@@ -1049,7 +1049,7 @@ int PollSdlEvents()
 					EventDispatcher::I->DispatchEvent<int, int>(EventType::E_WINDOW_SIZE_CHANGE, newWidth, newHeight);
 
 				if (m_vulkanRenderer)
-					m_vulkanRenderer->Resize(newWidth, newHeight);
+					m_vulkanRenderer->WindowExposed(newWidth, newHeight);
 			}
 			break;
 		}

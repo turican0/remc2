@@ -63,6 +63,7 @@ public:
 
 	// Call when the window is resized (recreates swapchain + framebuffers).
 	void Resize(int windowWidth, int windowHeight);
+	void WindowExposed(int windowWidth, int windowHeight); // Resize only when the size is another one
 
 	// rgb triplets, 256 entries (768 bytes), 0-255 per channel.
 	// (If you're feeding it straight from VGA_Get_Palette()/tempPalettebuffer,
@@ -226,6 +227,7 @@ protected:
 	void SetShadeLut(const uint8_t* table);   // first kShadeRows * 256 bytes of ColourLookupTable_F6EE0
 	void SetBlendLut(const uint8_t* lut65536);
 	bool CreateSwapchain(int width, int height);
+	void DestroySwapchainViews();
 	void DestroySwapchain();
 	bool CreateRenderPass();
 	bool CreatePipeline();

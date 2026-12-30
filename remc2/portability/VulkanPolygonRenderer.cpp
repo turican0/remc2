@@ -371,6 +371,7 @@ bool VulkanPolygonRenderer::CreateSwapchain(int width, int height)
 		.set_desired_extent(width, height)
 		.set_desired_format({ VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR })
 		.set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR) // vsync; use MAILBOX_KHR if you want uncapped
+		.set_old_swapchain(m_swapchain)
 		.build();
 
 	if (!swapRet)
@@ -385,7 +386,7 @@ bool VulkanPolygonRenderer::CreateSwapchain(int width, int height)
 	return true;
 }
 
-void VulkanPolygonRenderer::DestroySwapchain()
+void VulkanPolygonRenderer::DestroySwapchainViews()
 {
 	for (auto fb : m_framebuffers)
 		vkDestroyFramebuffer(m_device, fb, nullptr);
@@ -394,7 +395,11 @@ void VulkanPolygonRenderer::DestroySwapchain()
 	m_vkbSwapchain.destroy_image_views(m_swapchainImageViews);
 	m_swapchainImageViews.clear();
 	m_swapchainImages.clear();
+}
 
+void VulkanPolygonRenderer::DestroySwapchain()
+{
+	DestroySwapchainViews();
 	vkb::destroy_swapchain(m_vkbSwapchain);
 	m_vkbSwapchain = vkb::Swapchain{};
 	m_swapchain = VK_NULL_HANDLE;
@@ -415,10 +420,17 @@ void VulkanPolygonRenderer::Resize(int windowWidth, int windowHeight)
 		m_swapchainLost = true;
 		return;
 	}
-	DestroySwapchain();
+	// the old one goes after the new one is made: without any the window shows an old picture
+	DestroySwapchainViews();
+	const vkb::Swapchain oldSwapchain = m_vkbSwapchain;
 	m_swapchainLost = !CreateSwapchain(windowWidth, windowHeight);
+	vkb::destroy_swapchain(oldSwapchain);
 	if (m_swapchainLost)
+	{
+		m_vkbSwapchain = vkb::Swapchain{};
+		m_swapchain = VK_NULL_HANDLE;
 		return;
+	}
 
 	m_framebuffers.resize(m_swapchainImageViews.size());
 	for (size_t i = 0; i < m_swapchainImageViews.size(); i++)
@@ -434,6 +446,12 @@ void VulkanPolygonRenderer::Resize(int windowWidth, int windowHeight)
 		fbInfo.layers = 1;
 		vkCreateFramebuffer(m_device, &fbInfo, nullptr, &m_framebuffers[i]);
 	}
+}
+
+void VulkanPolygonRenderer::WindowExposed(int windowWidth, int windowHeight)
+{
+	if (m_swapchainLost || windowWidth != m_windowWidth || windowHeight != m_windowHeight)
+		Resize(windowWidth, windowHeight);
 }
 
 bool VulkanPolygonRenderer::CreateRenderPass()
