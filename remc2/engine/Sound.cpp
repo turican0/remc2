@@ -2572,6 +2572,12 @@ bool ReadAndDecompressSound(FILE* file, uint8_t soundIndex2)//2654f0
 	if (soundBank2[soundIndex2].dataOffset_4 == -1)
 		return false;
 
+	if (soundActiveH_E2A14 && soundBank2[soundIndex2].size_12 + 256 > soundBufferLen_E2A18) // port: the bank of a DLC movie can be bigger than the first one
+	{
+		FreeMem_83E80(soundBuffer1_E37A8);
+		soundBufferLen_E2A18 = soundBank2[soundIndex2].size_12 + 256;
+		soundBuffer1_E37A8 = (uint8_t*)Malloc_83CD0(soundBufferLen_E2A18);
+	}
 	if (!soundActiveH_E2A14)
 	{
 		soundBuffer1_E37A8 = (uint8_t*)Malloc_83CD0(soundBank2[soundIndex2].size_12 + 256);

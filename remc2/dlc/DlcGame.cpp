@@ -174,7 +174,7 @@ bool DlcNextLevel()
 	if (!progressRead && !playedDlc->mapPicture.empty() && CommandLineParams.GetDlcLevel().empty())
 		progress.Load(*playedDlc, ProgressFile()); // the save folder was not known in DlcStart
 	progressRead = true;
-	if (!config_skip_screen)
+	if (!config_skip_screen && CommandLineParams.GetDlcLevel().empty())
 		if (shownMovies.insert("intro").second) // in place of the one of the original game
 			DlcIntro(*playedDlc, IntroMovie());
 	if (!menuShown && CommandLineParams.GetDlcLevel().empty())
